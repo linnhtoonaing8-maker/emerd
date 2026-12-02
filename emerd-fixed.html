@@ -1,0 +1,2372 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>EmerD — Emergency Delivery (Fixed)</title>
+<!-- FIXED VERSION: demo accounts removed, XSS escaping added, Supabase Auth OTP, KYC via private Storage. See README.md in this folder. Original file was not modified. -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f3f4f6;color:#1f2937;min-height:100vh}
+body.theme-shop{--primary:#0D9488;--primary-dark:#0F766E;--accent:#F59E0B;--bg-soft:#f0fdfa}
+body.theme-biker{--primary:#F97316;--primary-dark:#EA580C;--accent:#3B82F6;--bg-soft:#fff7ed}
+body.theme-admin{--primary:#4B5563;--primary-dark:#374151;--accent:#6366F1;--bg-soft:#f3f4f6}
+.btn-blue{background:var(--primary,#2563eb);color:#fff}
+.btn-blue:active{background:var(--primary-dark,#1d4ed8)}
+.tab.active{background:var(--primary,#2563eb);color:#fff}
+.header{border-bottom:3px solid var(--primary,#2563eb)}
+input,select,button,textarea{font-family:inherit;font-size:15px}
+button{cursor:pointer;border:none}
+.container{max-width:640px;margin:0 auto;padding:12px}
+.card{background:#fff;border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.btn{display:inline-block;padding:12px 20px;border-radius:12px;font-weight:600;text-align:center;width:100%}
+.btn-blue{background:#2563eb;color:#fff}
+.btn-blue:active{background:#1d4ed8}
+.btn-green{background:#16a34a;color:#fff}
+.btn-orange{background:#f97316;color:#fff}
+.btn-red{background:#dc2626;color:#fff}
+.btn-purple{background:#9333ea;color:#fff}
+.btn-indigo{background:#6366f1;color:#fff}
+.btn-gray{background:#6b7280;color:#fff}
+.btn-sm{padding:7px 11px;font-size:12px;width:auto;border-radius:8px;font-weight:600}
+input[type=text],input[type=password],input[type=number],input[type=email],input[type=date],select,textarea{width:100%;padding:11px;border:1px solid #d1d5db;border-radius:10px;outline:none;background:#fff}
+input:focus,select:focus,textarea:focus{border-color:#2563eb}
+label{display:block;font-size:13px;font-weight:500;margin-bottom:4px;color:#374151}
+.form-group{margin-bottom:12px}
+.row{display:flex;gap:10px}
+.row>*{flex:1}
+.header{background:var(--primary,#0D9488);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:1000}
+.header h1{font-size:18px;font-weight:700;color:#fff}
+.header p{font-size:11px;color:rgba(255,255,255,.85)}
+.header .id-chip{background:rgba(255,255,255,.2);color:#fff;border-color:transparent}
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;background:#fff;display:flex;justify-content:space-around;padding:8px 0 12px;border-top:1px solid #e5e7eb;z-index:1000}
+.bottom-nav button{background:none;font-size:11px;color:#6b7280;display:flex;flex-direction:column;align-items:center;gap:2px}
+.bottom-nav button.active{color:var(--primary)}
+.container{padding-bottom:70px}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.tab{padding:8px 14px;border-radius:10px;font-size:13px;font-weight:500;background:#fff;color:#4b5563}
+.tab.active{background:#2563eb;color:#fff}
+.badge{font-size:11px;padding:3px 8px;border-radius:20px;font-weight:600;white-space:nowrap}
+.badge-pending{background:#fef3c7;color:#92400e}
+.badge-accepted{background:#dbeafe;color:#1e40af}
+.badge-arrived_shop{background:#e0e7ff;color:#3730a3}
+.badge-picked_up{background:#f3e8ff;color:#6b21a8}
+.badge-delivered{background:#d1fae5;color:#065f46}
+.badge-returned{background:#ffedd5;color:#9a3412}
+.badge-cancelled{background:#fee2e2;color:#991b1b}
+.badge-suspended{background:#fee2e2;color:#991b1b}
+.id-chip{display:inline-block;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;margin-right:6px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.msg{background:#eff6ff;color:#1d4ed8;padding:10px 14px;border-radius:10px;font-size:13px;margin-bottom:12px;border-left:4px solid #2563eb}
+.msg-err{background:#fef2f2;color:#dc2626;border-left-color:#dc2626}
+.otp-box{background:#ecfdf5;border:1px solid #6ee7b7;color:#065f46;padding:10px 12px;border-radius:10px;font-size:12px;margin-bottom:12px}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.stat{background:#fff;border-radius:12px;padding:14px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.stat .num{font-size:22px;font-weight:700}
+.stat .lbl{font-size:11px;color:#6b7280;margin-top:2px}
+.wallet-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.wallet-box{border-radius:12px;padding:14px;text-align:center}
+.wallet-box .num{font-size:18px;font-weight:700}
+.wallet-box .lbl{font-size:11px;color:#6b7280}
+.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;background:linear-gradient(135deg,#eff6ff,#e0e7ff)}
+.login-card{background:#fff;border-radius:20px;padding:24px 20px;width:100%;max-width:440px;box-shadow:0 8px 30px rgba(0,0,0,.1)}
+.login-card h1{text-align:center;font-size:22px;font-weight:700}
+.login-card .sub{text-align:center;color:#6b7280;font-size:13px;margin:4px 0 18px}
+.order-row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.order-info{flex:1;min-width:0}
+.order-info p{font-size:13px;color:#4b5563;margin-top:3px;word-break:break-word}
+.order-info .oid{font-weight:700;font-size:14px;color:#111}
+.fee-box{background:#f9fafb;border-radius:12px;padding:12px;margin:10px 0}
+.fee-box .line{display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px}
+.fee-box .total{display:flex;justify-content:space-between;font-weight:700;border-top:1px solid #e5e7eb;padding-top:8px;margin-top:6px}
+.tx-row{display:flex;justify-content:space-between;font-size:13px;padding:8px 0;border-bottom:1px solid #f3f4f6}
+.tx-row .amt-pos{color:#16a34a;font-weight:600}
+.tx-row .amt-neg{color:#dc2626;font-weight:600}
+.tx-row .amt-neu{color:#6b7280;font-weight:600}
+.hidden{display:none}
+.check-row{display:flex;align-items:center;gap:8px;margin:10px 0;font-size:13px}
+.empty{text-align:center;padding:32px;color:#9ca3af;font-size:14px}
+.sub-banner{padding:10px 12px;border-radius:10px;font-size:12px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
+.sub-ok{background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0}
+.sub-exp{background:#fef2f2;color:#991b1b;border:1px solid #fecaca}
+.map-wrap{border:1px solid #d1d5db;border-radius:12px;overflow:hidden;margin-bottom:10px;background:#e5e7eb}
+#mapBox{width:100%;height:260px;z-index:1}
+.pin-mode-bar{display:flex;gap:6px;margin-bottom:8px}
+.pin-btn{flex:1;padding:8px;border-radius:8px;font-size:12px;font-weight:600;border:1px solid #d1d5db;background:#fff;color:#374151}
+.pin-btn.active-pu{background:#dcfce7;border-color:#16a34a;color:#166534}
+.pin-btn.active-do{background:#fee2e2;border-color:#dc2626;color:#991b1b}
+.map-fallback{padding:20px;text-align:center;font-size:12px;color:#4b5563}
+.proof-thumb{width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid #d1d5db;cursor:pointer}
+.proof-strip{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.proof-item{font-size:11px;color:#4b5563;text-align:center}
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:2000;display:flex;align-items:center;justify-content:center;padding:16px}
+.modal-card{background:#fff;border-radius:16px;padding:16px;width:100%;max-width:460px;max-height:90vh;overflow-y:auto;box-shadow:0 12px 32px rgba(0,0,0,.25)}
+.modal-preview{width:100%;max-height:240px;object-fit:contain;border-radius:12px;background:#f3f4f6;margin:10px 0;border:1px solid #e5e7eb}
+.kyc-upload-box{background:#f9fafb;border:1px dashed #9ca3af;border-radius:12px;padding:10px;margin-bottom:10px}
+.search-bar{position:relative;margin-bottom:10px}
+.search-bar input{padding-left:36px}
+.search-icon{position:absolute;left:11px;top:50%;transform:translateY(-50%);font-size:14px;color:#6b7280;pointer-events:none}
+.filter-row{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.fchip{padding:5px 10px;border-radius:20px;font-size:11px;font-weight:600;background:#e5e7eb;color:#374151}
+.fchip.active{background:#111827;color:#fff}
+.detail-kv{background:#f9fafb;border-radius:12px;padding:12px;margin:10px 0;font-size:13px}
+.detail-kv p{margin-bottom:5px;line-height:1.45}
+.detail-kv p:last-child{margin-bottom:0}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<div id="app">
+  <div style="padding:40px 20px;text-align:center;color:#4b5563">
+    <p style="font-weight:600;margin-bottom:8px">Loading App...</p>
+    <p style="font-size:12px">စက္ကန့်ပိုင်းအတွင်း မပွင့်ပါက ဖိုင်ကို Chrome သို့မဟုတ် Safari Browser ဖြင့် ရွေးဖွင့်ပေးပါ။</p>
+  </div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+(function(){
+  var SUPABASE_URL = "https://ebwmktazweyxytpbbprt.supabase.co";
+  var SUPABASE_KEY = "sb_publishable_Ub5LjpxtpDwFkW3m_nOo6A_Zbt2lt7I";
+  var supabase = null;
+  var hasAuthSession = false;
+  var recoveryMode = false;
+  var showChangePass = false;
+  var USER_COLS = "id,code_id,name,phone,email,role,shop_name,address,tier,completed_orders,cancel_count,is_verified,is_suspended,sub_expiry,created_at";
+  function authRedirectUrl(){
+    return window.location.origin + window.location.pathname + window.location.search;
+  }
+  function authErrText(err){
+    var m = (err && (err.message || err.msg)) || "မအောင်မြင်ပါ";
+    if(/invalid login credentials/i.test(m)) return "စကားဝှက် မှားနေပါသည်";
+    if(/email not confirmed/i.test(m)) return "Gmail ထဲက Confirm link ကို အရင်နှိပ်ပါ။ Inbox နဲ့ Spam ကို စစ်ပါ။";
+    if(/already registered|already been registered/i.test(m)) return "ဒီ Gmail နဲ့ အကောင့် ရှိပြီးသားဖြစ်ပါသည်";
+    if(/at least 6|weak_password|weak password/i.test(m)) return "စကားဝှက် အနည်းဆုံး ၆ လုံး ထားပါ";
+    if(/redirect/i.test(m)) return "Reset link ကို ဒီစာမျက်နှာကို ပြန်မပို့နိုင်ပါ။ Supabase Dashboard → Authentication → URL Configuration မှာ ဒီ site လိပ်စာကို Redirect URLs ထဲ ထည့်ပါ။";
+    if(/invalid/i.test(m) && /email/i.test(m)) return "တကယ့် Gmail လိပ်စာပဲ သုံးလို့ရပါသည်";
+    return m;
+  }
+  try{
+    if(window.supabase && window.supabase.createClient){
+      supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+      });
+      supabase.auth.onAuthStateChange(function(event, session){
+        hasAuthSession = !!(session && session.user);
+        if(event==="PASSWORD_RECOVERY"){
+          recoveryMode = true;
+          showForgotPass = false;
+          showChangePass = false;
+          render();
+        }
+        if(event==="SIGNED_OUT") hasAuthSession = false;
+      });
+    }
+  }catch(e){ console.log("Supabase init error", e); }
+
+  async function clearStoredPassword(id){
+    if(!supabase || !id) return;
+    try{ await supabase.from("users").update({ password: null }).eq("id", id); }catch(e){}
+    try{
+      var us = users();
+      var i = us.findIndex(function(x){ return x.id===id; });
+      if(i>=0 && us[i].password){ delete us[i].password; saveUsers(us); }
+    }catch(e){}
+  }
+
+  // Supabase helpers
+  async function sbUsers(){
+    var r = await supabase.from("users").select(USER_COLS);
+    return r.data || [];
+  }
+  async function sbSaveUser(u){
+    var row = {
+      id: u.id, code_id: u.codeId, name: u.name, phone: u.phone,
+      email: u.email, role: u.role,
+      shop_name: u.shopName, address: u.address, tier: u.tier,
+      completed_orders: u.completedOrders||0, cancel_count: u.cancelCount||0,
+      is_verified: !!u.isVerified, is_suspended: !!u.isSuspended,
+      sub_expiry: u.subExpiry||0
+    };
+    await supabase.from("users").upsert(row);
+  }
+  async function sbOrders(){
+    var r = await supabase.from("orders").select("*").order("created_at",{ascending:false});
+    return (r.data||[]).map(function(o){
+      return {
+        id:o.id, shopId:o.shop_id, shopName:o.shop_name, bikerId:o.biker_id,
+        status:o.status, itemPrice:o.item_price, deliveryFee:o.delivery_fee,
+        totalAmount:o.total_amount, pickupTownship:o.pickup_township,
+        dropoffTownship:o.dropoff_township, pickupAddress:o.pickup_address,
+        dropoffAddress:o.dropoff_address, customerName:o.customer_name,
+        customerPhone:o.customer_phone
+      };
+    });
+  }
+  async function sbSaveOrder(o){
+    var row = {
+      id:o.id, shop_id:o.shopId, shop_name:o.shopName, biker_id:o.bikerId||null,
+      status:o.status, item_price:o.itemPrice, delivery_fee:o.deliveryFee,
+      total_amount:o.totalAmount, pickup_township:o.pickupTownship,
+      dropoff_township:o.dropoffTownship, pickup_address:o.pickupAddress,
+      dropoff_address:o.dropoffAddress, customer_name:o.customerName,
+      customer_phone:o.customerPhone
+    };
+    await supabase.from("orders").upsert(row);
+  }
+
+  var rtChannel = null;
+  function mapOrderRow(o){
+    return {
+      id:o.id, shopId:o.shop_id, shopCodeId:o.shop_code_id||"", shopName:o.shop_name,
+      bikerId:o.biker_id||"", bikerCodeId:o.biker_code_id||"", bikerName:o.biker_name||"",
+      status:o.status, itemPrice:Number(o.item_price)||0, deliveryFee:Number(o.delivery_fee)||0,
+      totalAmount:Number(o.total_amount)||0, pickupTownship:o.pickup_township||"",
+      dropoffTownship:o.dropoff_township||"", pickupAddress:o.pickup_address||"",
+      dropoffAddress:o.dropoff_address||"", customerName:o.customer_name||"",
+      customerPhone:o.customer_phone||"", distanceKm:Number(o.distance_km)||0,
+      isDowntown:!!o.is_downtown, createdAt:o.created_at||new Date().toISOString()
+    };
+  }
+  async function syncOrdersFromSupabase(){
+    if(!supabase)return;
+    try{
+      var r = await supabase.from("orders").select("*").order("created_at",{ascending:false});
+      if(!r.error && Array.isArray(r.data)){
+        var mapped = r.data.map(mapOrderRow);
+        var local = orders();
+        // Merge Supabase orders with local-only fields (photos, lat/lng)
+        var merged = mapped.map(function(so){
+          var lo = local.find(function(x){return x.id===so.id});
+          return lo ? Object.assign({}, lo, so) : so;
+        });
+        local.forEach(function(lo){
+          if(!merged.some(function(m){return m.id===lo.id})) merged.push(lo);
+        });
+        saveOrders(merged);
+      }
+    }catch(e){ console.log("Sync orders err", e); }
+  }
+  function mapUserRow(u){
+    return {
+      id: u.id, codeId: u.code_id || "", name: u.name || "", phone: u.phone || "",
+      email: u.email || "", role: u.role || "shop",
+      shopName: u.shop_name || "", address: u.address || "", tier: u.tier || "new",
+      completedOrders: Number(u.completed_orders) || 0, cancelCount: Number(u.cancel_count) || 0,
+      isVerified: !!u.is_verified, isSuspended: !!u.is_suspended,
+      subExpiry: Number(u.sub_expiry) || 0,
+      dob: u.dob || "", nrc: u.nrc || "", vehicle: u.vehicle || "",
+      walletBalance: Number(u.wallet_balance) || 0, lockedAmount: Number(u.locked_amount) || 0,
+      securityDeposit: u.security_deposit != null ? Number(u.security_deposit) : 10000,
+      rating: Number(u.rating) || 5.0, adminNote: u.admin_note || ""
+    };
+  }
+  function adoptRow(row){
+    var u = mapUserRow(row);
+    delete u.password;
+    var usLocal = users();
+    var li = usLocal.findIndex(function(x){ return x.id===u.id; });
+    if(li>=0){
+      usLocal[li] = Object.assign({}, usLocal[li], u);
+      delete usLocal[li].password;
+      u = usLocal[li];
+    } else usLocal.push(u);
+    saveUsers(usLocal);
+    setCur(u);
+    render();
+  }
+  async function findProfileByEmail(email){
+    var want = (email||"").trim().toLowerCase();
+    if(!want || !supabase) return [];
+    var r = await supabase.from("users").select(USER_COLS);
+    return (r.data||[]).filter(function(x){ return (x.email||"").trim().toLowerCase()===want; });
+  }
+  async function syncUsersFromSupabase(){
+    if(!supabase)return;
+    try{
+      var r = await supabase.from("users").select(USER_COLS);
+      if(!r.error && Array.isArray(r.data)){
+        var local = users();
+        var mapped = r.data.map(function(row){
+          var su = mapUserRow(row);
+          var lu = local.find(function(x){return x.id===su.id});
+          var merged = lu ? Object.assign({}, lu, su) : su;
+          delete merged.password;
+          return merged;
+        });
+        local.forEach(function(lu){
+          if(!mapped.some(function(m){return m.id===lu.id})){
+            delete lu.password;
+            mapped.push(lu);
+          }
+        });
+        saveUsers(mapped);
+      }
+    }catch(e){ console.log("Sync users err", e); }
+  }
+  async function syncNotifsFromSupabase(){
+    if(!supabase)return;
+    try{
+      var r = await supabase.from("notifications").select("*").order("created_at",{ascending:false}).limit(50);
+      if(!r.error && Array.isArray(r.data)){
+        var mapped = r.data.map(function(n){
+          return {
+            id:String(n.id), role:n.role||"biker", title:n.title||"", body:n.body||"",
+            orderId:n.order_id||"", read:!!n.read, createdAt:n.created_at||new Date().toISOString()
+          };
+        });
+        if(mapped.length>0) saveNotifs(mapped);
+      }
+    }catch(e){ console.log("Sync notifs err", e); }
+  }
+  function initRealtime(){
+    if(!supabase || rtChannel)return;
+    try{
+      rtChannel = supabase.channel("emerd-live-channel")
+        .on("postgres_changes", {event:"*", schema:"public", table:"orders"}, function(payload){
+          if(payload.eventType==="DELETE" && payload.old){
+            var os = orders().filter(function(x){return x.id!==payload.old.id});
+            saveOrders(os);
+          }else if(payload.new){
+            var incoming = mapOrderRow(payload.new);
+            var os2 = orders();
+            var idx = os2.findIndex(function(x){return x.id===incoming.id});
+            if(idx>=0) os2[idx] = Object.assign({}, os2[idx], incoming);
+            else os2.unshift(incoming);
+            saveOrders(os2);
+          }
+          if(!proofModal && !viewPhotoUrl && !detailUserId) render();
+        })
+        .on("postgres_changes", {event:"INSERT", schema:"public", table:"notifications"}, function(payload){
+          if(payload.new){
+            var n = payload.new;
+            var ns = notifs();
+            if(!ns.some(function(x){return String(x.id)===String(n.id)})){
+              ns.unshift({
+                id:String(n.id), role:n.role||"biker", title:n.title||"အကြောင်းကြားချက်",
+                body:n.body||"", orderId:n.order_id||"", read:false,
+                createdAt:n.created_at||new Date().toISOString()
+              });
+              saveNotifs(ns.slice(0,50));
+              var u = cur();
+              if(u && u.role===n.role){
+                showMsg("🔔 " + (n.title||"") + ": " + (n.body||""));
+              }
+            }
+          }
+        })
+        .subscribe();
+    }catch(e){ console.log("Realtime subscribe error", e); }
+  }
+
+  var MEM={};
+  function getStore(k){try{var v=window.localStorage.getItem(k);if(v!==null)return v;}catch(e){}return MEM.hasOwnProperty(k)?MEM[k]:null;}
+  function setStore(k,v){MEM[k]=v;try{window.localStorage.setItem(k,v);}catch(e){}}
+  function delStore(k){delete MEM[k];try{window.localStorage.removeItem(k);}catch(e){}}
+
+  var NOW=Date.now(),DAY=86400000;
+  // FIXED: Demo/seed accounts removed. No plain-text demo users, passwords, NRC or phones in this file.
+  // Real users are created only through Supabase Auth. seed() below seeds empty arrays.
+  var SEED=[];
+
+  var TS_DATA=[
+    {name:"ဗဟန်း",lat:16.8170,lng:96.1560},
+    {name:"တာမွေ",lat:16.8110,lng:96.1740},
+    {name:"စမ်းချောင်း",lat:16.8050,lng:96.1310},
+    {name:"ကမာရွတ်",lat:16.8240,lng:96.1310},
+    {name:"လှိုင်",lat:16.8450,lng:96.1250},
+    {name:"မရမ်းကုန်း",lat:16.8660,lng:96.1380},
+    {name:"အလုံ",lat:16.7890,lng:96.1260},
+    {name:"ကြည့်မြင်တိုင်",lat:16.8040,lng:96.1190},
+    {name:"ရန်ကင်း",lat:16.8350,lng:96.1680},
+    {name:"တောင်ဥက္ကလာပ",lat:16.8480,lng:96.1850},
+    {name:"မြောက်ဥက္ကလာပ",lat:16.8950,lng:96.1650},
+    {name:"သင်္ဃန်းကျွန်း",lat:16.8280,lng:96.1980},
+    {name:"ဒေါပုံ",lat:16.7930,lng:96.1860},
+    {name:"သာကေတ",lat:16.7910,lng:96.2050},
+    {name:"ပုဇွန်တောင်",lat:16.7790,lng:96.1750,dt:true},
+    {name:"ဗိုလ်တထောင်",lat:16.7730,lng:96.1680,dt:true},
+    {name:"လသာ",lat:16.7740,lng:96.1480,dt:true},
+    {name:"ပန်းဘဲတန်း",lat:16.7750,lng:96.1550,dt:true},
+    {name:"ကျောက်တံတား",lat:16.7740,lng:96.1610,dt:true},
+    {name:"မင်္ဂလာတောင်ညွန့်",lat:16.7880,lng:96.1660},
+    {name:"ဒဂုံ",lat:16.7890,lng:96.1480,dt:true},
+    {name:"အင်းစိန်",lat:16.8980,lng:96.1050},
+    {name:"မင်္ဂလာဒုံ",lat:16.9250,lng:96.1450},
+    {name:"မြောက်ဒဂုံ",lat:16.8750,lng:96.2150},
+    {name:"တောင်ဒဂုံ",lat:16.8350,lng:96.2350},
+    {name:"လှိုင်သာယာ",lat:16.8650,lng:96.0650}
+  ];
+
+  var msg="",isErr=false,showNotif=false,authMode="login",showTerms=false,shopTab="list",bikerTab="available",adminTab="orders";
+  var shopSearch="",bikerSearch="";
+  var shopFilter="all",bikerFilter="all";
+  var detailUserId=null;
+  var pinMode="dropoff";
+  var mapInst=null,puMarker=null,doMarker=null,routeLine=null;
+
+
+  var btnCooldown=false;
+  function withCooldown(fn, ms){
+    ms=ms||1200;
+    return function(){
+      if(btnCooldown)return;
+      btnCooldown=true;
+      var self=this;
+      var args=arguments;
+      setTimeout(function(){btnCooldown=false;}, ms);
+      return fn.apply(self, args);
+    };
+  }
+  var proofModal=null;
+  var viewPhotoUrl=null;
+  var showForgotPass=false;
+  var forgotOtpSent="";
+  var forgotPhone="";
+  var forgotEmail="";
+  var forgotOtpInput="";
+  var forgotNewPass="";
+  var forgotOtpStatus="";
+  var forgotOtpSentTo="";
+
+  var reg={
+    role:"shop",
+    shopName:"",
+    name:"",
+    phone:"",
+    email:"",
+    password:"",
+    dob:"",
+    nrc:"",
+    township:"ဗဟန်း",
+    address:"",
+    vehicle:"ဆိုင်ကယ်",
+    nrcFile:null,
+    selfieFile:null,
+    nrcPreviewUrl:null,
+    selfiePreviewUrl:null,
+    nrcPhotoPath:"",
+    selfiePhotoPath:"",
+    otpSent:false,
+    otpEmail:"",
+    otpInput:"",
+    otpVerified:false
+  };
+
+  var defaultForm={
+    itemPrice:20000,distanceKm:2.2,isDowntown:false,
+    pickupAddress:"",pickupTownship:"ဗဟန်း",puLat:16.8170,puLng:96.1560,
+    dropoffAddress:"",dropoffTownship:"တာမွေ",doLat:16.8110,doLng:96.1740,
+    customerName:"",customerPhone:""
+  };
+  var form=JSON.parse(JSON.stringify(defaultForm));
+
+  function L(k,f){try{var v=getStore(k);return v?JSON.parse(v):f}catch(e){return f}}
+  function S(k,d){try{setStore(k,JSON.stringify(d))}catch(e){}}
+
+
+
+  function disputes(){return L("yd6_disp",[])}
+  function saveDisputes(d){S("yd6_disp",d)}
+  function notifs(){return L("yd6_n",[])}
+  function saveNotifs(n){S("yd6_n",n)}
+  function addNotif(role, title, body, orderId){
+    var nid="N"+Date.now();
+    var ns=notifs();
+    ns.unshift({id:nid,role:role,title:title,body:body,orderId:orderId||"",read:false,createdAt:new Date().toISOString()});
+    if(ns.length>50)ns=ns.slice(0,50);
+    saveNotifs(ns);
+    if(supabase){
+      supabase.from("notifications").insert({
+        id:nid, role:role, title:title, body:body, order_id:orderId||"", read:false
+      }).then(function(){}).catch(function(){});
+    }
+    if(window.Notification && Notification.permission==="granted"){
+      try{new Notification(title,{body:body});}catch(e){}
+    }
+  }
+  function unreadCount(role){
+    return notifs().filter(function(n){return n.role===role && !n.read}).length;
+  }
+  function subReqs(){return L("yd6_sr",[])}
+  function saveSubReqs(r){S("yd6_sr",r)}
+  function seed(){if(!getStore("yd6_u"))S("yd6_u",SEED);if(!getStore("yd6_o"))S("yd6_o",[]);if(!getStore("yd6_t"))S("yd6_t",[]);if(!getStore("yd6_sr"))S("yd6_sr",[])}
+  function users(){seed();return L("yd6_u",SEED)}
+  function saveUsers(u){S("yd6_u",u)}
+  function orders(){seed();return L("yd6_o",[])}
+  function saveOrders(o){S("yd6_o",o)}
+  function txs(){return L("yd6_t",[])}
+  function saveTxs(t){S("yd6_t",t)}
+  function cur(){var r=getStore("yd6_c");if(!r)return null;try{var id=JSON.parse(r).id;return users().find(function(u){return u.id===id})||null}catch(e){return null}}
+  function setCur(u){if(u)setStore("yd6_c",JSON.stringify({id:u.id}));else delStore("yd6_c")}
+
+  function nextCodeId(role,allUsers){
+    var prefix=(role==="shop")?"SHP-":"BKR-";
+    var maxNum=0;
+    allUsers.forEach(function(u){
+      if(u.codeId&&u.codeId.indexOf(prefix)===0){
+        var num=parseInt(u.codeId.slice(prefix.length),10);
+        if(!isNaN(num)&&num>maxNum)maxNum=num;
+      }
+    });
+    var next=maxNum+1;
+    return prefix+String(next).padStart(3,"0");
+  }
+
+  function calcRoadKm(lat1,lon1,lat2,lon2){
+    var R=6371,dLat=(lat2-lat1)*Math.PI/180,dLon=(lon2-lon1)*Math.PI/180;
+    var a=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)*Math.sin(dLon/2);
+    var c=2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+    var straight=R*c;
+    return Math.max(0.5,Math.round(straight*1.25*10)/10);
+  }
+
+  function nearestTownship(lat,lng){
+    var best=TS_DATA[0],minD=999999;
+    TS_DATA.forEach(function(t){
+      var d=(t.lat-lat)*(t.lat-lat)+(t.lng-lng)*(t.lng-lng);
+      if(d<minD){minD=d;best=t;}
+    });
+    return best;
+  }
+
+  function fee(km,dt){var f=2500;if(km>3)f+=Math.ceil(km-3)*500;if(dt)f+=500;return f}
+  function sl(s){return{pending:"စောင့်ဆိုင်းဆဲ",accepted:"လက်ခံပြီး",arrived_shop:"ဆိုင်ရောက်",picked_up:"ပစ္စည်းယူပြီး",delivered:"ပို့ပြီး",returned:"ပစ္စည်းပြန်အမ်းပြီး",cancelled:"ပယ်ဖျက်ပြီး"}[s]||s}
+  // FIXED (XSS): escape every user-controlled value before it is put into innerHTML.
+  function escapeHtml(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+  // FIXED (KYC): upload a KYC photo to the private 'kyc' Storage bucket and return only the storage path.
+  // Never store a base64 data URL in localStorage or in the users table.
+  async function uploadKycPhoto(file, userId, kind){
+    if(!file||!supabase) throw new Error("KYC Storage မချိတ်ရသေးပါ");
+    var ext=(file.name&&file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
+    var path=userId+"/"+kind+"-"+Date.now()+"."+ext;
+    var up=await supabase.storage.from("kyc").upload(path, file, {cacheControl:"3600", upsert:false, contentType:file.type||"image/jpeg"});
+    if(up.error) throw new Error(up.error.message||"KYC upload မအောင်မြင်ပါ");
+    return path;
+  }
+  // FIXED (KYC): resolve storage paths to short-lived signed URLs after render.
+  async function resolveKycPhotos(){
+    if(!supabase) return;
+    var imgs=document.querySelectorAll("img.kyc-photo[data-path]");
+    for(var i=0;i<imgs.length;i++){
+      (function(img){
+        var path=img.getAttribute("data-path");
+        if(!path) return;
+        supabase.storage.from("kyc").createSignedUrl(path, 3600).then(function(res){
+          if(res.data&&res.data.signedUrl){ img.src=res.data.signedUrl; img.setAttribute("data-src",res.data.signedUrl); }
+        }).catch(function(){});
+      })(imgs[i]);
+    }
+  }
+  function n(x){return Number(x).toLocaleString()}
+  function showMsg(m,err){msg=m;isErr=!!err;window.__lastEmerdMsg=msg;window.__lastEmerdErr=isErr;render();setTimeout(()=>{const el=document.querySelector(".msg,.alert,.err,.toast,[id*=msg]");if(el)el.scrollIntoView({behavior:"smooth",block:"center"});else window.scrollTo({top:0,behavior:"smooth"});},50);setTimeout(function(){msg="";isErr=false;render()},3500)}
+
+  function cancelRate(u){
+    var total=(u.completedOrders||0)+(u.cancelCount||0);
+    if(total===0)return 0;
+    return Math.round(((u.cancelCount||0)/total)*100);
+  }
+  function canAcceptOrder(u){
+    return cancelRate(u)<20;
+  }
+  function isSubActive(u){return (u.subExpiry||0)>Date.now()}
+  function fmtDate(ts){if(!ts)return"-";var d=new Date(ts);return d.toLocaleDateString("en-GB")}
+  function availBal(u){return (u.walletBalance||0)-(u.lockedAmount||0)-(u.securityDeposit||10000)}
+
+  function compressImage(file,maxDim,quality,cb){
+    var reader=new FileReader();
+    reader.onload=function(ev){
+      var img=new Image();
+      img.onload=function(){
+        var w=img.width,h=img.height;
+        if(w>maxDim||h>maxDim){
+          if(w>h){h=Math.round(h*(maxDim/w));w=maxDim;}
+          else{w=Math.round(w*(maxDim/h));h=maxDim;}
+        }
+        var canvas=document.createElement("canvas");
+        canvas.width=w;canvas.height=h;
+        var ctx=canvas.getContext("2d");
+        ctx.drawImage(img,0,0,w,h);
+        cb(canvas.toDataURL("image/jpeg",quality));
+      };
+      img.src=ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function applyOrderStatus(oid,ns,photoDataUrl){
+    var u=cur(),os=orders(),o=os.find(function(x){return x.id===oid});
+    if(!o)return;
+    o.status=ns;
+    if(ns==="picked_up"){
+      o.pickedUpAt=new Date().toISOString();
+      if(photoDataUrl)o.pickupPhoto=photoDataUrl;
+    }
+    if(ns==="delivered"){
+      o.deliveredAt=new Date().toISOString();
+      if(photoDataUrl)o.deliveryPhoto=photoDataUrl;
+      u.lockedAmount=Math.max(0,(u.lockedAmount||0)-o.itemPrice);
+      var us=users();var i=us.findIndex(function(x){return x.id===u.id});us[i]=u;
+      var si=us.findIndex(function(x){return x.id===o.shopId});
+      if(si>=0){us[si].completedOrders=(us[si].completedOrders||0)+1;if(us[si].completedOrders>=5&&us[si].tier==="new")us[si].tier="trusted"}
+      saveUsers(us);
+      var t=txs();
+      t.unshift({id:"tx_"+Date.now(),bikerId:u.id,type:"info",amount:o.itemPrice,description:"အော်ဒါ "+o.id+" ပစ္စည်းဖိုး Lock ပြန်ဖွင့်ပြီး (ငွေသားရရှိ)",orderId:o.id,createdAt:new Date().toISOString()});
+      t.unshift({id:"tx_"+(Date.now()+1),bikerId:u.id,type:"fee",amount:o.deliveryFee,description:"အော်ဒါ "+o.id+" ပို့ခအမြတ် (ငွေသားရရှိ)",orderId:o.id,createdAt:new Date().toISOString()});
+      saveTxs(t);setCur(u);
+    }
+    saveOrders(os);
+    if(supabase){ supabase.from("orders").update({status:ns}).eq("id",o.id).then(function(){}).catch(function(){}); }
+    showMsg("အခြေအနေ: "+sl(ns)+" (ဓာတ်ပုံသက်သေ မှတ်တမ်းတင်ပြီး)");
+  }
+
+  function renderPhotoStrip(o){
+    if(!o.pickupPhoto&&!o.deliveryPhoto)return "";
+    var h='<div class="proof-strip">';
+    if(o.pickupPhoto){
+      h+='<div class="proof-item"><img class="proof-thumb vphoto" data-src="'+o.pickupPhoto+'" src="'+o.pickupPhoto+'" alt="Pickup"><div>📦 ပစ္စည်းယူပုံ</div></div>';
+    }
+    if(o.deliveryPhoto){
+      h+='<div class="proof-item"><img class="proof-thumb vphoto" data-src="'+o.deliveryPhoto+'" src="'+o.deliveryPhoto+'" alt="Delivered"><div>✅ ပို့ပြီးပုံ</div></div>';
+    }
+    return h+'</div>';
+  }
+
+  function renderKycPhotos(x){
+    if(!x.nrcPhotoPath&&!x.selfiePhotoPath&&!x.nrcPhoto&&!x.selfiePhoto)return '<p style="font-size:11px;color:#9ca3af;margin-top:6px">KYC ဓာတ်ပုံ မရှိသေးပါ</p>';
+    // FIXED: KYC photos are Storage paths, not base64 data URLs. Signed URLs are resolved by resolveKycPhotos() after render.
+    // Any old base64 value (starting with data:) is never rendered.
+    var h='<div class="proof-strip">';
+    function kycImg(path,label,alt){
+      if(!path||String(path).indexOf("data:")===0) return "";
+      return '<div class="proof-item"><img class="proof-thumb vphoto kyc-photo" data-path="'+escapeHtml(path)+'" src="" alt="'+alt+'"><div>'+label+'</div></div>';
+    }
+    h+=kycImg(x.nrcPhotoPath||x.nrcPhoto||"","🪪 မှတ်ပုံတင်","NRC");
+    h+=kycImg(x.selfiePhotoPath||x.selfiePhoto||"","🤳 Selfie","Selfie");
+    if(h.indexOf("kyc-photo")===-1) return '<p style="font-size:11px;color:#9ca3af;margin-top:6px">KYC ဓာတ်ပုံကို Storage မှာ မတွေ့ပါ။ Supabase မှာ private \'kyc\' bucket ရှိမရှိ စစ်ပါ။</p>';
+    return h+'</div>';
+  }
+
+  function rDetailModal(){
+    if(!detailUserId)return "";
+    var target=users().find(function(x){return x.id===detailUserId});
+    if(!target)return "";
+    var os=orders();
+    var relOrders=target.role==="shop"
+      ?os.filter(function(o){return o.shopId===target.id})
+      :os.filter(function(o){return o.bikerId===target.id});
+    var subOk=isSubActive(target);
+
+    var h='<div class="modal-backdrop" id="detailBackdrop"><div class="modal-card">'+
+      '<div style="display:flex;justify-content:space-between;align-items:center">'+
+      '<div><span class="id-chip">'+(target.codeId||target.id)+'</span><strong style="font-size:16px">'+(target.role==="shop"?target.shopName:target.name)+'</strong></div>'+
+      '<button class="btn-sm btn-gray" id="closeDetail">✕</button></div>';
+
+    h+='<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">'+
+      '<span class="badge '+(target.isVerified?"badge-delivered":"badge-pending")+'">'+(target.isVerified?"✅ Verified KYC":"⏳ Pending KYC")+'</span>'+
+      (target.isSuspended?'<span class="badge badge-suspended">🚫 Suspended</span>':'<span class="badge badge-accepted">Active</span>')+
+      (target.role==="shop"?'<span class="badge badge-arrived_shop">Tier: '+target.tier.toUpperCase()+'</span>':'')+
+      '</div>';
+
+    h+='<div class="detail-kv">'+
+      '<p><b>ID နံပါတ်:</b> '+(target.codeId||target.id)+'</p>'+
+      (target.role==="shop"
+        ?'<p><b>ဆိုင်အမည်:</b> '+escapeHtml(target.shopName)+'</p><p><b>ဆိုင်ရှင်အမည်:</b> '+escapeHtml(target.name)+'</p><p><b>လိပ်စာ:</b> '+escapeHtml(target.address||"-")+'</p>'
+        :'<p><b>Biker အမည်:</b> '+escapeHtml(target.name)+'</p><p><b>ယာဉ်:</b> '+(target.vehicle||"-")+'</p>')+
+      '<p><b>ဖုန်းနံပါတ်:</b> '+escapeHtml(target.phone)+'</p>'+
+      '<p><b>Gmail:</b> '+escapeHtml(target.email||"-")+'</p>'+
+      '<p><b>မွေးသက္ကရာဇ် (DOB):</b> '+escapeHtml(target.dob||"-")+'</p>'+
+      '<p><b>မှတ်ပုံတင် (NRC):</b> '+escapeHtml(target.nrc||"-")+'</p>'+
+      '<p><b>စကားဝှက်:</b> <span style="color:#065f46">Supabase Auth မှာ hash လုပ်ထားသည် · မြင်၍မရပါ</span></p>'+
+      (target.role==="shop"
+        ?'<p><b>ပြီးမြောက်အော်ဒါ:</b> '+(target.completedOrders||0)+' ကြောင်း</p>'
+        :'<p><b>Wallet:</b> '+n(target.walletBalance||0)+' ကျပ် · <b>Locked:</b> '+n(target.lockedAmount||0)+' ကျပ် · <b>Deposit:</b> '+n(target.securityDeposit||10000)+' ကျပ်</p>'+
+         '<p><b>Subscription:</b> '+(subOk?"Active ("+fmtDate(target.subExpiry)+")":"Expired")+'</p>')+
+      '<p><b>သက်ဆိုင်ရာ အော်ဒါ:</b> '+relOrders.length+' ကြောင်း</p>'+
+      '</div>';
+
+    h+='<p style="font-size:12px;font-weight:600;color:#374151">KYC ဓာတ်ပုံများ (နှိပ်၍ အကြီးကြည့်နိုင်သည်)</p>';
+    h+=renderKycPhotos(target);
+
+    var viewer=cur();
+    var isAdmin=!!(viewer && viewer.role==="admin");
+    if(isAdmin){
+      h+='<div class="form-group" style="margin-top:12px"><label>Admin မှတ်ချက် (Internal Note)</label>'+
+        '<textarea id="dNote" rows="2" placeholder="မှတ်ချက် ရေးထားရန်...">'+(target.adminNote||"")+'</textarea>'+
+        '<button class="btn-sm btn-indigo" id="saveDNote" data-id="'+target.id+'" style="margin-top:6px">မှတ်ချက် သိမ်းမည်</button></div>';
+
+      h+='<div style="margin-top:10px;padding-top:10px;border-top:1px dashed #e5e7eb">'+
+        '<label style="font-size:12px;font-weight:600;color:#374151">စကားဝှက် ပြန်သတ်မှတ်ရန်</label>'+
+        '<p style="font-size:12px;color:#6b7280;margin:4px 0 8px">Admin က စကားဝှက်ကို မမြင်၊ မသတ်မှတ်နိုင်ပါ။ User ရဲ့ Gmail သို့ Supabase reset link ပို့ပါ။</p>'+
+        '<button class="btn-sm btn-orange" id="resetDPass" data-email="'+(target.email||"")+'" style="white-space:nowrap">Reset link ပို့မည်</button>'+
+        '</div>';
+
+      h+='<div style="display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid #e5e7eb;padding-top:12px;margin-top:10px">';
+      if(!target.isVerified){
+        h+='<button class="btn-sm btn-blue dVerify" data-id="'+target.id+'">✅ Verify KYC</button>';
+      }
+      if(target.role==="shop"&&target.tier==="new"){
+        h+='<button class="btn-sm btn-green dTrust" data-id="'+target.id+'">⭐ Trusted လုပ်မည်</button>';
+      }
+      if(target.role==="biker"){
+        h+='<button class="btn-sm btn-green dTopup" data-id="'+target.id+'">+50,000 Top-up</button>';
+      }
+      h+='<button class="btn-sm '+(target.isSuspended?"btn-green":"btn-red")+' dSusp" data-id="'+target.id+'">'+(target.isSuspended?"🔓 ပြန်ဖွင့်မည်":"🚫 Suspend လုပ်မည်")+'</button>';
+      h+='</div>';
+    }
+    h+='</div></div>';
+    return h;
+  }
+
+  function rForgotModal(){
+    if(!showForgotPass)return "";
+    var statusBanner="";
+    if(forgotOtpStatus==="sending"){
+      statusBanner='<div class="msg" id="fpStatusBanner" style="margin-bottom:10px">⏳ <b>'+forgotOtpSentTo+'</b> သို့ reset link ပို့နေပါသည်...</div>';
+    }else if(forgotOtpStatus==="sent"){
+      statusBanner='<div class="otp-box" id="fpStatusBanner" style="margin-bottom:10px">✅ <b>'+forgotOtpSentTo+'</b> သို့ reset link ပို့ပြီးပါပြီ။ Gmail Inbox / Spam ထဲက link ကို နှိပ်ပြီး စကားဝှက်အသစ် ထားပါ။</div>';
+    }else if(forgotOtpStatus==="error"){
+      statusBanner='<div class="msg msg-err" id="fpStatusBanner" style="margin-bottom:10px">❌ Reset link ပို့၍ မရပါ။ Gmail နဲ့ Supabase Redirect URL ကို စစ်ပါ။</div>';
+    }
+    return '<div class="modal-backdrop" id="forgotBackdrop"><div class="modal-card">'+
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">'+
+      '<h3 style="font-weight:700;font-size:16px">🔑 စကားဝှက် ပြန်လည်သတ်မှတ်ရန်</h3>'+
+      '<button class="btn-sm btn-gray" id="closeForgot">✕</button></div>'+
+      '<p style="font-size:12px;color:#4b5563;margin-bottom:10px">ဖုန်းနံပါတ်နဲ့ Gmail ကိုက်ရင် Supabase က reset link ပို့ပါမယ်။ စကားဝှက်အသစ်ကို app က တိုက်ရိုက်မသိမ်းပါ။</p>'+
+      statusBanner+
+      '<div class="form-group"><label>ဖုန်းနံပါတ် *</label><input id="fpPhone" type="text" value="'+forgotPhone+'" placeholder="09xxxxxxxxx" autocomplete="off"></div>'+
+      '<div class="form-group"><label>Gmail လိပ်စာ *</label><input id="fpEmail" type="email" value="'+forgotEmail+'" placeholder="name@gmail.com" autocomplete="off"></div>'+
+      '<button class="btn btn-green" id="fpSendReset">'+(forgotOtpStatus==="sending"?"ပို့နေသည်...":"Reset link ပို့မည်")+'</button>'+
+      '</div></div>';
+  }
+
+  function rChangePassModal(){
+    if(!showChangePass)return "";
+    return '<div class="modal-backdrop" id="changePassBackdrop"><div class="modal-card">'+
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">'+
+      '<h3 style="font-weight:700;font-size:16px">စကားဝှက် ပြောင်းရန်</h3>'+
+      '<button class="btn-sm btn-gray" id="closeChangePass">✕</button></div>'+
+      '<p style="font-size:12px;color:#4b5563;margin-bottom:10px">အဟောင်းကို စစ်ပြီးမှ အသစ်ကို Supabase Auth ထဲ hash လုပ်သိမ်းပါမယ်။</p>'+
+      '<div class="form-group"><label>စကားဝှက် အဟောင်း</label><input id="cpOld" type="password" placeholder="••••••••" autocomplete="current-password"></div>'+
+      '<div class="form-group"><label>စကားဝှက် အသစ်</label><input id="cpNew" type="password" placeholder="အနည်းဆုံး ၆ လုံး" autocomplete="new-password"></div>'+
+      '<button class="btn btn-green" id="cpSave">သိမ်းမည်</button>'+
+      '</div></div>';
+  }
+
+  function rRecoveryModal(){
+    if(!recoveryMode)return "";
+    return '<div class="modal-backdrop" id="recoveryBackdrop"><div class="modal-card">'+
+      '<h3 style="font-weight:700;font-size:16px;margin-bottom:8px">စကားဝှက် အသစ်ထားရန်</h3>'+
+      '<p style="font-size:12px;color:#4b5563;margin-bottom:10px">Reset link ကနေ ဝင်လာတာပါ။ အသစ်ကို hash လုပ်ပြီး သိမ်းပါမယ်။</p>'+
+      '<div class="form-group"><label>စကားဝှက် အသစ်</label><input id="rpNew" type="password" placeholder="အနည်းဆုံး ၆ လုံး" autocomplete="new-password"></div>'+
+      '<button class="btn btn-green" id="rpSave">သတ်မှတ်မည်</button>'+
+      '</div></div>';
+  }
+
+  function rModals(){
+    var h="";
+    if(proofModal){
+      h+='<div class="modal-backdrop" id="proofBackdrop"><div class="modal-card">'+
+        '<h3 style="font-weight:700;font-size:16px">'+proofModal.title+'</h3>'+
+        '<p style="font-size:12px;color:#6b7280;margin-top:4px">အော်ဒါ '+proofModal.orderId+' အတွက် ဓာတ်ပုံသက်သေ တင်ပေးပါ</p>'+
+        '<div style="margin-top:12px">'+
+          '<p style="font-size:12px;color:#4b5563;margin-bottom:8px">📷 ကင်မရာဖြင့် ရိုက်ရန် သို့မဟုတ် 📁 Gallery မှ ရွေးရန်</p>'+
+          '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
+            '<label class="btn-sm btn-indigo" style="display:inline-block;cursor:pointer">📷 ကင်မရာ<input type="file" id="proofFileCam" accept="image/*" capture="environment" style="display:none"></label>'+
+            '<label class="btn-sm btn-gray" style="display:inline-block;cursor:pointer">📁 Gallery<input type="file" id="proofFileGal" accept="image/*" style="display:none"></label>'+
+          '</div>'+
+          '<input type="file" id="proofFile" accept="image/*" style="margin-top:8px;width:100%">'+
+        '</div>'+
+        (proofModal.tempPhoto?'<img class="modal-preview" src="'+proofModal.tempPhoto+'" alt="Preview">':'<div class="modal-preview" style="display:flex;align-items:center;justify-content:center;height:130px;color:#9ca3af;font-size:13px">ဓာတ်ပုံ ရွေးချယ်ထားခြင်း မရှိသေးပါ</div>')+
+        '<div class="row" style="margin-top:12px">'+
+        '<button class="btn-sm btn-gray" id="cancelProof" style="flex:1;padding:11px">မလုပ်တော့ပါ</button>'+
+        '<button class="btn-sm btn-green" id="confirmProof" style="flex:1.4;padding:11px">ဓာတ်ပုံဖြင့် အတည်ပြုမည်</button>'+
+        '</div></div></div>';
+    }
+    if(viewPhotoUrl){
+      h+='<div class="modal-backdrop" id="viewPhotoBackdrop"><div class="modal-card" style="text-align:center">'+
+        '<h3 style="font-weight:700;font-size:15px;margin-bottom:8px">ဓာတ်ပုံ ကြည့်ရန်</h3>'+
+        '<img src="'+viewPhotoUrl+'" style="width:100%;max-height:65vh;object-fit:contain;border-radius:12px" alt="Full">'+
+        '<button class="btn btn-blue" id="closeViewPhoto" style="margin-top:12px">ပိတ်ရန်</button>'+
+        '</div></div>';
+    }
+    h+=rDetailModal();
+    h+=rForgotModal();
+    h+=rChangePassModal();
+    h+=rRecoveryModal();
+    return h;
+  }
+
+  function render(){
+    var u=cur();
+    var app=document.getElementById("app");
+    document.body.className = u ? ("theme-" + u.role) : "";
+    var html="";
+    if(!u)html=(authMode==="register"?rRegister():rLogin());
+    else if(u.role==="shop")html=rShop(u);
+    else if(u.role==="biker")html=rBiker(u);
+    else if(u.role==="admin")html=rAdmin(u);
+    app.innerHTML=(showTerms?rTermsModal():"")+(u?rNotifPanel(u.role):"")+html+rModals();
+    bind();
+    resolveKycPhotos();
+    if(u&&u.role==="shop"&&shopTab==="form"&&!proofModal&&!viewPhotoUrl&&!detailUserId)initMap();
+  }
+
+
+  function rTermsModal(){
+    if(!showTerms)return "";
+    return '<div class="modal-backdrop" id="termsBackdrop"><div class="modal-card">'+
+      '<h2 style="font-weight:700;margin-bottom:10px">စည်းမျဉ်းစည်းကမ်းများ</h2>'+
+      '<div style="font-size:13px;line-height:1.55;color:#374151;max-height:55vh;overflow-y:auto">'+
+      '<p style="margin-bottom:8px"><b>၁။ Platform အသုံးပြုခြင်း</b><br>ဤ App သည် ရန်ကုန်အတွင်း နေ့ချင်းအရောက် delivery ချိတ်ဆက်ပေးသော platform ဖြစ်သည်။</p>'+
+      '<p style="margin-bottom:8px"><b>၂။ Subscription / ကြေး</b><br>Biker သည် သတ်မှတ်ထားသော အပတ်စဉ်ကြေး သို့မဟုတ် လစဉ်ကြေး ပေးသွင်းမှ အော်ဒါလက်ခံခွင့် ရှိသည်။</p>'+
+      '<p style="margin-bottom:8px;background:#fef2f2;padding:10px;border-radius:8px;border-left:4px solid #dc2626"><b>၃။ ကျော်ခွမှု (Bypass) တားမြစ်ချက် — အရေးကြီး</b><br>'+
+      'Platform မှတဆင့် ရရှိသော ဆိုင် / Customer အချက်အလက်ကို အသုံးပြုပြီး <b>အပတ်စဉ်/လစဉ်ကြေး မပေးဘဲ</b> တိုက်ရိုက် ချိတ်ဆက်ခြင်း၊ ကိုယ်ပိုင် ငွေရှင်းခြင်း၊ Platform ပြင်ပ အမြဲတမ်း ဆက်သွယ်မှု တည်ဆောက်ခြင်းတို့ကို <b>တားမြစ်ပါသည်</b>။<br><br>'+
+      'ကျော်ခွလုပ်ပါက — အကောင့်ရပ်ဆိုင်းခြင်း၊ Verify ပယ်ဖျက်ခြင်း၊ နစ်နာကြေး တောင်းခံခြင်း နှင့် ဥပဒေအရ တာဝန်ယူရခြင်း ခံရနိုင်သည်။ <b>ဖြစ်ပေါ်လာသော အရှုံး / အငြင်းပွားမှုကို ကိုယ်တိုင် တာဝန်ယူရမည်</b>။ Platform မှ တာဝန်မယူပါ။</p>'+
+      '<p style="margin-bottom:8px"><b>၄။ ငွေနှင့် ပစ္စည်း</b><br>Biker သည် ဆိုင်တွင် ပစ္စည်းဖိုး တိုက်ရိုက် ရှင်းပြီး Customer ထံမှ ကောက်ယူရသည်။</p>'+
+      '<p style="margin-bottom:8px"><b>၅။ ဓာတ်ပုံ သက်သေ</b><br>ပစ္စည်းယူခြင်းနှင့် ပို့ပြီးခြင်းတွင် ဓာတ်ပုံတင်ရန် လိုအပ်သည်။</p>'+
+      '<p style="margin-bottom:8px"><b>၆။ သဘောတူခြင်း</b><br>အကောင့်ဖွင့်ခြင်း / အသုံးပြုခြင်းဖြင့် အထက်ပါ စည်းမျဉ်းများကို ဖတ်ရှုနားလည်ပြီး သဘောတူသည်ဟု မှတ်ယူသည်။</p>'+
+      '</div>'+
+      '<button class="btn btn-blue" id="closeTerms" style="margin-top:14px">ပိတ်ရန်</button>'+
+      '</div></div>';
+  }
+
+
+
+  function rNotifPanel(role){
+    if(!showNotif)return "";
+    var list=notifs().filter(function(n){return n.role===role});
+    var h='<div class="modal-backdrop" id="notifBackdrop"><div class="modal-card" style="max-height:70vh">'+
+      '<h3 style="font-weight:700;margin-bottom:10px">🔔 အကြောင်းကြားချက်</h3>'+
+      '<div style="max-height:50vh;overflow-y:auto">';
+    if(list.length===0)h+='<p style="color:#9ca3af;text-align:center;padding:20px">မရှိသေးပါ</p>';
+    else list.forEach(function(n){
+      h+='<div class="card" style="margin-bottom:8px;border:1px solid #e5e7eb;opacity:'+(n.read?0.6:1)+'">'+
+        '<p style="font-weight:600">'+escapeHtml(n.title)+'</p>'+
+        '<p style="font-size:13px;color:#4b5563">'+escapeHtml(n.body)+'</p>'+
+        '<p style="font-size:11px;color:#9ca3af">'+new Date(n.createdAt).toLocaleString()+'</p></div>';
+    });
+    h+='</div><button class="btn btn-blue" id="closeNotif" style="margin-top:12px">ပိတ်ရန်</button></div></div>';
+    return h;
+  }
+  function rTrack(){
+    var h='<div class="login-wrap"><div class="login-card" style="max-width:460px">'+
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">'+
+      '<h1 style="font-size:19px;text-align:left">အော်ဒါ ခြေရာခံရန်</h1>'+
+      '<button id="backFromTrack" style="background:#f3f4f6;color:#374151;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:600">← နောက်သို့</button></div>';
+    if(msg)h+='<div class="msg'+(isErr?" msg-err":"")+'">'+escapeHtml(msg)+'</div>';
+    h+='<div class="form-group"><label>Order ID</label><input id="trackId" type="text" placeholder="ORD123456"></div>';
+    h+='<div class="form-group"><label>Customer ဖုန်းနံပါတ်</label><input id="trackPhone" type="text" placeholder="09xxxxxxxxx"></div>';
+    h+='<button class="btn btn-blue" id="doTrack">ရှာမည်</button>';
+    h+='<div id="trackResult" style="margin-top:16px"></div>';
+    h+='</div></div>';
+    return h;
+  }
+
+  function renderTrackResult(o){
+    if(!o)return '<div class="card" style="background:#fef2f2;color:#991b1b">အော်ဒါ မတွေ့ပါ သို့မဟုတ် ဖုန်းနံပါတ် မကိုက်ညီပါ</div>';
+    var steps=["pending","accepted","arrived_shop","picked_up","delivered"];
+    var labels={"pending":"အော်ဒါတင်ပြီး","accepted":"Biker လက်ခံပြီး","arrived_shop":"ဆိုင်ရောက်","picked_up":"ပစ္စည်းယူပြီး","delivered":"ပို့ပြီး"};
+    var curIdx=steps.indexOf(o.status);
+    var h='<div class="card"><p class="oid" style="font-weight:700;font-size:16px">'+o.id+'</p>';
+    h+='<p style="margin:4px 0">'+escapeHtml(o.shopName)+'</p>';
+    h+='<p style="font-size:13px">ပစ္စည်း: '+n(o.itemPrice)+' · ပို့ခ: '+n(o.deliveryFee)+' · စုစုပေါင်း: <b>'+n(o.totalAmount)+'</b> ကျပ်</p>';
+    h+='<div style="margin:12px 0">';
+    steps.forEach(function(s,i){
+      var done=i<=curIdx;
+      var icon=done?"✅":"⬜";
+      var color=done?"#16a34a":"#9ca3af";
+      h+='<p style="margin:4px 0;color:'+color+'">'+icon+' '+labels[s]+'</p>';
+    });
+    if(o.status==="returned")h+='<p style="color:#ea580c">⚠️ ပစ္စည်းပြန်အမ်းပြီး</p>';
+    if(o.status==="cancelled")h+='<p style="color:#dc2626">❌ ပယ်ဖျက်ပြီး</p>';
+    h+='</div>';
+    if(o.bikerName)h+='<p style="font-size:13px">Biker: <b>'+escapeHtml(o.bikerName)+'</b></p>';
+    h+='<p style="font-size:12px;color:#6b7280;margin-top:8px">လိပ်စာ: '+escapeHtml(o.dropoffTownship)+' (အသေးစိတ် မပြပါ)</p>';
+    h+='</div>';
+    return h;
+  }
+
+  function rLogin(){
+    return '<div class="login-wrap"><div class="login-card">'+
+      '<h1 style="color:#0D9488">EmerD</h1><p class="sub">Emergency Delivery · Yangon</p>'+
+      '<div class="form-group"><label>ဖုန်းနံပါတ်</label><input id="lp" type="text" placeholder="09xxxxxxxxx"></div>'+
+      '<div class="form-group"><label>စကားဝှက်</label><input id="lw" type="password" placeholder="••••••••"></div>'+
+      '<div id="le" class="msg msg-err hidden"></div>'+
+      '<button class="btn btn-blue" id="bl" style="margin-top:8px">ဝင်ရောက်ရန်</button>'+
+      '<p style="text-align:center;font-size:11px;color:#6b7280;margin-top:8px">စကားဝှက်ကို Supabase Auth မှာ hash လုပ်ပြီး သိမ်းသည်။ Database ထဲမှာ မထားပါ။ Admin မမြင်နိုင်ပါ။</p>'+
+      '<p style="text-align:right;margin-top:6px"><button type="button" id="openForgotPass" style="background:none;color:#dc2626;font-size:12px;text-decoration:underline">🔑 စကားဝှက် မေ့နေပါသလား?</button></p>'+
+      '<div id="loginStatus" style="margin-top:8px;font-size:12px;color:#dc2626;text-align:center"></div>'+
+      '<button class="btn btn-green" id="goReg" style="margin-top:8px;background:#059669">+ အကောင့်အသစ် ဖွင့်ရန် (Shop / Biker)</button>'+
+      '<p style="text-align:center;margin-top:10px"><button type="button" id="openTerms" style="background:none;color:#2563eb;font-size:12px;text-decoration:underline">📜 စည်းမျဉ်းစည်းကမ်းများ ဖတ်ရန်</button></p>'+
+      '</div></div>';
+  }
+
+  function rRegister(){
+    var isShop=reg.role==="shop";
+    var h='<div class="login-wrap"><div class="login-card" style="max-width:460px">'+
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">'+
+      '<h1 style="font-size:19px;text-align:left">အကောင့်အသစ် ဖွင့်ရန်</h1>'+
+      '<button id="backLogin" style="background:#f3f4f6;color:#374151;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:600">← Login သို့</button></div>';
+    if(msg)h+='<div class="msg'+(isErr?" msg-err":"")+'">'+escapeHtml(msg)+'</div>';
+
+    h+='<div class="pin-mode-bar" style="margin-bottom:14px">'+
+      '<button type="button" class="pin-btn'+(isShop?" active-pu":"")+'" id="regRoleShop">🏪 ဆိုင်ရှင် (Shop)</button>'+
+      '<button type="button" class="pin-btn'+(!isShop?" active-do":"")+'" id="regRoleBiker">🏍️ Biker (ပို့ဆောင်သူ)</button></div>';
+
+    if(isShop){
+      h+='<div class="form-group"><label>ဆိုင်အမည် *</label><input id="rShop" type="text" value="'+escapeHtml(reg.shopName)+'" placeholder="ဥပမာ - ရွှေဝါ Online Shop"></div>';
+    }
+    h+='<div class="form-group"><label>'+(isShop?"ဆိုင်ရှင် အမည် *":"Biker အမည် *")+'</label><input id="rName" type="text" value="'+escapeHtml(reg.name)+'" placeholder="အပြည့်အစုံ"></div>';
+
+    h+='<div class="row"><div class="form-group"><label>ဖုန်းနံပါတ် *</label><input id="rPhone" type="text" value="'+escapeHtml(reg.phone)+'" placeholder="09xxxxxxxxx"></div>'+
+      '<div class="form-group"><label>မွေးသက္ကရာဇ် (DOB) *</label><input id="rDob" type="date" value="'+escapeHtml(reg.dob)+'"></div></div>';
+
+    h+='<div class="form-group"><label>မှတ်ပုံတင် (NRC) နံပါတ် *</label><input id="rNrc" type="text" value="'+escapeHtml(reg.nrc)+'" placeholder="ဥပမာ - 12/KAMAYA(N)123456"></div>';
+
+    if(isShop){
+      h+='<div class="row"><div class="form-group"><label>မြို့နယ်</label><select id="rTs">'+TS_DATA.map(function(t){return '<option'+(reg.township===t.name?' selected':'')+'>'+escapeHtml(t.name)+'</option>'}).join("")+'</select></div>'+
+        '<div class="form-group"><label>ဆိုင်လိပ်စာ</label><input id="rAddr" type="text" value="'+escapeHtml(reg.address)+'" placeholder="လမ်း၊ ရပ်ကွက်"></div></div>';
+    }else{
+      h+='<div class="form-group"><label>ယာဉ်အမျိုးအစား</label><select id="rVeh">'+
+        '<option'+(reg.vehicle==="ဆိုင်ကယ်"?' selected':'')+'>ဆိုင်ကယ်</option>'+
+        '<option'+(reg.vehicle==="E-Bike"?' selected':'')+'>E-Bike</option>'+
+        '<option'+(reg.vehicle==="စက်ဘီး"?' selected':'')+'>စက်ဘီး</option></select></div>';
+    }
+
+    h+='<div class="kyc-upload-box"><label>🪪 မှတ်ပုံတင် (NRC) ဓာတ်ပုံ *</label>'+
+      '<input type="file" id="rNrcFile" accept="image/*" capture="environment">'+
+      (reg.nrcPreviewUrl?'<img src="'+escapeHtml(reg.nrcPreviewUrl)+'" class="proof-thumb" style="margin-top:8px" alt="NRC">':'')+'</div>';
+
+    h+='<div class="kyc-upload-box"><label>🤳 ရုပ်ဓာတ်ပုံ (Selfie) *</label>'+
+      '<input type="file" id="rSelfieFile" accept="image/*" capture="user">'+
+      (reg.selfiePreviewUrl?'<img src="'+escapeHtml(reg.selfiePreviewUrl)+'" class="proof-thumb" style="margin-top:8px" alt="Selfie">':'')+'</div>';
+
+    h+='<div class="form-group"><label>Gmail လိပ်စာ (OTP ပို့ရန်) *</label>'+
+      '<div class="row"><input id="rEmail" type="email" value="'+escapeHtml(reg.email)+'" placeholder="name@gmail.com">'+
+      '<button type="button" class="btn-sm btn-indigo" id="sendOtpBtn" style="white-space:nowrap;padding:10px 14px">OTP ပို့မည်</button></div></div>';
+
+    if(reg.otpSent){
+      h+='<div class="otp-box">📧 <b>'+escapeHtml(reg.otpEmail)+'</b> သို့ OTP ပို့ပြီးပါပြီ<br><span style="font-size:11px">Gmail Inbox (သို့မဟုတ် Spam) ထဲမှာ 6-digit Code ကို စစ်ပါ။ Code ကို ဒီစာမျက်နှာမှာ မပြပါ။</span></div>';
+    }
+
+    h+='<div class="row"><div class="form-group"><label>Gmail OTP Code *</label><input id="rOtp" type="text" value="'+escapeHtml(reg.otpInput)+'" placeholder="၆ လုံး Code" maxlength="6"></div>'+
+      '<div class="form-group"><label>စကားဝှက် *</label><input id="rPass" type="password" value="'+escapeHtml(reg.password)+'" placeholder="အနည်းဆုံး ၆ လုံး"></div></div>';
+
+    h+='<div class="check-row" style="margin-top:12px;align-items:flex-start">'+
+      '<input type="checkbox" id="agreeTerms" style="margin-top:3px">'+
+      '<label for="agreeTerms" style="margin:0;font-size:12px;line-height:1.4">'+
+      '<button type="button" id="openTerms" style="background:none;color:#2563eb;text-decoration:underline;font-size:12px;padding:0">စည်းမျဉ်းစည်းကမ်းများ</button>'+
+      ' ကို ဖတ်ရှုပြီး သဘောတူပါသည်။ <span style="color:#dc2626">ကျော်ခွမှု / ကြေးမပေးဘဲ တိုက်ရိုက်ချိတ်ခြင်းကို လက်မခံပါ။</span></label></div>';
+    h+='<button class="btn btn-green" id="submitReg" style="margin-top:10px">OTP စစ်ဆေးပြီး အကောင့်ဖွင့်မည်</button>'+
+      '</div></div>';
+    return h;
+  }
+
+  function initMap(){
+    var box=document.getElementById("mapBox");
+    if(!box)return;
+    if(typeof window.L==="undefined"){
+      box.innerHTML='<div class="map-fallback">⚠️ အင်တာနက် မရှိသဖြင့် Map ပုံရိပ် မပေါ်နိုင်ပါ။<br>မြို့နယ် ရွေးချယ်ရုံဖြင့် အကွာအဝေးကို အလိုအလျောက် တွက်ချက်ပေးပါမည်။</div>';
+      return;
+    }
+    if(mapInst){try{mapInst.remove();}catch(e){}mapInst=null;}
+    mapInst=window.L.map("mapBox").setView([form.doLat,form.doLng],13);
+    window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+      maxZoom:19,attribution:"© OpenStreetMap"
+    }).addTo(mapInst);
+
+    var puIcon=window.L.divIcon({
+      html:'<div style="background:#16a34a;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">🏪 ဆိုင်</div>',
+      className:"",iconSize:[60,28],iconAnchor:[30,14]
+    });
+    var doIcon=window.L.divIcon({
+      html:'<div style="background:#dc2626;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">📍 ပို့ရန်</div>',
+      className:"",iconSize:[66,28],iconAnchor:[33,14]
+    });
+
+    puMarker=window.L.marker([form.puLat,form.puLng],{icon:puIcon,draggable:true}).addTo(mapInst);
+    doMarker=window.L.marker([form.doLat,form.doLng],{icon:doIcon,draggable:true}).addTo(mapInst);
+    routeLine=window.L.polyline([[form.puLat,form.puLng],[form.doLat,form.doLng]],{color:"#2563eb",weight:4,dashArray:"6,6"}).addTo(mapInst);
+
+    function syncFromPins(movedWhich){
+      var p1=puMarker.getLatLng(),p2=doMarker.getLatLng();
+      form.puLat=p1.lat;form.puLng=p1.lng;
+      form.doLat=p2.lat;form.doLng=p2.lng;
+      routeLine.setLatLngs([[p1.lat,p1.lng],[p2.lat,p2.lng]]);
+
+      if(movedWhich==="pickup"){
+        var t1=nearestTownship(p1.lat,p1.lng);
+        form.pickupTownship=t1.name;
+        var sel1=document.getElementById("fpt");if(sel1)sel1.value=t1.name;
+      }else{
+        var t2=nearestTownship(p2.lat,p2.lng);
+        form.dropoffTownship=t2.name;
+        form.isDowntown=!!t2.dt;
+        var sel2=document.getElementById("fdt");if(sel2)sel2.value=t2.name;
+        var chk=document.getElementById("fdn");if(chk)chk.checked=form.isDowntown;
+      }
+
+      var km=calcRoadKm(p1.lat,p1.lng,p2.lat,p2.lng);
+      form.distanceKm=km;
+      var fk=document.getElementById("fk");if(fk)fk.value=km;
+      updateFeePreview();
+
+      fetch("https://router.project-osrm.org/route/v1/driving/"+p1.lng+","+p1.lat+";"+p2.lng+","+p2.lat+"?overview=full&geometries=geojson")
+        .then(function(r){return r.json()})
+        .then(function(d){
+          if(d&&d.routes&&d.routes[0]){
+            var roadKm=Math.max(0.5,Math.round((d.routes[0].distance/1000)*10)/10);
+            form.distanceKm=roadKm;
+            var fk2=document.getElementById("fk");if(fk2)fk2.value=roadKm;
+            var coords=d.routes[0].geometry.coordinates.map(function(c){return[c[1],c[0]]});
+            if(routeLine)routeLine.setLatLngs(coords);
+            updateFeePreview();
+          }
+        }).catch(function(){});
+    }
+
+    puMarker.on("dragend",function(){syncFromPins("pickup")});
+    doMarker.on("dragend",function(){syncFromPins("dropoff")});
+
+    mapInst.on("click",function(e){
+      if(pinMode==="pickup"){
+        puMarker.setLatLng(e.latlng);
+        syncFromPins("pickup");
+      }else{
+        doMarker.setLatLng(e.latlng);
+        syncFromPins("dropoff");
+      }
+    });
+
+    setTimeout(function(){if(mapInst)mapInst.invalidateSize()},200);
+  }
+
+  function rShop(u){
+    var os=orders().filter(function(o){return o.shopId===u.id});
+    var f=fee(form.distanceKm,form.isDowntown);
+    var h='<div class="header"><div><h1><span class="id-chip">'+(u.codeId||"")+'</span>'+escapeHtml(u.shopName)+'</h1><p>'+(u.isVerified?"✅ Verified":"⏳ Pending KYC")+' · '+(u.tier==="trusted"?"Trusted":"New")+' · ပြီးမြောက် '+(u.completedOrders||0)+' ကြောင်း</p></div><button id="bell" style="background:none;font-size:18px;position:relative">🔔<span id="bellBadge" style="position:absolute;top:-4px;right:-6px;background:#dc2626;color:#fff;font-size:10px;border-radius:10px;padding:1px 4px;display:none">0</span></button><button id="chgPw" style="color:#fff;font-size:12px;background:rgba(255,255,255,.18);font-weight:600;padding:6px 8px;border-radius:8px;margin-right:8px">စကားဝှက်</button><button id="lo" style="color:#dc2626;font-size:13px;background:none;font-weight:600">ထွက်ရန်</button></div><div class="container">';
+    if(msg)h+='<div class="msg'+(isErr?" msg-err":"")+'">'+escapeHtml(msg)+'</div>';
+    if(u.isSuspended){
+      h+='<div class="sub-banner sub-exp"><span>🚫 သင့်အကောင့်ကို Admin မှ ယာယီ ရပ်ဆိုင်းထားပါသည်</span></div>';
+    }else if(!u.isVerified){
+      h+='<div class="sub-banner sub-exp"><span>⏳ သင့်အကောင့် (NRC/Selfie/Gmail) ကို Admin မှ စစ်ဆေးနေဆဲ ဖြစ်ပါသည် (New Shop Limit ၃၀,၀၀၀ ကျပ်ဖြင့် စမ်းသပ်တင်နိုင်သည်)</span></div>';
+    }
+    h+='<button class="btn btn-blue" id="tf" style="margin-bottom:8px">'+(shopTab==="form"?"✕ ပိတ်ရန်":"+ အော်ဒါအသစ် တင်ရန်")+'</button>';
+    h+='<button class="btn btn-orange" id="shopTrackBtn" style="margin-bottom:14px">📦 အော်ဒါ ခြေရာခံရန်</button>';
+    h+='<div id="shopTrackBox" class="card" style="display:none;margin-bottom:14px">';
+    h+='<h3 style="font-weight:700;margin-bottom:8px">အော်ဒါ ခြေရာခံရန်</h3>';
+    h+='<div class="form-group"><label>Order ID</label><input id="trackId" type="text" placeholder="ORD123456"></div>';
+    h+='<div class="form-group"><label>Customer ဖုန်း</label><input id="trackPhone" type="text" placeholder="09xxxxxxxxx"></div>';
+    h+='<button class="btn btn-blue" id="doTrack">ရှာမည်</button>';
+    h+='<div id="trackResult" style="margin-top:12px"></div></div>';
+    if(shopTab==="form"){
+      h+='<div class="card"><h2 style="font-weight:700;margin-bottom:8px">မြေပုံပေါ်တွင် နေရာထောက်ပါ</h2>';
+      h+='<p style="font-size:12px;color:#6b7280;margin-bottom:8px">မြေပုံပေါ် နှိပ်၍ (သို့) Pin ကို လက်ဖြင့် ဆွဲရွှေ့ပြီး အကွာအဝေး တွက်ပါ</p>';
+      h+='<div class="pin-mode-bar">';
+      h+='<button type="button" class="pin-btn'+(pinMode==="pickup"?" active-pu":"")+'" id="btnPinPu">🏪 ဆိုင်နေရာ (Pick-up)</button>';
+      h+='<button type="button" class="pin-btn'+(pinMode==="dropoff"?" active-do":"")+'" id="btnPinDo">📍 ပို့ရမည့်နေရာ (Drop-off)</button>';
+      h+='<button type="button" class="pin-btn" id="btnMyLoc" style="flex:0.7">🎯 GPS</button>';
+      h+='</div>';
+      h+='<div class="map-wrap"><div id="mapBox"></div></div>';
+
+      h+='<div class="row"><div class="form-group"><label>ပစ္စည်းတန်ဖိုး (ကျပ်)</label><input id="fp" type="number" value="'+form.itemPrice+'"></div>';
+      h+='<div class="form-group"><label>အကွာအဝေး (km - Auto)</label><input id="fk" type="number" step="0.1" value="'+form.distanceKm+'" style="background:#eff6ff;font-weight:700;color:#1d4ed8"></div></div>';
+      h+='<p style="font-size:11px;color:#6b7280;margin-top:-8px;margin-bottom:10px">'+(u.tier==="new"?"* ဆိုင်အသစ် အများဆုံး ၃၀,၀၀၀ ကျပ် (၅ ကြောင်းပြည့်လျှင် ၁ သိန်းတိုးမည်)":"* Trusted ဆိုင် အများဆုံး ၁၀၀,၀၀၀ ကျပ်")+'</p>';
+
+      h+='<div class="row"><div class="form-group"><label>ယူရမည့် လိပ်စာ</label><select id="fpt">'+TS_DATA.map(function(t){return '<option'+(form.pickupTownship===t.name?' selected':'')+'>'+escapeHtml(t.name)+'</option>'}).join("")+'</select></div>';
+      h+='<div class="form-group"><label>ပို့ပေးရမယ့် လိပ်စာ</label><select id="fdt">'+TS_DATA.map(function(t){return '<option'+(form.dropoffTownship===t.name?' selected':'')+'>'+escapeHtml(t.name)+'</option>'}).join("")+'</select></div></div>';
+
+      h+='<div class="form-group"><label>လာယူရမယ့် လိပ်စာ အတိအကျ</label><input id="fpu" type="text" value="'+escapeHtml(form.pickupAddress||u.address||"")+'" placeholder="ဆိုင်လိပ်စာ"></div>';
+      h+='<div class="form-group"><label>ပို့ပေးရမယ့် လိပ်စာ အတိအကျ</label><input id="fdo" type="text" value="'+escapeHtml(form.dropoffAddress)+'" placeholder="အိမ်နံပါတ်၊ လမ်း၊ ရပ်ကွက်"></div>';
+
+      h+='<div class="row"><div class="form-group"><label>Customer နာမည်</label><input id="fcn" type="text" value="'+escapeHtml(form.customerName)+'" placeholder="အမည်"></div>';
+      h+='<div class="form-group"><label>Customer ဖုန်း</label><input id="fcp" type="text" value="'+escapeHtml(form.customerPhone)+'" placeholder="09xxxxxxxxx"></div></div>';
+
+      h+='<div class="check-row"><input type="checkbox" id="fdn"'+(form.isDowntown?' checked':'')+'><label for="fdn" style="margin:0">Downtown ဇုန် (+၅၀၀ ကျပ်)</label></div>';
+      h+='<div class="fee-box"><div class="line"><span>ပစ္စည်းတန်ဖိုး (Biker ကြိုရှင်းမည်)</span><span id="lblItem">'+n(form.itemPrice)+' ကျပ်</span></div>';
+      h+='<div class="line"><span>ပို့ခ (<span id="lblKm">'+form.distanceKm+'</span> km)</span><span id="lblFee">'+n(f)+' ကျပ်</span></div>';
+      h+='<div class="total"><span>Customer ထံမှ ကောက်ခံမည့်ငွေ</span><span id="lblTotal">'+n(Number(form.itemPrice)+f)+' ကျပ်</span></div></div>';
+      h+='<button class="btn btn-green" id="co">အော်ဒါတင်မည်</button></div>';
+    }
+    h+='<h2 style="font-weight:700;font-size:16px;margin-bottom:10px">အော်ဒါမှတ်တမ်း ('+os.length+')</h2>';
+    if(os.length===0)h+='<div class="card empty">အော်ဒါ မရှိသေးပါ</div>';
+    else os.forEach(function(o){
+      h+='<div class="card"><div class="order-row"><div class="order-info"><p class="oid">'+o.id+' · '+escapeHtml(o.customerName)+'</p>';
+      h+='<p>'+escapeHtml(o.pickupTownship)+' → '+escapeHtml(o.dropoffTownship)+' (<b>'+o.distanceKm+' km</b>)</p>';
+      h+='<p>ပစ္စည်း '+n(o.itemPrice)+' + ပို့ခ '+n(o.deliveryFee)+' = <b>'+n(o.totalAmount)+'</b> ကျပ်</p>';
+      if(o.bikerName)h+='<p style="color:#2563eb;font-weight:500">Biker: '+(o.bikerCodeId?'['+o.bikerCodeId+'] ':'')+escapeHtml(o.bikerName)+'</p>';
+      if(o.status==="returned")h+='<p style="color:#dc2626;font-size:12px">⚠️ Customer ပစ္စည်းငြင်းပယ်၍ Return Fee ('+n(Math.round(o.deliveryFee*0.5))+' ကျပ်) ပေးချေရမည်</p>';
+      h+=renderPhotoStrip(o);
+      h+='</div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span class="badge badge-'+o.status+'">'+sl(o.status)+'</span>';
+      if(o.status==="pending")h+='<button class="btn-sm btn-red bsc" data-id="'+o.id+'">ပယ်ဖျက်</button>';
+      h+='</div></div></div>';
+    });
+    h+='<div class="bottom-nav">'+
+      '<button class="'+(shopTab==="list"?"active":"")+'" data-nav="home">🏠<br>ပင်မ</button>'+
+      '<button class="'+(shopTab==="form"?"active":"")+'" data-nav="orders">➕<br>အော်ဒါတင်</button>'+
+      '<button data-nav="track">🔍<br>ခြေရာခံ</button>'+
+      '<button data-nav="profile">👤<br>ပရိုဖိုင်</button>'+
+      '</div>';
+    return h+'</div>';
+  }
+
+  function rBiker(u){
+    var all=orders(),av=all.filter(function(o){return o.status==="pending"}),my=all.filter(function(o){return o.bikerId===u.id});
+    var tx=txs().filter(function(t){return t.bikerId===u.id});
+    var ab=availBal(u);
+    var subOk=isSubActive(u);
+    var h='<div class="header"><div><h1><span class="id-chip">'+(u.codeId||"")+'</span>'+escapeHtml(u.name)+(u.isVerified?" ✅":" ⏳")+'</h1><p>Delivery Partner</p></div><button id="bell" style="background:none;font-size:18px;position:relative">🔔<span id="bellBadge" style="position:absolute;top:-4px;right:-6px;background:#dc2626;color:#fff;font-size:10px;border-radius:10px;padding:1px 4px;display:none">0</span></button><button id="chgPw" style="color:#fff;font-size:12px;background:rgba(255,255,255,.18);font-weight:600;padding:6px 8px;border-radius:8px;margin-right:8px">စကားဝှက်</button><button id="lo" style="color:#dc2626;font-size:13px;background:none;font-weight:600">ထွက်ရန်</button></div><div class="container">';
+    if(msg)h+='<div class="msg'+(isErr?" msg-err":"")+'">'+escapeHtml(msg)+'</div>';
+
+    if(u.isSuspended){
+      h+='<div class="sub-banner sub-exp"><span>🚫 သင့်အကောင့်ကို Admin မှ ယာယီ ရပ်ဆိုင်းထားပါသည်</span></div>';
+    }else if(!u.isVerified){
+      h+='<div class="sub-banner sub-exp"><span>⚠️ Admin မှ NRC/Selfie/Gmail Verify မလုပ်ရသေးပါ</span></div>';
+    } else if(!subOk){
+      h+='<div class="sub-banner sub-exp"><span>⚠️ Subscription သက်တမ်းကုန်ဆုံးနေပါသည်</span><button class="btn-sm btn-red" id="goSub">သက်တမ်းတိုးရန်</button></div>';
+    } else {
+      h+='<div class="sub-banner sub-ok"><span>✅ Subscription Active (ကုန်ဆုံးရက်: '+fmtDate(u.subExpiry)+')</span></div>';
+    }
+    var cr=cancelRate(u);
+    if(cr>=20){
+      h+='<div class="sub-banner sub-exp"><span>⚠️ Cancel Rate '+cr+'% (20% ကျော်) — အော်ဒါ လက်ခံခွင့် ယာယီ ရပ်ဆိုင်း</span></div>';
+    }else if(cr>=10){
+      h+='<div class="sub-banner" style="background:#fffbeb;color:#92400e;border:1px solid #fde68a"><span>⚠️ Cancel Rate '+cr+'% — သတိထားပါ</span></div>';
+    }
+
+    h+='<div class="tabs"><button class="tab'+(bikerTab==="available"?" active":"")+'" data-t="available">ရနိုင်သော အော်ဒါ ('+av.length+')</button>';
+    h+='<button class="tab'+(bikerTab==="my"?" active":"")+'" data-t="my">ကျွန်ုပ်၏ အော်ဒါ ('+my.length+')</button>';
+    h+='<button class="tab'+(bikerTab==="sub"?" active":"")+'" data-t="sub">Subscription</button>';h+='<button class="tab'+(bikerTab==="history"?" active":"")+'" data-t="history">မှတ်တမ်း</button></div>';
+
+    if(bikerTab==="available"){
+      var unc=unreadCount("biker");
+      if(unc>0){
+        h+='<div class="card" id="availNotif" style="background:#fef2f2;border:1px solid #fecaca;cursor:pointer;margin-bottom:12px">'+
+          '<p style="font-weight:700;color:#dc2626">🔔 အော်ဒါအသစ် '+unc+' ခု ရှိပါသည်</p>'+
+          '<p style="font-size:12px;color:#991b1b">နှိပ်ပြီး ကြည့်ပါ</p></div>';
+      }
+      if(av.length===0)h+='<div class="card empty">လောလောဆယ် ရနိုင်သော အော်ဒါ မရှိပါ</div>';
+      else av.forEach(function(o){
+        h+='<div class="card"><div class="order-row"><div class="order-info"><p class="oid">'+o.id+' · '+(o.shopCodeId?'['+o.shopCodeId+'] ':'')+escapeHtml(o.shopName)+'</p>';
+        h+='<p>'+escapeHtml(o.pickupTownship)+' → '+escapeHtml(o.dropoffTownship)+' (<b>'+o.distanceKm+' km</b>)</p>';
+        h+='<p>ဆိုင်မှာစိုက်ရမည်: <b>'+n(o.itemPrice)+'</b> · ပို့ခအမြတ်: <b style="color:#16a34a">'+n(o.deliveryFee)+'</b> ကျပ်</p>';
+        h+='<p style="font-size:11px;color:#9ca3af">လိပ်စာအတိအကျကို လက်ခံပြီးမှ တွေ့ရမည်</p></div>';
+        h+='<button class="btn-sm btn-orange ba" data-id="'+o.id+'">လက်ခံမည်</button></div></div>';
+      });
+    }
+
+    if(bikerTab==="my"){
+      if(my.length===0)h+='<div class="card empty">အော်ဒါ မရှိပါ</div>';
+      else my.forEach(function(o){
+        var gmapPu=o.puLat?'https://www.google.com/maps/search/?api=1&query='+o.puLat+','+o.puLng:'';
+        var gmapDo=o.doLat?'https://www.google.com/maps/search/?api=1&query='+o.doLat+','+o.doLng:'';
+        h+='<div class="card"><div class="order-row"><div class="order-info"><p class="oid">'+o.id+' · '+(o.shopCodeId?'['+o.shopCodeId+'] ':'')+escapeHtml(o.shopName)+'</p>';
+        h+='<p>ပစ္စည်းဖိုး: '+n(o.itemPrice)+' · ပို့ခ: '+n(o.deliveryFee)+' · <b>စုစုပေါင်းကောက်ရန်: '+n(o.totalAmount)+' ကျပ်</b></p>';
+        if(o.status==="accepted"){
+          h+='<p style="color:#6366f1">📍 '+escapeHtml(o.pickupTownship)+' (ဆိုင်ရောက်ကြောင်း နှိပ်မှ လိပ်စာအတိအကျ ပေါ်မည်)</p>';
+          if(o.shopPhone)h+='<p>📞 ဆိုင်ဖုန်း: <a href="tel:'+escapeHtml(o.shopPhone)+'" style="color:var(--primary);font-weight:700;text-decoration:underline">'+escapeHtml(o.shopPhone)+'</a> <span style="font-size:11px;color:#6b7280">(ရောက်ကြောင်း အတည်ပြုရန် ခေါ်ပါ)</span></p>';
+          if(o.shopOwnerName)h+='<p style="font-size:12px;color:#4b5563">ဆိုင်ရှင်: '+escapeHtml(o.shopOwnerName)+'</p>';
+        }
+        else if(o.status==="arrived_shop"){
+          h+='<p style="color:#3730a3;font-weight:500">📍 Pick-up: '+escapeHtml(o.pickupTownship)+' · '+escapeHtml(o.pickupAddress)+'</p>';
+          if(o.shopPhone)h+='<p>📞 ဆိုင်ဖုန်း: <a href="tel:'+escapeHtml(o.shopPhone)+'" style="color:var(--primary);font-weight:700">'+escapeHtml(o.shopPhone)+'</a></p>';
+          h+='<p style="background:#ecfdf5;padding:8px;border-radius:8px;font-size:12px;margin-top:6px">💰 ဆိုင်ရှင်နှင့် တိုက်ရိုက် ငွေရှင်းပြီး ပစ္စည်းယူပါ</p>';
+          if(gmapPu)h+='<p><a href="'+gmapPu+'" target="_blank" style="color:#2563eb;font-size:12px;text-decoration:underline">🗺️ Google Maps ဖြင့် ဆိုင်နေရာကြည့်ရန်</a></p>';
+        }
+        else if(o.status==="picked_up"||o.status==="delivered"||o.status==="returned"){
+          h+='<p style="color:#6b21a8;font-weight:500">📍 Drop-off: '+escapeHtml(o.dropoffTownship)+' · '+escapeHtml(o.dropoffAddress)+'</p>';
+          h+='<p style="color:#2563eb;font-weight:600">📞 Customer: '+escapeHtml(o.customerName)+' · <a href="tel:'+escapeHtml(o.customerPhone)+'" style="color:var(--primary);font-weight:700;text-decoration:underline">'+escapeHtml(o.customerPhone)+'</a></p>';
+          if(gmapDo)h+='<p><a href="'+gmapDo+'" target="_blank" style="color:#2563eb;font-size:12px;text-decoration:underline">🗺️ Google Maps ဖြင့် ပို့ရမည့်နေရာကြည့်ရန်</a></p>';
+        }
+        else h+='<p>'+escapeHtml(o.pickupTownship)+' → '+escapeHtml(o.dropoffTownship)+'</p>';
+        h+=renderPhotoStrip(o);
+        h+='</div><span class="badge badge-'+o.status+'">'+sl(o.status)+'</span></div>';
+        h+='<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">';
+        if(o.status==="accepted"){
+          h+='<button class="btn-sm btn-indigo bs" data-id="'+o.id+'" data-s="arrived_shop">ဆိုင်ရောက်ပြီး</button>';
+          h+='<button class="btn-sm btn-gray bbc" data-id="'+o.id+'">အော်ဒါပြန်လွှတ်မည်</button>';
+        }
+        if(o.status==="arrived_shop"){
+          h+='<button class="btn-sm btn-purple bproof" data-id="'+o.id+'" data-s="picked_up" data-title="📸 ပစ္စည်းယူပြီး ဓာတ်ပုံတင်ရန်">📷 ဓာတ်ပုံဖြင့် ပစ္စည်းယူမည်</button>';
+          h+='<button class="btn-sm btn-gray bbc" data-id="'+o.id+'">ပစ္စည်းမရှိ၍ ပယ်ဖျက်</button>';
+        }
+        if(o.status==="picked_up"){
+          h+='<button class="btn-sm btn-green bproof" data-id="'+o.id+'" data-s="delivered" data-title="📸 ပို့ပြီးကြောင်း ဓာတ်ပုံတင်ရန်">📷 ဓာတ်ပုံဖြင့် ပို့ပြီးအတည်ပြုမည်</button>';
+          h+='<button class="btn-sm btn-red bbr" data-id="'+o.id+'">Customer မယူ၍ ဆိုင်ပြန်အမ်း</button>';
+        }
+        h+='</div></div>';
+      });
+    }
+
+    if(bikerTab==="history"){
+      var hist=orders().filter(function(o){return o.bikerId===u.id && (o.status==="delivered"||o.status==="returned"||o.status==="cancelled")});
+      if(hist.length===0)h+='<div class="card empty">မှတ်တမ်း မရှိသေးပါ</div>';
+      else hist.forEach(function(o){
+        h+='<div class="card"><p class="oid">'+o.id+' · '+escapeHtml(o.shopName)+'</p>';
+        h+='<p>'+escapeHtml(o.pickupTownship)+' → '+escapeHtml(o.dropoffTownship)+' · <span class="badge badge-'+o.status+'">'+sl(o.status)+'</span></p>';
+        h+='<p style="font-size:12px;color:#6b7280">'+n(o.itemPrice)+' + '+n(o.deliveryFee)+' = '+n(o.totalAmount)+' ကျပ်</p>';
+        h+='<button class="btn-sm btn-red openDisp" data-id="'+o.id+'" style="margin-top:6px">Dispute တင်မည်</button>';
+        h+='</div>';
+      });
+    }
+
+    if(bikerTab==="sub"){
+      var subOk=isSubActive(u);
+      h+='<div class="card"><h3 style="font-weight:700;margin-bottom:8px">Subscription အခြေအနေ</h3>';
+      h+='<p style="font-size:14px">ကုန်ဆုံးရက်: <b>'+(u.subExpiry?fmtDate(u.subExpiry):"မရှိ")+'</b></p>';
+      h+='<p style="margin-top:6px;color:'+(subOk?"#16a34a":"#dc2626")+';font-weight:600">'+(subOk?"✅ Active":"⚠️ Expired")+'</p></div>';
+
+      h+='<div class="card"><h3 style="font-weight:700;margin-bottom:8px">သက်တမ်းတိုးရန်</h3>';
+      h+='<p style="font-size:12px;color:#6b7280;margin-bottom:10px">KPay / Wave ဖြင့် ငွေလွှဲပြီး နောက်ဆုံး ၄ လုံး ထည့်ပါ။ Admin အတည်ပြုမှ သက်တမ်းတိုးမည်။</p>';
+      h+='<div class="form-group"><label>လက်ခံမည့် နံပါတ်</label><p style="font-weight:700;font-size:16px;color:var(--primary)">09796060769</p><p style="font-size:12px;color:#6b7280">Linn Htoo Naing</p></div>';
+      h+='<div class="form-group"><label>ငွေပမာဏ (ကျပ်)</label><input id="subAmt" type="number" placeholder="ဥပမာ 5000"></div>';
+      h+='<div class="form-group"><label>လွှဲငွေ နောက်ဆုံး ၄ လုံး</label><input id="subLast4" type="text" maxlength="4" placeholder="XXXX"></div>';
+      h+='<div class="form-group"><label>အမျိုးအစား</label><select id="subType"><option value="7">အပတ်စဉ် (၇ ရက်) - 5,000</option><option value="30">လစဉ် (၃၀ ရက်) - 15,000</option></select></div>';
+      h+='<button class="btn btn-blue" id="submitSubReq">ငွေလွှဲ အတည်ပြုရန် တင်မည်</button></div>';
+
+      var myReqs=subReqs().filter(function(r){return r.bikerId===u.id});
+      h+='<div class="card"><h3 style="font-weight:700;margin-bottom:8px">တင်ထားသော တောင်းဆိုမှု</h3>';
+      if(myReqs.length===0)h+='<p style="color:#9ca3af;font-size:13px">မရှိသေးပါ</p>';
+      else myReqs.forEach(function(r){
+        var st=r.status==="approved"?"✅ အတည်ပြုပြီး":(r.status==="rejected"?"❌ ငြင်းပယ်":"⏳ စောင့်ဆိုင်းဆဲ");
+        h+='<div class="tx-row"><div><p>'+r.days+' ရက် · '+n(r.amount)+' ကျပ် · နောက် ၄ လုံး: '+r.last4+'</p><p style="font-size:11px;color:#9ca3af">'+new Date(r.createdAt).toLocaleString()+'</p></div><span>'+st+'</span></div>';
+      });
+      h+='</div>';
+    }
+    h+='<div class="bottom-nav">'+
+      '<button class="'+(bikerTab==="available"?"active":"")+'" data-nav="avail">📦<br>ရနိုင်သော</button>'+
+      '<button class="'+(bikerTab==="my"?"active":"")+'" data-nav="my">📋<br>ကျွန်ုပ်</button>'+
+      '<button class="'+(bikerTab==="history"?"active":"")+'" data-nav="history">📜<br>မှတ်တမ်း</button>'+
+      '<button class="'+(bikerTab==="sub"?"active":"")+'" data-nav="sub">💳<br>ကြေး</button>'+
+      '</div>';
+    return h+'</div>';
+  }
+
+  function matchSearch(obj,q){
+    if(!q)return true;
+    var s=q.toLowerCase();
+    var hay=[
+      obj.codeId||"",
+      obj.id||"",
+      obj.shopName||"",
+      obj.name||"",
+      obj.phone||"",
+      obj.email||"",
+      obj.nrc||"",
+      obj.address||"",
+      obj.vehicle||""
+    ].join(" ").toLowerCase();
+    return hay.indexOf(s)!==-1;
+  }
+
+  function rAdmin(u){
+    var us=users(),os=orders(),sh=us.filter(function(x){return x.role==="shop"}),bk=us.filter(function(x){return x.role==="biker"});
+    var h='<div class="header"><div><h1><span class="id-chip">'+(u.codeId||"ADM-001")+'</span>Admin Dashboard</h1><p>ID + Search + KYC Detail + Orders</p></div><button id="bell" style="background:none;font-size:18px;position:relative">🔔<span id="bellBadge" style="position:absolute;top:-4px;right:-6px;background:#dc2626;color:#fff;font-size:10px;border-radius:10px;padding:1px 4px;display:none">0</span></button><button id="chgPw" style="color:#fff;font-size:12px;background:rgba(255,255,255,.18);font-weight:600;padding:6px 8px;border-radius:8px;margin-right:8px">စကားဝှက်</button><button id="lo" style="color:#dc2626;font-size:13px;background:none;font-weight:600">ထွက်ရန်</button></div><div class="container">';
+    if(msg)h+='<div class="msg'+(isErr?" msg-err":"")+'">'+escapeHtml(msg)+'</div>';
+    h+='<div class="stat-grid">';
+    h+='<div class="stat"><p class="num" style="color:#2563eb">'+os.length+'</p><p class="lbl">အော်ဒါစုစုပေါင်း</p></div>';
+    h+='<div class="stat"><p class="num" style="color:#16a34a">'+os.filter(function(o){return o.status==="delivered"}).length+'</p><p class="lbl">ပို့ပြီး</p></div>';
+    h+='<div class="stat"><p class="num" style="color:#f97316">'+sh.length+'</p><p class="lbl">Online Shops</p></div>';
+    h+='<div class="stat"><p class="num" style="color:#9333ea">'+bk.length+'</p><p class="lbl">Bikers</p></div></div>';
+    h+='<div class="tabs"><button class="tab'+(adminTab==="orders"?" active":"")+'" data-t="orders">အော်ဒါများ</button>';
+    h+='<button class="tab'+(adminTab==="shops"?" active":"")+'" data-t="shops">Shop များ ('+sh.length+')</button>';
+    h+='<button class="tab'+(adminTab==="bikers"?" active":"")+'" data-t="bikers">Biker များ ('+bk.length+')</button>';
+    h+='<button class="tab'+(adminTab==="subs"?" active":"")+'" data-t="subs">Subscription တောင်းဆိုမှု</button>';
+    h+='<button class="tab'+(adminTab==="track"?" active":"")+'" data-t="track">Tracking</button>';h+='<button class="tab'+(adminTab==="disp"?" active":"")+'" data-t="disp">Dispute</button></div>';
+
+    if(adminTab==="orders"){
+      if(os.length===0)h+='<div class="card empty">အော်ဒါ မရှိပါ</div>';
+      else os.forEach(function(o){
+        h+='<div class="card"><div class="order-row"><div class="order-info"><p class="oid">'+o.id+' · '+(o.shopCodeId?'['+o.shopCodeId+'] ':'')+escapeHtml(o.shopName)+'</p>';
+        h+='<p>Biker: <b>'+(o.bikerName?(o.bikerCodeId?'['+o.bikerCodeId+'] ':'')+escapeHtml(o.bikerName):"-")+'</b> · '+escapeHtml(o.pickupTownship)+' → '+escapeHtml(o.dropoffTownship)+' ('+o.distanceKm+' km)</p>';
+        h+='<p>စုစုပေါင်း: <b>'+n(o.totalAmount)+'</b> ကျပ်</p>';
+        h+=renderPhotoStrip(o);
+        h+='</div><span class="badge badge-'+o.status+'">'+sl(o.status)+'</span></div></div>';
+      });
+    }
+
+    if(adminTab==="shops"){
+      h+='<div class="search-bar"><span class="search-icon">🔍</span><input id="shopSearchInput" type="text" value="'+shopSearch+'" placeholder="SHP-001, ဆိုင်အမည်, ဖုန်း, NRC ဖြင့် ရှာရန်..."></div>';
+      h+='<div class="filter-row">'+
+        '<button type="button" class="fchip'+(shopFilter==="all"?" active":"")+'" data-sf="all">အားလုံး ('+sh.length+')</button>'+
+        '<button type="button" class="fchip'+(shopFilter==="pending"?" active":"")+'" data-sf="pending">Pending KYC ('+sh.filter(function(x){return !x.isVerified}).length+')</button>'+
+        '<button type="button" class="fchip'+(shopFilter==="trusted"?" active":"")+'" data-sf="trusted">Trusted ('+sh.filter(function(x){return x.tier==="trusted"}).length+')</button>'+
+        '<button type="button" class="fchip'+(shopFilter==="suspended"?" active":"")+'" data-sf="suspended">Suspended ('+sh.filter(function(x){return !!x.isSuspended}).length+')</button>'+
+        '</div>';
+
+      var filteredShops=sh.filter(function(s){
+        if(shopFilter==="pending"&&s.isVerified)return false;
+        if(shopFilter==="trusted"&&s.tier!=="trusted")return false;
+        if(shopFilter==="suspended"&&!s.isSuspended)return false;
+        return matchSearch(s,shopSearch);
+      });
+
+      if(filteredShops.length===0)h+='<div class="card empty">ရှာဖွေမှုနှင့် ကိုက်ညီသော Shop မရှိပါ</div>';
+      else filteredShops.forEach(function(s){
+        h+='<div class="card"><div class="order-row"><div class="order-info">';
+        h+='<p class="oid"><span class="id-chip">'+(s.codeId||"")+'</span>'+escapeHtml(s.shopName)+(s.isVerified?" ✅":" ⏳")+(s.isSuspended?" 🚫":"")+'</p>';
+        h+='<p>'+escapeHtml(s.name)+' · '+escapeHtml(s.phone)+(s.email?' · '+escapeHtml(s.email):'')+'</p>';
+        h+='<p style="font-size:12px">DOB: <b>'+(s.dob||"-")+'</b> · NRC: <b>'+(s.nrc||"-")+'</b></p>';
+        h+='<p>Tier: <b style="color:'+(s.tier==="trusted"?"#16a34a":"#f97316")+'">'+s.tier.toUpperCase()+'</b> · ပြီးမြောက် '+(s.completedOrders||0)+'</p>';
+        if(s.adminNote)h+='<p style="font-size:11px;color:#6b21a8">📝 '+escapeHtml(s.adminNote)+'</p>';
+        h+='</div><div style="display:flex;flex-direction:column;gap:6px">';
+        h+='<button class="btn-sm btn-indigo bdetail" data-id="'+s.id+'">အသေးစိတ်</button>';
+        if(!s.isVerified)h+='<button class="btn-sm btn-blue bvs" data-id="'+s.id+'">Verify</button>';
+        if(s.tier==="new")h+='<button class="btn-sm btn-green bt" data-id="'+s.id+'">Trusted</button>';
+        h+='</div></div></div>';
+      });
+    }
+
+    if(adminTab==="bikers"){
+      h+='<div class="search-bar"><span class="search-icon">🔍</span><input id="bikerSearchInput" type="text" value="'+bikerSearch+'" placeholder="BKR-001, နာမည်, ဖုန်း, NRC, ယာဉ် ဖြင့် ရှာရန်..."></div>';
+      h+='<div class="filter-row">'+
+        '<button type="button" class="fchip'+(bikerFilter==="all"?" active":"")+'" data-bf="all">အားလုံး ('+bk.length+')</button>'+
+        '<button type="button" class="fchip'+(bikerFilter==="pending"?" active":"")+'" data-bf="pending">Pending KYC ('+bk.filter(function(x){return !x.isVerified}).length+')</button>'+
+        '<button type="button" class="fchip'+(bikerFilter==="expired"?" active":"")+'" data-bf="expired">Sub Expired ('+bk.filter(function(x){return !isSubActive(x)}).length+')</button>'+
+        '<button type="button" class="fchip'+(bikerFilter==="suspended"?" active":"")+'" data-bf="suspended">Suspended ('+bk.filter(function(x){return !!x.isSuspended}).length+')</button>'+
+        '</div>';
+
+      var filteredBikers=bk.filter(function(b){
+        if(bikerFilter==="pending"&&b.isVerified)return false;
+        if(bikerFilter==="expired"&&isSubActive(b))return false;
+        if(bikerFilter==="suspended"&&!b.isSuspended)return false;
+        return matchSearch(b,bikerSearch);
+      });
+
+      if(filteredBikers.length===0)h+='<div class="card empty">ရှာဖွေမှုနှင့် ကိုက်ညီသော Biker မရှိပါ</div>';
+      else filteredBikers.forEach(function(b){
+        var subOk=isSubActive(b);
+        h+='<div class="card"><div class="order-row"><div class="order-info">';
+        h+='<p class="oid"><span class="id-chip">'+(b.codeId||"")+'</span>'+escapeHtml(b.name)+(b.isVerified?" ✅":" ⏳")+(b.isSuspended?" 🚫":"")+'</p>';
+        h+='<p>'+escapeHtml(b.phone)+(b.email?' · '+escapeHtml(b.email):'')+' · '+escapeHtml(b.vehicle||"")+'</p>';
+        h+='<p style="font-size:12px">DOB: <b>'+(b.dob||"-")+'</b> · NRC: <b>'+(b.nrc||"-")+'</b></p>';
+        
+        h+='<p>Sub: <span style="color:'+(subOk?"#16a34a":"#dc2626")+';font-weight:600">'+(subOk?"Active ("+fmtDate(b.subExpiry)+")":"Expired")+'</span></p>';
+        var cr=cancelRate(b);
+        h+='<p>Cancel Rate: <b style="color:'+(cr>=20?"#dc2626":cr>=10?"#f97316":"#16a34a")+'">'+cr+'%</b> ('+(b.cancelCount||0)+' ကြောင်း)</p>';
+        if(b.adminNote)h+='<p style="font-size:11px;color:#6b21a8">📝 '+escapeHtml(b.adminNote)+'</p>';
+        h+='</div><div style="display:flex;flex-direction:column;gap:6px">';
+        h+='<button class="btn-sm btn-indigo bdetail" data-id="'+b.id+'">အသေးစိတ်</button>';
+        if(!b.isVerified)h+='<button class="btn-sm btn-blue bv" data-id="'+b.id+'">Verify</button>';
+        h+='<button class="btn-sm btn-green bat" data-id="'+b.id+'">+50k Top-up</button></div></div></div>';
+      });
+    }
+
+    if(adminTab==="subs"){
+      var reqs=subReqs();
+      h+='<div class="card"><h3 style="font-weight:700;margin-bottom:10px">Subscription တောင်းဆိုမှုများ</h3>';
+      if(reqs.length===0)h+='<p style="color:#9ca3af">မရှိသေးပါ</p>';
+      else reqs.forEach(function(r){
+        h+='<div class="card" style="margin-bottom:10px;border:1px solid #e5e7eb">';
+        h+='<p><b>'+(r.codeId||"")+'</b> '+escapeHtml(r.bikerName)+'</p>';
+        h+='<p>'+r.days+' ရက် · '+n(r.amount)+' ကျပ် · နောက် ၄ လုံး: <b>'+r.last4+'</b></p>';
+        h+='<p style="font-size:12px;color:#6b7280">'+new Date(r.createdAt).toLocaleString()+' · '+r.status+'</p>';
+        if(r.status==="pending"){
+          h+='<div style="display:flex;gap:8px;margin-top:8px">';
+          h+='<button class="btn-sm btn-green approveSub" data-id="'+r.id+'">အတည်ပြု</button>';
+          h+='<button class="btn-sm btn-red rejectSub" data-id="'+r.id+'">ငြင်းပယ်</button>';
+          h+='</div>';
+        }
+        h+='</div>';
+      });
+      h+='</div>';
+    }
+
+    if(adminTab==="disp"){
+      var ds=disputes();
+      if(ds.length===0)h+='<div class="card empty">Dispute မရှိသေးပါ</div>';
+      else ds.forEach(function(d){
+        h+='<div class="card"><p class="oid">'+d.id+' · Order: '+escapeHtml(d.orderId)+'</p>';
+        h+='<p>တင်သူ: '+escapeHtml(d.byName)+' ('+d.byRole+')</p>';
+        h+='<p style="font-size:13px">'+escapeHtml(d.message)+'</p>';
+        h+='<p style="font-size:12px;color:#6b7280">Status: <b>'+d.status+'</b></p>';
+        if(d.status==="open"){
+          h+='<button class="btn-sm btn-green resolveDisp" data-id="'+d.id+'">ဖြေရှင်းပြီး</button>';
+        }
+        h+='</div>';
+      });
+    }
+
+    if(adminTab==="track"){
+      h+='<div class="card"><h3 style="font-weight:700;margin-bottom:8px">အော်ဒါ ခြေရာခံရန်</h3>';
+      h+='<div class="form-group"><label>Order ID</label><input id="trackId" type="text" placeholder="ORD123456"></div>';
+      h+='<div class="form-group"><label>Customer ဖုန်း</label><input id="trackPhone" type="text" placeholder="09xxxxxxxxx"></div>';
+      h+='<button class="btn btn-blue" id="doTrack">ရှာမည်</button>';
+      h+='<div id="trackResult" style="margin-top:12px"></div></div>';
+    }
+
+    return h+'</div>';
+  }
+
+  function syncRegInputs(){
+    var el;
+    el=document.getElementById("rShop");if(el)reg.shopName=el.value;
+    el=document.getElementById("rName");if(el)reg.name=el.value;
+    el=document.getElementById("rPhone");if(el)reg.phone=el.value;
+    el=document.getElementById("rDob");if(el)reg.dob=el.value;
+    el=document.getElementById("rNrc");if(el)reg.nrc=el.value;
+    el=document.getElementById("rTs");if(el)reg.township=el.value;
+    el=document.getElementById("rAddr");if(el)reg.address=el.value;
+    el=document.getElementById("rVeh");if(el)reg.vehicle=el.value;
+    el=document.getElementById("rEmail");if(el)reg.email=el.value;
+    el=document.getElementById("rOtp");if(el)reg.otpInput=el.value;
+    el=document.getElementById("rPass");if(el)reg.password=el.value;
+  }
+
+  function updateFeePreview(){
+    var fp=document.getElementById("fp"),fk=document.getElementById("fk"),fdn=document.getElementById("fdn");
+    if(!fp||!fk||!fdn)return;
+    var p=Number(fp.value)||0,k=Number(fk.value)||0,dt=fdn.checked;
+    var f=fee(k,dt);
+    document.getElementById("lblItem").textContent=n(p)+" ကျပ်";
+    var lkm=document.getElementById("lblKm");if(lkm)lkm.textContent=k;
+    document.getElementById("lblFee").textContent=n(f)+" ကျပ်";
+    document.getElementById("lblTotal").textContent=n(p+f)+" ကျပ်";
+  }
+
+  function bind(){
+    var bl=document.getElementById("bl");
+    if(bl)bl.onclick=async function(){
+      var p=document.getElementById("lp").value.trim(),w=document.getElementById("lw").value;
+      if(!supabase){
+        alert("Supabase library မတင်နိုင်ပါ");
+        return;
+      }
+      if(!p||!w){ alert("ဖုန်းနံပါတ်နှင့် စကားဝှက် ထည့်ပါ"); return; }
+      bl.disabled=true;
+      bl.textContent="စစ်ဆေးနေသည်...";
+      try{
+        // FIXED (RLS login): look up by phone while signed out, RLS returns 0 rows.
+        // Use the security-definer RPC profile_for_phone first (run emerd-login-rpc.sql),
+        // fall back to the direct select if the RPC is not installed yet.
+        var row=null;
+        try{
+          var rpcRes = await supabase.rpc("profile_for_phone", {p_phone: p});
+          if(!rpcRes.error && rpcRes.data){ row = rpcRes.data; }
+        }catch(e){}
+        if(!row){
+          var r = await supabase.from("users").select(USER_COLS).eq("phone", p);
+          if(r.error){ alert("Supabase error: "+r.error.message); return; }
+          var rows=r.data||[];
+          if(rows.length===0){ alert("User မတွေ့ပါ (phone: "+p+")"); return; }
+          row=rows[0];
+        }
+        var email=(row.email||"").trim().toLowerCase();
+        if(!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || /\.local$/i.test(email)){
+          alert("ဒီအကောင့်မှာ တကယ့် Gmail မရှိသေးပါ။ Supabase Auth ကို .local စမ်းသပ်အီးမေးလ်နဲ့ သုံးလို့မရပါ။");
+          return;
+        }
+        var sign = await supabase.auth.signInWithPassword({ email: email, password: w });
+        if(!sign.error && sign.data && sign.data.session){
+          hasAuthSession=true;
+          await clearStoredPassword(row.id);
+          adoptRow(row);
+          return;
+        }
+        var msgText=(sign.error && sign.error.message) || "";
+        if(/email not confirmed/i.test(msgText)){
+          alert("စကားဝှက်ကို Auth ထဲ ရွှေ့ပြီးပါပြီ။ Gmail ထဲက Confirm link ကို နှိပ်ပြီးမှ ပြန်ဝင်ပါ။");
+          return;
+        }
+        if(!/invalid login credentials/i.test(msgText)){
+          alert(authErrText(sign.error));
+          return;
+        }
+        alert(authErrText(sign.error));
+      return;
+        var sameEmail = await findProfileByEmail(email);
+        if(sameEmail.some(function(x){ return x.id!==row.id; })){
+          alert("ဒီ Gmail ကို တခြားအကောင့်မှာလည်း သုံးထားပါတယ်။ Supabase Auth က Gmail တစ်ခုကို အကောင့်တစ်ခုပဲ လက်ခံပါတယ်။ Gmail ခွဲပေးပါ။");
+          return;
+        }
+        var up = await supabase.auth.signUp({
+          email: email,
+          password: w,
+          options: { data: { profile_id: row.id, phone: row.phone||"", role: row.role||"" } }
+        });
+        if(up.error){ alert(authErrText(up.error)); return; }
+        var identities = up.data && up.data.user && up.data.user.identities;
+        if(identities && identities.length===0){
+          alert("ဒီ Gmail နဲ့ Auth အကောင့်ရှိပြီးသားဖြစ်ပြီး စကားဝှက်မကိုက်ပါ။ Reset link သုံးပါ။");
+          return;
+        }
+        if(up.data && up.data.session){
+          hasAuthSession=true;
+          await clearStoredPassword(row.id);
+          adoptRow(row);
+          showMsg("စကားဝှက်ကို Supabase Auth ထဲ hash လုပ်ပြီး ရွှေ့ပြီးပါပြီ။");
+          return;
+        }
+        alert("Auth အကောင့် ဖန်တီးပြီးပါပြီ။ Gmail ထဲက Confirm link ကို နှိပ်ပြီးမှ ပြန်ဝင်ပါ။ အတည်ပြုပြီး ဝင်လိုက်မှ စကားဝှက်ကို database ထဲက ဖျက်ပါမယ်။");
+      }catch(err){
+        alert("Error: "+(err && err.message ? err.message : err));
+      }finally{
+        var btn=document.getElementById("bl");
+        if(btn){ btn.disabled=false; btn.textContent="ဝင်ရောက်ရန်"; }
+      }
+    };
+    var goReg=document.getElementById("goReg");
+    if(goReg)goReg.onclick=function(){authMode="register";msg="";isErr=false;render();};
+    var availNotif=document.getElementById("availNotif");
+    if(availNotif)availNotif.onclick=function(){
+      showNotif=true;
+      var u=cur();
+      if(u){
+        var ns=notifs();
+        ns.forEach(function(n){if(n.role===u.role)n.read=true;});
+        saveNotifs(ns);
+      }
+      render();
+    };
+    var bell=document.getElementById("bell");
+    if(bell)bell.onclick=function(){
+      showNotif=true;
+      var u=cur();
+      if(u){
+        var ns=notifs();
+        ns.forEach(function(n){if(n.role===u.role)n.read=true;});
+        saveNotifs(ns);
+      }
+      if(window.Notification && Notification.permission==="default"){
+        Notification.requestPermission();
+      }
+      render();
+    };
+    var closeNotif=document.getElementById("closeNotif");
+    if(closeNotif)closeNotif.onclick=function(){showNotif=false;render();};
+    var notifBackdrop=document.getElementById("notifBackdrop");
+    if(notifBackdrop)notifBackdrop.onclick=function(e){if(e.target===notifBackdrop){showNotif=false;render();}};
+    // Update badge
+    var u=cur();
+    if(u){
+      var c=unreadCount(u.role);
+      var badge=document.getElementById("bellBadge");
+      if(badge){badge.textContent=c;badge.style.display=c>0?"inline":"none";}
+    }
+    var backFromTrack=document.getElementById("backFromTrack");
+    if(backFromTrack)backFromTrack.onclick=function(){authMode="login";msg="";render();};
+    var shopTrackBtn=document.getElementById("shopTrackBtn");
+    if(shopTrackBtn)shopTrackBtn.onclick=function(){
+      var box=document.getElementById("shopTrackBox");
+      if(box)box.style.display=box.style.display==="none"?"block":"none";
+    };
+    var doTrack=document.getElementById("doTrack");
+    if(doTrack)doTrack.onclick=function(){
+      var oid=(document.getElementById("trackId").value||"").trim();
+      var phone=(document.getElementById("trackPhone").value||"").trim();
+      var os=orders();
+      var o=os.find(function(x){return x.id===oid && x.customerPhone===phone});
+      var box=document.getElementById("trackResult");
+      if(box)box.innerHTML=renderTrackResult(o);
+      if(!o)showMsg("အော်ဒါ မတွေ့ပါ",true);
+    };
+    document.querySelectorAll("#openTerms").forEach(function(b){
+      b.onclick=function(e){e.preventDefault();showTerms=true;render();};
+    });
+    var closeTerms=document.getElementById("closeTerms");
+    if(closeTerms)closeTerms.onclick=function(){showTerms=false;render();};
+    var termsBackdrop=document.getElementById("termsBackdrop");
+    if(termsBackdrop)termsBackdrop.onclick=function(e){if(e.target===termsBackdrop){showTerms=false;render();}};
+    var backLogin=document.getElementById("backLogin");
+    if(backLogin)backLogin.onclick=function(){authMode="login";msg="";isErr=false;render();};
+
+    var rRoleShop=document.getElementById("regRoleShop"),rRoleBiker=document.getElementById("regRoleBiker");
+    if(rRoleShop)rRoleShop.onclick=function(){syncRegInputs();reg.role="shop";render();};
+    if(rRoleBiker)rRoleBiker.onclick=function(){syncRegInputs();reg.role="biker";render();};
+
+    var rNrcFile=document.getElementById("rNrcFile");
+    if(rNrcFile)rNrcFile.onchange=function(){
+      if(!rNrcFile.files||!rNrcFile.files[0])return;
+      syncRegInputs();
+      reg.nrcFile=rNrcFile.files[0]; if(reg.nrcPreviewUrl){try{URL.revokeObjectURL(reg.nrcPreviewUrl);}catch(e){}} reg.nrcPreviewUrl=URL.createObjectURL(reg.nrcFile); render();
+    };
+    var rSelfieFile=document.getElementById("rSelfieFile");
+    if(rSelfieFile)rSelfieFile.onchange=function(){
+      if(!rSelfieFile.files||!rSelfieFile.files[0])return;
+      syncRegInputs();
+      reg.selfieFile=rSelfieFile.files[0]; if(reg.selfiePreviewUrl){try{URL.revokeObjectURL(reg.selfiePreviewUrl);}catch(e){}} reg.selfiePreviewUrl=URL.createObjectURL(reg.selfieFile); render();
+    };
+
+    // FIXED: EmailJS removed. OTP is now sent by Supabase Auth (signInWithOtp). No third-party email key in this file.
+    var otpSending = false;
+    var otpCooldownSec = 0;
+    var otpCooldownTimer = null;
+    function startOtpCooldown(sec){
+      otpCooldownSec = sec || 30;
+      if(otpCooldownTimer) clearInterval(otpCooldownTimer);
+      otpCooldownTimer = setInterval(function(){
+        otpCooldownSec--;
+        var btn = document.getElementById("sendOtpBtn");
+        if(otpCooldownSec <= 0){
+          clearInterval(otpCooldownTimer);
+          otpCooldownTimer = null;
+          otpCooldownSec = 0;
+          if(btn && !otpSending){
+            btn.disabled = false;
+            btn.style.opacity = "1";
+            btn.textContent = "OTP ပို့မည်";
+          }
+        }else if(btn && !otpSending){
+          btn.disabled = true;
+          btn.style.opacity = "0.65";
+          btn.textContent = "ပြန်ပို့ရန် (" + otpCooldownSec + "s)";
+        }
+      }, 1000);
+    }
+
+    var sendOtpBtn=document.getElementById("sendOtpBtn");
+    if(sendOtpBtn){
+      if(otpSending){
+        sendOtpBtn.disabled = true;
+        sendOtpBtn.style.opacity = "0.65";
+        sendOtpBtn.textContent = "ပို့နေသည်...";
+      }else if(otpCooldownSec > 0){
+        sendOtpBtn.disabled = true;
+        sendOtpBtn.style.opacity = "0.65";
+        sendOtpBtn.textContent = "ပြန်ပို့ရန် (" + otpCooldownSec + "s)";
+      }
+      sendOtpBtn.onclick=async function(){
+        if(otpSending || otpCooldownSec > 0) return;
+        syncRegInputs();
+        var em=reg.email.trim().toLowerCase();
+        if(!em || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){
+          showMsg("မှန်ကန်သော Gmail လိပ်စာ ထည့်ပေးပါ",true);
+          return;
+        }
+        if(!supabase){ showMsg("Supabase မချိတ်နိုင်ပါ",true); return; }
+        otpSending = true;
+        sendOtpBtn.disabled = true;
+        sendOtpBtn.style.opacity = "0.65";
+        sendOtpBtn.textContent = "ပို့နေသည်...";
+        try{
+          // FIXED: OTP is generated and sent server-side by Supabase Auth. No code is created in this file.
+          var res = await supabase.auth.signInWithOtp({email: em});
+          otpSending = false;
+          if(res.error){ showMsg(authErrText(res.error)+" — Supabase Dashboard → Authentication → Providers → Email → Enable Email OTP ကို ဖွင့်ထားဖို့ လိုသည်။",true); render(); return; }
+          reg.otpSent = true;
+          reg.otpEmail = em;
+          reg.otpVerified = false;
+          startOtpCooldown(30);
+          showMsg("OTP Code ကို "+em+" သို့ ပို့ပြီးပါပြီ! Inbox / Spam စစ်ပါ။");
+        }catch(err){
+          otpSending = false;
+          showMsg("Network error: Gmail ပို့၍ မရပါ",true);
+        }
+        render();
+      };
+    }
+
+    var submitReg=document.getElementById("submitReg");
+    if(submitReg)submitReg.onclick=async function(){
+      syncRegInputs();
+      var agree=document.getElementById("agreeTerms");
+      if(!agree||!agree.checked){alert("စည်းမျဉ်းစည်းကမ်းများကို ဖတ်ပြီး သဘောတူရန် လိုအပ်ပါသည်"); showMsg("စည်းမျဉ်းစည်းကမ်းများကို ဖတ်ပြီး သဘောတူရန် လိုအပ်ပါသည်", true);return;}
+      var name=reg.name.trim(),phone=reg.phone.trim(),email=reg.email.trim().toLowerCase(),pass=reg.password;
+      var dob=reg.dob.trim(),nrc=reg.nrc.trim(),shopName=reg.shopName.trim();
+      if(reg.role==="shop"&&!shopName){alert("ဆိုင်အမည် ထည့်ပေးပါ"); showMsg("ဆိုင်အမည် ထည့်ပေးပါ", true);return;}
+      if(!name||!phone||!email||!pass||!dob||!nrc){alert("လိုအပ်သော အချက်အလက်များ အပြည့်အစုံ ဖြည့်ပါ"); showMsg("လိုအပ်သော အချက်အလက်များ အပြည့်အစုံ ဖြည့်ပါ", true);return;}
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || /\.local$/i.test(email)){alert("တကယ့် Gmail လိပ်စာ ထည့်ပါ"); showMsg("တကယ့် Gmail လိပ်စာ ထည့်ပါ", true);return;}
+      if(pass.length<6){alert("စကားဝှက် အနည်းဆုံး ၆ လုံး ထားပါ"); showMsg("စကားဝှက် အနည်းဆုံး ၆ လုံး ထားပါ", true);return;}
+      if(!reg.nrcFile||!reg.selfieFile){alert("မှတ်ပုံတင် (NRC) ဓာတ်ပုံနှင့် Selfie ဓာတ်ပုံ နှစ်ခုလုံး တင်ပေးပါ"); showMsg("မှတ်ပုံတင် (NRC) ဓာတ်ပုံနှင့် Selfie ဓာတ်ပုံ နှစ်ခုလုံး တင်ပေးပါ", true);return;}
+      if(!reg.otpSent||reg.otpEmail!==email){alert("Gmail အတွက် OTP Code အရင်ပို့ပါ"); showMsg("Gmail အတွက် OTP Code အရင်ပို့ပါ", true);return;}
+      if(!reg.otpInput.trim()){alert("Gmail OTP Code ထည့်ပါ"); showMsg("Gmail OTP Code ထည့်ပါ", true);return;}
+      if(!supabase){alert("Supabase မချိတ်နိုင်ပါ"); showMsg("Supabase မချိတ်နိုင်ပါ", true);return;}
+      // FIXED: OTP is verified server-side by Supabase Auth. The code is never generated or compared in this file.
+      var otpRes = await supabase.auth.verifyOtp({email: email, token: reg.otpInput.trim(), type: "email"});
+      if(otpRes.error){alert("Gmail OTP Code မှားနေပါသည်"); showMsg("Gmail OTP Code မှားနေပါသည်", true);return;}
+      reg.otpVerified = true;
+      hasAuthSession = !!(otpRes.data && otpRes.data.session);
+      var us=users();
+      if(us.some(function(x){return x.phone===phone})){alert("ဤဖုန်းနံပါတ်ဖြင့် အကောင့်ရှိပြီးသား ဖြစ်ပါသည်"); showMsg("ဤဖုန်းနံပါတ်ဖြင့် အကောင့်ရှိပြီးသား ဖြစ်ပါသည်", true);return;}
+      submitReg.disabled=true;
+      try{
+        var remotePhone = await supabase.from("users").select("id").eq("phone", phone);
+        if(remotePhone.data && remotePhone.data.length){alert("ဤဖုန်းနံပါတ်ဖြင့် အကောင့်ရှိပြီးသား ဖြစ်ပါသည်"); showMsg("ဤဖုန်းနံပါတ်ဖြင့် အကောင့်ရှိပြီးသား ဖြစ်ပါသည်", true);return;}
+        var sameEmail = await findProfileByEmail(email);
+        if(sameEmail.length){alert("ဒီ Gmail နဲ့ အကောင့်ရှိပြီးသား ဖြစ်ပါသည်။ Gmail တစ်ခုကို အကောင့်တစ်ခုပဲ သုံးပါ။"); showMsg("ဒီ Gmail နဲ့ အကောင့်ရှိပြီးသား ဖြစ်ပါသည်။ Gmail တစ်ခုကို အကောင့်တစ်ခုပဲ သုံးပါ။", true);return;}
+
+        var codeId=nextCodeId(reg.role,us);
+        var newId=(reg.role==="shop"?"shop_":"biker_")+Date.now();
+        // FIXED: KYC photos are uploaded to private Supabase Storage, not stored as base64.
+        var nrcPath="", selfiePath="";
+        try{
+          nrcPath = await uploadKycPhoto(reg.nrcFile, newId, "nrc");
+          selfiePath = await uploadKycPhoto(reg.selfieFile, newId, "selfie");
+        }catch(e){
+          alert("KYC ဓာတ်ပုံ တင်၍ မရပါ: "+(e&&e.message?e.message:String(e))+" — Supabase မှာ private 'kyc' bucket ဖန်တီးပြီး Storage policy ထားပါ။");
+          showMsg("KYC ဓာတ်ပုံ တင်၍ မရပါ", true); return;
+        }
+        // FIXED: verifyOtp above already created the Auth user and session. Do not call signUp again.
+        // Set the password on that Auth user instead.
+        var sign = {data: otpRes.data, error: null};
+        if(hasAuthSession){
+          var pwRes = await supabase.auth.updateUser({password: pass});
+          if(pwRes.error){alert(authErrText(pwRes.error)); showMsg(authErrText(pwRes.error), true);return;}
+        } else {
+          // Fallback only if Email OTP returned no session (sign-in-only OTP setup).
+          var su = await supabase.auth.signUp({email: email, password: pass, options:{data:{profile_id:newId, phone:phone, role:reg.role, name:name}}});
+          if(su.error){alert(authErrText(su.error)); showMsg(authErrText(su.error), true);return;}
+          sign = su;
+        }
+
+        var newUser;
+        if(reg.role==="shop"){
+          var tsObj=TS_DATA.find(function(t){return t.name===reg.township})||TS_DATA[0];
+          newUser={
+            id:newId,codeId:codeId,name:name,shopName:shopName,phone:phone,email:email,
+            role:"shop",dob:dob,nrc:nrc,
+            address:reg.address.trim()||(tsObj.name+"၊ ရန်ကုန်"),
+            lat:tsObj.lat,lng:tsObj.lng,tier:"new",completedOrders:0,isVerified:false,isSuspended:false,adminNote:"",
+            nrcPhoto:nrcPath,selfiePhoto:selfiePath,nrcPhotoPath:nrcPath,selfiePhotoPath:selfiePath
+          };
+        }else{
+          newUser={
+            id:newId,codeId:codeId,name:name,phone:phone,email:email,
+            role:"biker",dob:dob,nrc:nrc,
+            vehicle:reg.vehicle,walletBalance:0,lockedAmount:0,securityDeposit:10000,
+            rating:5.0,isVerified:false,isSuspended:false,subExpiry:0,adminNote:"",
+            nrcPhoto:nrcPath,selfiePhoto:selfiePath,nrcPhotoPath:nrcPath,selfiePhotoPath:selfiePath
+          };
+        }
+        us.push(newUser);saveUsers(us);
+        try{ await sbSaveUser(newUser); }catch(e){ alert("Profile Save Error: "+(e&&e.message?e.message:String(e))); showMsg("Profile Save Error: "+(e&&e.message?e.message:String(e)), true); return; }
+        reg={role:"shop",shopName:"",name:"",phone:"",email:"",password:"",dob:"",nrc:"",township:"ဗဟန်း",address:"",vehicle:"ဆိုင်ကယ်",nrcFile:null,selfieFile:null,nrcPreviewUrl:null,selfiePreviewUrl:null,nrcPhotoPath:"",selfiePhotoPath:"",otpSent:false,otpEmail:"",otpInput:"",otpVerified:false};
+        if(sign.data && sign.data.session){
+          hasAuthSession=true;
+          authMode="login";
+          setCur(newUser);
+      alert("အကောင့်ဖွင့်ပြီးပါပြီ! ID "+codeId+" · စကားဝှက်ကို hash လုပ်ပြီးပါပြီ။");
+    }else{
+      authMode="login";
+      setCur(null);
+      showMsg("အကောင့်ဖွင့်ပြီးပါပြီ! ID "+codeId+"။ စကားဝှက်ကို hash လုပ်ပြီးပါပြီ။ Gmail ထဲက Confirm link ကို နှိပ်ပြီးမှ ဝင်ပါ။");
+    }
+    }catch(err){
+      var em="အကောင့်ဖွင့်ရာတွင် Error ဖြစ်ပါသည်: "+(err&&err.message?err.message:String(err));
+      alert(em);
+      showMsg(em, true);
+    }finally{
+          var btn=document.getElementById("submitReg");
+        if(btn) btn.disabled=false;
+      }
+    };
+
+    // FIXED: Quick demo login removed. Login is only through Supabase Auth.
+    var lo=document.getElementById("lo");
+    if(lo)lo.onclick=async function(){
+      try{ if(supabase) await supabase.auth.signOut(); }catch(e){}
+      hasAuthSession=false;
+      setCur(null);
+      render();
+    };
+
+    var tf=document.getElementById("tf");
+    if(tf)tf.onclick=function(){
+      var u=cur();
+      if(u&&u.isSuspended){showMsg("သင့်အကောင့်ကို ရပ်ဆိုင်းထားသဖြင့် အော်ဒါတင်၍ မရပါ",true);return;}
+      if(shopTab!=="form"&&u&&u.lat){
+        form.puLat=u.lat;form.puLng=u.lng;
+        var t1=nearestTownship(u.lat,u.lng);form.pickupTownship=t1.name;
+        form.distanceKm=calcRoadKm(form.puLat,form.puLng,form.doLat,form.doLng);
+      }
+      shopTab=shopTab==="form"?"list":"form";render();
+    };
+
+    var btnPu=document.getElementById("btnPinPu"),btnDo=document.getElementById("btnPinDo"),btnGps=document.getElementById("btnMyLoc");
+    if(btnPu)btnPu.onclick=function(){pinMode="pickup";btnPu.className="pin-btn active-pu";btnDo.className="pin-btn";};
+    if(btnDo)btnDo.onclick=function(){pinMode="dropoff";btnDo.className="pin-btn active-do";btnPu.className="pin-btn";};
+    if(btnGps)btnGps.onclick=function(){
+      if(!navigator.geolocation){showMsg("GPS အသုံးပြု၍ မရပါ",true);return;}
+      navigator.geolocation.getCurrentPosition(function(pos){
+        var lat=pos.coords.latitude,lng=pos.coords.longitude;
+        if(pinMode==="pickup"){
+          form.puLat=lat;form.puLng=lng;
+          var t1=nearestTownship(lat,lng);form.pickupTownship=t1.name;
+          if(puMarker)puMarker.setLatLng([lat,lng]);
+        }else{
+          form.doLat=lat;form.doLng=lng;
+          var t2=nearestTownship(lat,lng);form.dropoffTownship=t2.name;form.isDowntown=!!t2.dt;
+          if(doMarker)doMarker.setLatLng([lat,lng]);
+        }
+        form.distanceKm=calcRoadKm(form.puLat,form.puLng,form.doLat,form.doLng);
+        if(mapInst)mapInst.setView([lat,lng],14);
+        render();
+      },function(){showMsg("GPS တည်နေရာ ဖွင့်ပေးပါ",true);});
+    };
+
+    var fp=document.getElementById("fp"),fk=document.getElementById("fk"),fdn=document.getElementById("fdn"),fpt=document.getElementById("fpt"),fdt=document.getElementById("fdt");
+    if(fp)fp.oninput=function(){form.itemPrice=Number(fp.value)||0;updateFeePreview()};
+    if(fk)fk.oninput=function(){form.distanceKm=Number(fk.value)||0;updateFeePreview()};
+    if(fdn)fdn.onchange=function(){form.isDowntown=fdn.checked;updateFeePreview()};
+    if(fpt)fpt.onchange=function(){
+      var found=TS_DATA.find(function(x){return x.name===fpt.value});
+      if(found){
+        form.pickupTownship=found.name;form.puLat=found.lat;form.puLng=found.lng;
+        form.distanceKm=calcRoadKm(form.puLat,form.puLng,form.doLat,form.doLng);
+        document.getElementById("fk").value=form.distanceKm;
+        if(puMarker)puMarker.setLatLng([found.lat,found.lng]);
+        if(routeLine)routeLine.setLatLngs([[form.puLat,form.puLng],[form.doLat,form.doLng]]);
+        if(mapInst)mapInst.panTo([found.lat,found.lng]);
+        updateFeePreview();
+      }
+    };
+    if(fdt)fdt.onchange=function(){
+      var found=TS_DATA.find(function(x){return x.name===fdt.value});
+      if(found){
+        form.dropoffTownship=found.name;form.doLat=found.lat;form.doLng=found.lng;
+        form.isDowntown=!!found.dt;
+        document.getElementById("fdn").checked=form.isDowntown;
+        form.distanceKm=calcRoadKm(form.puLat,form.puLng,form.doLat,form.doLng);
+        document.getElementById("fk").value=form.distanceKm;
+        if(doMarker)doMarker.setLatLng([found.lat,found.lng]);
+        if(routeLine)routeLine.setLatLngs([[form.puLat,form.puLng],[form.doLat,form.doLng]]);
+        if(mapInst)mapInst.panTo([found.lat,found.lng]);
+        updateFeePreview();
+      }
+    };
+
+    var co=document.getElementById("co");
+    if(co)co.onclick=function(){
+      var u=cur();
+      if(u.isSuspended){showMsg("သင့်အကောင့်ကို ရပ်ဆိုင်းထားပါသည်",true);return;}
+      var price=Number(document.getElementById("fp").value);
+      var km=Number(document.getElementById("fk").value);
+      var dt=document.getElementById("fdn").checked;
+      var pu=document.getElementById("fpu").value.trim();
+      var dfo=document.getElementById("fdo").value.trim();
+      var cp=document.getElementById("fcp").value.trim();
+      var cn=document.getElementById("fcn").value.trim();
+      var pt=document.getElementById("fpt").value;
+      var dt2=document.getElementById("fdt").value;
+      if(price<=0||km<=0){showMsg("ပစ္စည်းတန်ဖိုးနှင့် အကွာအဝေး မှန်ကန်စွာ ဖြည့်ပါ",true);return}
+      if(u.tier==="new"&&price>30000){showMsg("ဆိုင်အသစ်များသည် ၃၀,၀၀၀ ကျပ်အောက်သာ တင်နိုင်ပါသည်",true);return}
+      if(u.tier==="trusted"&&price>100000){showMsg("Trusted ဆိုင်များသည် ၁၀၀,၀၀၀ ကျပ်အောက်သာ တင်နိုင်ပါသည်",true);return}
+      if(!pu||!dfo||!cp){showMsg("လိပ်စာနှင့် Customer ဖုန်း အပြည့်အစုံ ဖြည့်ပါ",true);return}
+      var f=fee(km,dt);
+      var o={id:"ORD"+Date.now().toString().slice(-6),shopId:u.id,shopCodeId:u.codeId||"",shopName:u.shopName,itemPrice:price,deliveryFee:f,totalAmount:price+f,
+        pickupAddress:pu,pickupTownship:pt,puLat:form.puLat,puLng:form.puLng,
+        dropoffAddress:dfo,dropoffTownship:dt2,doLat:form.doLat,doLng:form.doLng,
+        customerPhone:cp,customerName:cn||"Customer",
+        distanceKm:km,isDowntown:dt,status:"pending",createdAt:new Date().toISOString()};
+      var os=orders();os.unshift(o);saveOrders(os);
+      if(supabase){ sbSaveOrder(o).catch(function(){}); }
+      form=JSON.parse(JSON.stringify(defaultForm));
+      shopTab="list";showMsg("အော်ဒါ "+o.id+" တင်ပြီးပါပြီ!");addNotif("biker","အော်ဒါအသစ်",o.shopName+" · "+o.pickupTownship+" → "+o.dropoffTownship,o.id);addNotif("admin","အော်ဒါအသစ်",o.id+" တင်ပြီး",o.id);
+    };
+
+    document.querySelectorAll(".bsc").forEach(function(b){
+      b.onclick=function(){
+        var os=orders(),o=os.find(function(x){return x.id===b.getAttribute("data-id")});
+        if(o&&o.status==="pending"){o.status="cancelled";saveOrders(os);if(supabase){supabase.from("orders").update({status:"cancelled"}).eq("id",o.id).then(function(){}).catch(function(){});}showMsg("အော်ဒါ "+o.id+" ကို ပယ်ဖျက်ပြီးပါပြီ")}
+      };
+    });
+
+    document.querySelectorAll(".tab").forEach(function(b){
+      b.onclick=function(){
+        var t=b.getAttribute("data-t");
+        if(cur().role==="biker"){bikerTab=t;render()}
+        else if(cur().role==="admin"){adminTab=t;render()}
+      };
+    });
+    document.querySelectorAll(".bottom-nav button[data-nav]").forEach(function(b){
+      b.onclick=function(){
+        var nav=b.getAttribute("data-nav"), u=cur();
+        if(!u)return;
+        if(u.role==="shop"){
+          if(nav==="home"){shopTab="list";render();}
+          else if(nav==="orders"){
+            if(u.isSuspended){showMsg("သင့်အကောင့်ကို ရပ်ဆိုင်းထားသဖြင့် အော်ဒါတင်၍ မရပါ",true);return;}
+            shopTab="form";render();
+          }
+          else if(nav==="track"){
+            var box=document.getElementById("shopTrackBox");
+            if(box){box.style.display="block";box.scrollIntoView({behavior:"smooth"});}
+          }
+          else if(nav==="profile"){detailUserId=u.id;render();}
+        }else if(u.role==="biker"){
+          if(nav==="avail"){bikerTab="available";render();}
+          else if(nav==="my"){bikerTab="my";render();}
+          else if(nav==="history"){bikerTab="history";render();}
+          else if(nav==="sub"){bikerTab="sub";render();}
+        }
+      };
+    });
+    var goSub=document.getElementById("goSub");
+    if(goSub)goSub.onclick=function(){bikerTab="sub";render()};
+
+    var submitSubReq=document.getElementById("submitSubReq");
+    if(submitSubReq)submitSubReq.onclick=function(){
+      var u=cur();
+      var amt=Number(document.getElementById("subAmt").value)||0;
+      var last4=(document.getElementById("subLast4").value||"").trim();
+      var days=Number(document.getElementById("subType").value)||7;
+      if(amt<=0||last4.length!==4){showMsg("ငွေပမာဏ နှင့် နောက်ဆုံး ၄ လုံး မှန်ကန်စွာ ထည့်ပါ",true);return;}
+      var reqs=subReqs();
+      reqs.unshift({id:"SR"+Date.now(),bikerId:u.id,bikerName:u.name,codeId:u.codeId,amount:amt,last4:last4,days:days,status:"pending",createdAt:new Date().toISOString()});
+      saveSubReqs(reqs);
+      showMsg("သက်တမ်းတိုး တောင်းဆိုမှု တင်ပြီးပါပြီ။ Admin အတည်ပြုစောင့်ပါ။");
+      bikerTab="sub";
+    };
+
+    document.querySelectorAll(".ba").forEach(function(b){
+      b.onclick=function(){
+        var u=cur(),oid=b.getAttribute("data-id");
+        b.disabled=true;
+        b.style.opacity="0.5";
+        b.textContent="စစ်ဆေးနေ...";
+        if(u.isSuspended){showMsg("သင့်အကောင့်ကို ရပ်ဆိုင်းထားပါသည်",true);return}
+        if(!u.isVerified){showMsg("Admin မှ Verify မလုပ်ရသေးပါ",true);return}
+        if(!isSubActive(u)){showMsg("Subscription သက်တမ်းကုန်နေပါသည်။ Subscription တွင် သက်တမ်းတိုးပါ",true);return}
+        if(!canAcceptOrder(u)){showMsg("Cancel Rate 20% ကျော်နေပါသည်။ အော်ဒါ လက်ခံခွင့် ယာယီ ရပ်ဆိုင်းထားပါသည်",true);return}
+        var os=orders(),o=os.find(function(x){return x.id===oid});
+        if(!o||o.status!=="pending"){
+          showMsg("ဒီအော်ဒါကို တခြားသူ လက်ခံပြီးပါပြီ",true);
+          render();
+          return;
+        }
+        o.status="accepted";o.bikerId=u.id;o.bikerCodeId=u.codeId||"";o.bikerName=u.name;o.acceptedAt=new Date().toISOString();
+        if(!o.shopPhone){
+          var shopU=users().find(function(x){return x.id===o.shopId});
+          if(shopU){o.shopPhone=shopU.phone||"";o.shopOwnerName=shopU.name||"";}
+        }
+        saveOrders(os);
+        if(supabase){ supabase.from("orders").update({status:"accepted",biker_id:u.id}).eq("id",o.id).then(function(){}).catch(function(){}); }
+        setCur(u);bikerTab="my";showMsg("အော်ဒါ "+o.id+" လက်ခံပြီးပါပြီ");addNotif("shop","Biker လက်ခံပြီး",o.id+" ကို "+u.name+" လက်ခံပါပြီ",o.id);addNotif("admin","အော်ဒါလက်ခံ",o.id+" လက်ခံပြီး",o.id);
+      };
+    });
+
+    document.querySelectorAll(".bs").forEach(function(b){
+      b.onclick=withCooldown(function(){
+        applyOrderStatus(b.getAttribute("data-id"),b.getAttribute("data-s"),null);
+      });
+    });
+
+    document.querySelectorAll(".bproof").forEach(function(b){
+      b.onclick=withCooldown(function(){
+        proofModal={
+          orderId:b.getAttribute("data-id"),
+          targetStatus:b.getAttribute("data-s"),
+          title:b.getAttribute("data-title"),
+          tempPhoto:null
+        };
+        render();
+      });
+    });
+
+    function handleProofFile(file){
+      if(!file||!proofModal)return;
+      compressImage(file,800,0.72,function(dataUrl){
+        if(proofModal){proofModal.tempPhoto=dataUrl;render();}
+      });
+    }
+    var pf=document.getElementById("proofFile");
+    if(pf)pf.onchange=function(){if(pf.files&&pf.files[0])handleProofFile(pf.files[0]);};
+    var pfCam=document.getElementById("proofFileCam");
+    if(pfCam)pfCam.onchange=function(){if(pfCam.files&&pfCam.files[0])handleProofFile(pfCam.files[0]);};
+    var pfGal=document.getElementById("proofFileGal");
+    if(pfGal)pfGal.onchange=function(){if(pfGal.files&&pfGal.files[0])handleProofFile(pfGal.files[0]);};
+
+    var cancelProof=document.getElementById("cancelProof");
+    if(cancelProof)cancelProof.onclick=function(){proofModal=null;render();};
+
+    var confirmProof=document.getElementById("confirmProof");
+    if(confirmProof)confirmProof.onclick=withCooldown(function(){
+      if(!proofModal||!proofModal.tempPhoto){showMsg("ဓာတ်ပုံ တင်ပေးပါ",true);return;}
+      var oid=proofModal.orderId,ns=proofModal.targetStatus,photo=proofModal.tempPhoto;
+      proofModal=null;
+      applyOrderStatus(oid,ns,photo);
+    });
+
+    document.querySelectorAll(".vphoto").forEach(function(img){
+      img.onclick=function(){viewPhotoUrl=img.getAttribute("data-src");render();};
+    });
+    var closeViewPhoto=document.getElementById("closeViewPhoto");
+    if(closeViewPhoto)closeViewPhoto.onclick=function(){viewPhotoUrl=null;render();};
+
+    // Admin search & filters
+    var ssi=document.getElementById("shopSearchInput");
+    if(ssi)ssi.oninput=function(){
+      shopSearch=ssi.value;
+      render();
+      var el=document.getElementById("shopSearchInput");
+      if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}
+    };
+    var bsi=document.getElementById("bikerSearchInput");
+    if(bsi)bsi.oninput=function(){
+      bikerSearch=bsi.value;
+      render();
+      var el=document.getElementById("bikerSearchInput");
+      if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}
+    };
+    document.querySelectorAll(".fchip[data-sf]").forEach(function(b){
+      b.onclick=function(){shopFilter=b.getAttribute("data-sf");render();};
+    });
+    document.querySelectorAll(".fchip[data-bf]").forEach(function(b){
+      b.onclick=function(){bikerFilter=b.getAttribute("data-bf");render();};
+    });
+
+    // Open Detail Modal
+    document.querySelectorAll(".bdetail").forEach(function(b){
+      b.onclick=function(){detailUserId=b.getAttribute("data-id");render();};
+    });
+    var closeDetail=document.getElementById("closeDetail");
+    if(closeDetail)closeDetail.onclick=function(){detailUserId=null;render();};
+
+    var saveDNote=document.getElementById("saveDNote");
+    if(saveDNote)saveDNote.onclick=function(){
+      var uid=saveDNote.getAttribute("data-id");
+      var noteVal=document.getElementById("dNote").value.trim();
+      var us=users();var idx=us.findIndex(function(x){return x.id===uid});
+      if(idx>=0){us[idx].adminNote=noteVal;saveUsers(us);showMsg("Admin မှတ်ချက် သိမ်းပြီးပါပြီ");}
+    };
+
+    var resetDPass=document.getElementById("resetDPass");
+    if(resetDPass)resetDPass.onclick=async function(){
+      var em=(resetDPass.getAttribute("data-email")||"").trim().toLowerCase();
+      if(!em || !supabase){showMsg("Gmail မရှိပါ",true);return;}
+      resetDPass.disabled=true;
+      var res=await supabase.auth.resetPasswordForEmail(em, { redirectTo: authRedirectUrl() });
+      resetDPass.disabled=false;
+      if(res.error){showMsg(authErrText(res.error),true);return;}
+      showMsg(em+" သို့ စကားဝှက် reset link ပို့ပြီးပါပြီ");
+    };
+
+    function syncForgotInputs(){
+      var elPh=document.getElementById("fpPhone");
+      var elEm=document.getElementById("fpEmail");
+      if(elPh)forgotPhone=elPh.value.trim();
+      if(elEm)forgotEmail=elEm.value.trim().toLowerCase();
+    }
+    function resetForgotModalState(){
+      showForgotPass=false;
+      forgotOtpSent="";
+      forgotPhone="";
+      forgotEmail="";
+      forgotOtpInput="";
+      forgotNewPass="";
+      forgotOtpStatus="";
+      forgotOtpSentTo="";
+    }
+    var openForgotPass=document.getElementById("openForgotPass");
+    if(openForgotPass)openForgotPass.onclick=function(){
+      resetForgotModalState();
+      forgotOtpStatus="";
+      showForgotPass=true;
+      render();
+    };
+    var closeForgot=document.getElementById("closeForgot");
+    if(closeForgot)closeForgot.onclick=function(){resetForgotModalState();render();};
+    var forgotBackdrop=document.getElementById("forgotBackdrop");
+    if(forgotBackdrop)forgotBackdrop.onclick=function(e){if(e.target===forgotBackdrop){resetForgotModalState();render();}};
+
+    var fpSendReset=document.getElementById("fpSendReset");
+    if(fpSendReset)fpSendReset.onclick=async function(){
+      syncForgotInputs();
+      var ph=forgotPhone;
+      var em=forgotEmail;
+      if(!ph || !em || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){
+        forgotOtpStatus="error";
+        render();
+        return;
+      }
+      if(!supabase){ alert("Supabase မချိတ်နိုင်ပါ"); return; }
+      forgotOtpStatus="sending";
+      forgotOtpSentTo=em;
+      render();
+      var btn=document.getElementById("fpSendReset");
+      var profiles=await findProfileByEmail(em);
+      var match=profiles.find(function(x){ return (x.phone||"")===ph; });
+      if(!match){
+        forgotOtpStatus="error";
+        render();
+        alert("ဖုန်းနံပါတ်နှင့် Gmail ကိုက်ညီသော အကောင့် မတွေ့ပါ");
+        return;
+      }
+      var res=await supabase.auth.resetPasswordForEmail(em, { redirectTo: authRedirectUrl() });
+      if(res.error){
+        forgotOtpStatus="error";
+        render();
+        alert(authErrText(res.error));
+        return;
+      }
+      forgotOtpStatus="sent";
+      forgotOtpSentTo=em;
+      render();
+      if(btn){}
+    };
+
+    var chgPw=document.getElementById("chgPw");
+    if(chgPw)chgPw.onclick=function(){
+      if(!hasAuthSession){
+        showMsg("တကယ့်အကောင့်ဖြင့် ဝင်ထားမှ စကားဝှက် ပြောင်းလို့ရပါသည်။ Demo အကောင့်မှာ မရပါ။", true);
+        return;
+      }
+      showChangePass=true;
+      render();
+    };
+    var closeChangePass=document.getElementById("closeChangePass");
+    if(closeChangePass)closeChangePass.onclick=function(){showChangePass=false;render();};
+    var changePassBackdrop=document.getElementById("changePassBackdrop");
+    if(changePassBackdrop)changePassBackdrop.onclick=function(e){if(e.target===changePassBackdrop){showChangePass=false;render();}};
+    var cpSave=document.getElementById("cpSave");
+    if(cpSave)cpSave.onclick=async function(){
+      var oldp=(document.getElementById("cpOld").value||"");
+      var newp=(document.getElementById("cpNew").value||"");
+      if(newp.length<6){showMsg("စကားဝှက်အသစ် အနည်းဆုံး ၆ လုံး ထားပါ",true);return;}
+      var sessionRes=await supabase.auth.getSession();
+      var email=sessionRes.data && sessionRes.data.session && sessionRes.data.session.user && sessionRes.data.session.user.email;
+      if(!email){showMsg("Session မရှိတော့ပါ။ ပြန်ဝင်ပါ။",true);return;}
+      cpSave.disabled=true;
+      var re=await supabase.auth.signInWithPassword({ email: email, password: oldp });
+      if(re.error){ cpSave.disabled=false; showMsg("စကားဝှက်အဟောင်း မှားနေပါသည်",true); return; }
+      var up=await supabase.auth.updateUser({ password: newp });
+      cpSave.disabled=false;
+      if(up.error){ showMsg(authErrText(up.error),true); return; }
+      var me=cur();
+      if(me) await clearStoredPassword(me.id);
+      showChangePass=false;
+      showMsg("စကားဝှက် ပြောင်းပြီးပါပြီ။ Database ထဲမှာ မသိမ်းပါ။");
+    };
+
+    var rpSave=document.getElementById("rpSave");
+    if(rpSave)rpSave.onclick=async function(){
+      var np=(document.getElementById("rpNew").value||"");
+      if(np.length<6){showMsg("စကားဝှက် အနည်းဆုံး ၆ လုံး ထားပါ",true);return;}
+      rpSave.disabled=true;
+      var up=await supabase.auth.updateUser({ password: np });
+      rpSave.disabled=false;
+      if(up.error){showMsg(authErrText(up.error),true);return;}
+      recoveryMode=false;
+      try{
+        if(window.history && window.history.replaceState){
+          window.history.replaceState(null, "", window.location.pathname+window.location.search);
+        }
+      }catch(e){}
+      hasAuthSession=true;
+      var sessionRes=await supabase.auth.getSession();
+      var email=sessionRes.data && sessionRes.data.session && sessionRes.data.session.user && sessionRes.data.session.user.email;
+      var profiles=email ? await findProfileByEmail(email) : [];
+      if(profiles.length===1){
+        await clearStoredPassword(profiles[0].id);
+        adoptRow(profiles[0]);
+      }
+      showMsg("စကားဝှက် အသစ် သတ်မှတ်ပြီးပါပြီ။");
+    };
+
+    var dVerify=document.querySelector(".dVerify");
+    if(dVerify)dVerify.onclick=function(){
+      var uid=dVerify.getAttribute("data-id");
+      var us=users();var idx=us.findIndex(function(x){return x.id===uid});
+      if(idx>=0){us[idx].isVerified=true;saveUsers(us);if(supabase){supabase.from("users").update({is_verified:true}).eq("id",uid).then(function(){}).catch(function(){});}showMsg("["+(us[idx].codeId||uid)+"] ကို KYC Verify လုပ်ပြီးပါပြီ");}
+    };
+
+    var dTrust=document.querySelector(".dTrust");
+    if(dTrust)dTrust.onclick=function(){
+      var uid=dTrust.getAttribute("data-id");
+      var us=users();var idx=us.findIndex(function(x){return x.id===uid});
+      if(idx>=0){us[idx].tier="trusted";saveUsers(us);if(supabase){supabase.from("users").update({tier:"trusted"}).eq("id",uid).then(function(){}).catch(function(){});}showMsg("["+(us[idx].codeId||uid)+"] ကို Trusted ပြောင်းပြီးပါပြီ");}
+    };
+
+    var dTopup=document.querySelector(".dTopup");
+    if(dTopup)dTopup.onclick=function(){
+      var uid=dTopup.getAttribute("data-id");
+      var us=users();var idx=us.findIndex(function(x){return x.id===uid});
+      if(idx>=0){
+        us[idx].walletBalance=(us[idx].walletBalance||0)+50000;saveUsers(us);
+        var t=txs();t.unshift({id:"tx_"+Date.now(),bikerId:uid,type:"topup",amount:50000,description:"Admin Detail Top-up 50,000 ကျပ်",createdAt:new Date().toISOString()});saveTxs(t);
+        showMsg("["+(us[idx].codeId||uid)+"] ထံ +50,000 ကျပ် ထည့်ပြီးပါပြီ");
+      }
+    };
+
+    var dSusp=document.querySelector(".dSusp");
+    if(dSusp)dSusp.onclick=function(){
+      var uid=dSusp.getAttribute("data-id");
+      var us=users();var idx=us.findIndex(function(x){return x.id===uid});
+      if(idx>=0){
+        us[idx].isSuspended=!us[idx].isSuspended;saveUsers(us);
+        if(supabase){supabase.from("users").update({is_suspended:us[idx].isSuspended}).eq("id",uid).then(function(){}).catch(function(){});}
+        showMsg("["+(us[idx].codeId||uid)+"] ကို "+(us[idx].isSuspended?"Suspend လုပ်ပြီး":"ပြန်ဖွင့်ပြီး")+"ပါပြီ");
+      }
+    };
+
+    document.querySelectorAll(".bbc").forEach(function(b){
+      b.onclick=withCooldown(function(){
+        var u=cur(),oid=b.getAttribute("data-id");
+        var os=orders(),o=os.find(function(x){return x.id===oid});
+        if(!o)return;
+        u.lockedAmount=Math.max(0,(u.lockedAmount||0)-o.itemPrice);
+        var us=users();var i=us.findIndex(function(x){return x.id===u.id});us[i]=u;saveUsers(us);
+        var t=txs();t.unshift({id:"tx_"+Date.now(),bikerId:u.id,type:"info",amount:o.itemPrice,description:"အော်ဒါ "+o.id+" ပယ်ဖျက်၍ Lock ပြန်ဖွင့်ပြီး",orderId:o.id,createdAt:new Date().toISOString()});saveTxs(t);
+        o.status="pending";delete o.bikerId;delete o.bikerCodeId;delete o.bikerName;saveOrders(os);
+        u.cancelCount=(u.cancelCount||0)+1;
+        var us2=users();var i2=us2.findIndex(function(x){return x.id===u.id});if(i2>=0)us2[i2]=u;saveUsers(us2);
+        setCur(u);showMsg("အော်ဒါ "+o.id+" ပြန်လွှတ်ပြီးပါပြီ (Cancel Rate: "+cancelRate(u)+"%)");
+      });
+    });
+
+    document.querySelectorAll(".openDisp").forEach(function(b){
+      b.onclick=function(){
+        var oid=b.getAttribute("data-id");
+        var msg=prompt("Dispute အကြောင်းအရာ ရေးပါ");
+        if(!msg||!msg.trim())return;
+        var u=cur();
+        var ds=disputes();
+        ds.unshift({id:"DSP"+Date.now(),orderId:oid,byId:u.id,byName:u.name,byRole:u.role,message:msg.trim(),status:"open",createdAt:new Date().toISOString()});
+        saveDisputes(ds);
+        addNotif("admin","Dispute အသစ်",oid+" အတွက် Dispute တင်ထားပါသည်",oid);
+        showMsg("Dispute တင်ပြီးပါပြီ");
+      };
+    });
+    document.querySelectorAll(".resolveDisp").forEach(function(b){
+      b.onclick=function(){
+        var did=b.getAttribute("data-id");
+        var ds=disputes();
+        var d=ds.find(function(x){return x.id===did});
+        if(d){d.status="resolved";saveDisputes(ds);showMsg("Dispute ဖြေရှင်းပြီးပါပြီ");}
+      };
+    });
+
+    document.querySelectorAll(".bbr").forEach(function(b){
+      b.onclick=withCooldown(function(){
+        var u=cur(),oid=b.getAttribute("data-id");
+        var os=orders(),o=os.find(function(x){return x.id===oid});
+        if(!o)return;
+        var retFee=Math.round(o.deliveryFee*0.5);
+        o.status="returned";
+        u.lockedAmount=Math.max(0,(u.lockedAmount||0)-o.itemPrice);
+        var us=users();var i=us.findIndex(function(x){return x.id===u.id});us[i]=u;saveUsers(us);
+        var t=txs();
+        t.unshift({id:"tx_"+Date.now(),bikerId:u.id,type:"info",amount:o.itemPrice,description:"အော်ဒါ "+o.id+" ဆိုင်ပြန်အမ်း၍ Lock ပြန်ဖွင့်ပြီး",orderId:o.id,createdAt:new Date().toISOString()});
+        t.unshift({id:"tx_"+(Date.now()+1),bikerId:u.id,type:"fee",amount:retFee,description:"အော်ဒါ "+o.id+" Return Fee (50%) ရရှိ",orderId:o.id,createdAt:new Date().toISOString()});
+        saveTxs(t);saveOrders(os);setCur(u);
+        showMsg("ဆိုင်သို့ ပစ္စည်းပြန်အမ်းပြီး Return Fee "+n(retFee)+" ကျပ် ရရှိပါသည်");
+      });
+    });
+
+    var bt=document.getElementById("bt");
+    if(bt)bt.onclick=function(){
+      var u=cur(),amt=Number(document.getElementById("ta").value);
+      if(amt<=0)return;
+      u.walletBalance=(u.walletBalance||0)+amt;
+      var us=users();var i=us.findIndex(function(x){return x.id===u.id});us[i]=u;saveUsers(us);
+      var t=txs();t.unshift({id:"tx_"+Date.now(),bikerId:u.id,type:"topup",amount:amt,description:"Wallet Top-up "+n(amt)+" ကျပ်",createdAt:new Date().toISOString()});saveTxs(t);
+      setCur(u);showMsg(n(amt)+" ကျပ် Top-up အောင်မြင်ပါသည်");
+    };
+
+    document.querySelectorAll(".bsub").forEach(function(b){
+      b.onclick=function(){
+        var u=cur(),days=Number(b.getAttribute("data-days")),cost=Number(b.getAttribute("data-cost"));
+        var ab=availBal(u);
+        if(ab<cost){showMsg("Subscription ဝယ်ယူရန် Wallet လက်ကျန် မလုံလောက်ပါ (လိုအပ်: "+n(cost)+" ကျပ်)",true);return}
+        u.walletBalance-=cost;
+        var base=isSubActive(u)?u.subExpiry:Date.now();
+        u.subExpiry=base+days*DAY;
+        var us=users();var i=us.findIndex(function(x){return x.id===u.id});us[i]=u;saveUsers(us);
+        var t=txs();t.unshift({id:"tx_"+Date.now(),bikerId:u.id,type:"sub",amount:-cost,description:"Subscription "+days+" ရက်စာ ဝယ်ယူခြင်း",createdAt:new Date().toISOString()});saveTxs(t);
+        setCur(u);showMsg(days+" ရက်စာ Subscription သက်တမ်းတိုးပြီးပါပြီ!");
+      };
+    });
+
+    document.querySelectorAll(".bt").forEach(function(b){
+      b.onclick=function(){
+        var us=users();var s=us.find(function(x){return x.id===b.getAttribute("data-id")});
+        if(s){s.tier="trusted";saveUsers(us);if(supabase){supabase.from("users").update({tier:"trusted"}).eq("id",s.id).then(function(){}).catch(function(){});}showMsg(s.shopName+" ကို Trusted လုပ်ပြီးပါပြီ")}
+      };
+    });
+    document.querySelectorAll(".bvs").forEach(function(b){
+      b.onclick=function(){
+        var us=users();var s=us.find(function(x){return x.id===b.getAttribute("data-id")});
+        if(s){s.isVerified=true;saveUsers(us);if(supabase){supabase.from("users").update({is_verified:true}).eq("id",s.id).then(function(){}).catch(function(){});}showMsg(s.shopName+" KYC ကို Verify လုပ်ပြီးပါပြီ")}
+      };
+    });
+    document.querySelectorAll(".bv").forEach(function(b){
+      b.onclick=function(){
+        var us=users();var bk=us.find(function(x){return x.id===b.getAttribute("data-id")});
+        if(bk){bk.isVerified=true;saveUsers(us);if(supabase){supabase.from("users").update({is_verified:true}).eq("id",bk.id).then(function(){}).catch(function(){});}showMsg(bk.name+" KYC ကို Verify လုပ်ပြီးပါပြီ")}
+      };
+    });
+    document.querySelectorAll(".bat").forEach(function(b){
+      b.onclick=function(){
+        var us=users();var bk=us.find(function(x){return x.id===b.getAttribute("data-id")});
+        if(bk){
+          bk.walletBalance=(bk.walletBalance||0)+50000;
+          saveUsers(us);
+          var t=txs();t.unshift({id:"tx_"+Date.now(),bikerId:bk.id,type:"topup",amount:50000,description:"Admin Top-up 50,000 ကျပ်",createdAt:new Date().toISOString()});saveTxs(t);
+          showMsg(bk.name+" ထံ +50,000 ကျပ် Top-up လုပ်ပြီးပါပြီ");
+        }
+      };
+    });
+
+    document.querySelectorAll(".approveSub").forEach(function(b){
+      b.onclick=function(){
+        var rid=b.getAttribute("data-id");
+        var reqs=subReqs();
+        var r=reqs.find(function(x){return x.id===rid});
+        if(!r||r.status!=="pending")return;
+        r.status="approved";
+        saveSubReqs(reqs);
+        var us=users();
+        var bk=us.find(function(x){return x.id===r.bikerId});
+        if(bk){
+          var base=isSubActive(bk)?bk.subExpiry:Date.now();
+          bk.subExpiry=base + r.days * DAY;
+          saveUsers(us);
+          if(supabase){supabase.from("users").update({sub_expiry:bk.subExpiry}).eq("id",bk.id).then(function(){}).catch(function(){});}
+        }
+        showMsg(r.bikerName+" ၏ Subscription "+r.days+" ရက် တိုးပြီးပါပြီ");
+      };
+    });
+    document.querySelectorAll(".rejectSub").forEach(function(b){
+      b.onclick=function(){
+        var rid=b.getAttribute("data-id");
+        var reqs=subReqs();
+        var r=reqs.find(function(x){return x.id===rid});
+        if(r){r.status="rejected";saveSubReqs(reqs);showMsg("ငြင်းပယ်ပြီးပါပြီ");}
+      };
+    });
+  }
+
+  async function restoreAuthSession(){
+    if(!supabase) return;
+    try{
+      var res = await supabase.auth.getSession();
+      var session = res.data && res.data.session;
+      hasAuthSession = !!(session && session.user);
+      var local = cur();
+      if(!session){
+        if(local) setCur(null);
+        return;
+      }
+      var email = (session.user.email || "").toLowerCase();
+      if(local && (local.email||"").toLowerCase()===email) return;
+      var profiles = await findProfileByEmail(email);
+      if(profiles.length===1){
+        var u = mapUserRow(profiles[0]);
+        delete u.password;
+        var usLocal = users();
+        var li = usLocal.findIndex(function(x){ return x.id===u.id; });
+        if(li>=0){
+          usLocal[li] = Object.assign({}, usLocal[li], u);
+          delete usLocal[li].password;
+          u = usLocal[li];
+        } else usLocal.push(u);
+        saveUsers(usLocal);
+        setCur(u);
+      } else if(!(local && (local.email||"").toLowerCase()===email)){
+        setCur(null);
+      }
+    }catch(e){ console.log("restore session", e); }
+  }
+
+  seed();
+  restoreAuthSession().then(function(){
+    render();
+    initRealtime();
+    Promise.all([syncUsersFromSupabase(), syncOrdersFromSupabase(), syncNotifsFromSupabase()]).then(function(){
+      if(!proofModal && !viewPhotoUrl && !detailUserId && !showForgotPass && !showChangePass && !recoveryMode) render();
+    });
+  });
+})();
+</script>
+</body>
+</html>
