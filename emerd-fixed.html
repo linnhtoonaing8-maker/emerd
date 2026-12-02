@@ -1467,6 +1467,11 @@ label{display:block;font-size:13px;font-weight:500;margin-bottom:4px;color:#3741
         if(!sign.error && sign.data && sign.data.session){
           hasAuthSession=true;
           await clearStoredPassword(row.id);
+          // FIXED: sync all profiles from Supabase after login, so Admin
+          // sees shops/bikers created on other devices. (Sync used to run
+          // only once at page load, while signed out, when RLS returns 0 rows.)
+          await syncUsersFromSupabase();
+          await syncOrdersFromSupabase();
           adoptRow(row);
           return;
         }
@@ -1500,6 +1505,8 @@ label{display:block;font-size:13px;font-weight:500;margin-bottom:4px;color:#3741
         if(up.data && up.data.session){
           hasAuthSession=true;
           await clearStoredPassword(row.id);
+          await syncUsersFromSupabase();
+          await syncOrdersFromSupabase();
           adoptRow(row);
           showMsg("စကားဝှက်ကို Supabase Auth ထဲ hash လုပ်ပြီး ရွှေ့ပြီးပါပြီ။");
           return;
