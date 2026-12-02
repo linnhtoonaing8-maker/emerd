@@ -150,7 +150,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   var hasAuthSession = false;
   var recoveryMode = false;
   var showChangePass = false;
-  var USER_COLS = "id,code_id,name,phone,email,role,shop_name,address,tier,completed_orders,cancel_count,is_verified,is_suspended,sub_expiry,created_at";
+  var USER_COLS = "id,code_id,name,phone,email,role,shop_name,address,tier,completed_orders,cancel_count,is_verified,is_suspended,sub_expiry,created_at,auth_user_id,nrc_photo_path,selfie_photo_path";
   function authRedirectUrl(){
     return window.location.origin + window.location.pathname + window.location.search;
   }
@@ -202,6 +202,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       id: u.id, code_id: u.codeId, name: u.name, phone: u.phone,
       email: u.email, role: u.role,
       shop_name: u.shopName, address: u.address, tier: u.tier,
+      auth_user_id: u.authUserId || null,
+      nrc_photo_path: u.nrcPhotoPath || null, selfie_photo_path: u.selfiePhotoPath || null,
       completed_orders: u.completedOrders||0, cancel_count: u.cancelCount||0,
       is_verified: !!u.isVerified, is_suspended: !!u.isSuspended,
       sub_expiry: u.subExpiry||0
@@ -273,6 +275,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       completedOrders: Number(u.completed_orders) || 0, cancelCount: Number(u.cancel_count) || 0,
       isVerified: !!u.is_verified, isSuspended: !!u.is_suspended,
       subExpiry: Number(u.sub_expiry) || 0,
+      authUserId: u.auth_user_id || "",
+      nrcPhotoPath: u.nrc_photo_path || "", selfiePhotoPath: u.selfie_photo_path || "",
+      nrcPhoto: u.nrc_photo_path || "", selfiePhoto: u.selfie_photo_path || "",
       dob: u.dob || "", nrc: u.nrc || "", vehicle: u.vehicle || "",
       walletBalance: Number(u.wallet_balance) || 0, lockedAmount: Number(u.locked_amount) || 0,
       securityDeposit: u.security_deposit != null ? Number(u.security_deposit) : 10000,
@@ -468,7 +473,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     otpSent:false,
     otpEmail:"",
     otpInput:"",
-    otpVerified:false
+    otpVerified:false,
+    agreed:false
   };
 
   var defaultForm={
@@ -972,7 +978,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       '<div class="form-group"><label>စကားဝှက် *</label><input id="rPass" type="password" value="'+escapeHtml(reg.password)+'" placeholder="အနည်းဆုံး ၆ လုံး"></div></div>';
 
     h+='<div class="check-row" style="margin-top:12px;align-items:flex-start">'+
-      '<input type="checkbox" id="agreeTerms" style="margin-top:3px">'+
+      '<input type="checkbox" id="agreeTerms" style="margin-top:3px"'+(reg.agreed?' checked':'')+'>'+
       '<label for="agreeTerms" style="margin:0;font-size:12px;line-height:1.4">'+
       '<button type="button" id="openTerms" style="background:none;color:#2563eb;text-decoration:underline;font-size:12px;padding:0">စည်းမျဉ်းစည်းကမ်းများ</button>'+
       ' ကို ဖတ်ရှုပြီး သဘောတူပါသည်။ <span style="color:#dc2626">ကျော်ခွမှု / ကြေးမပေးဘဲ တိုက်ရိုက်ချိတ်ခြင်းကို လက်မခံပါ။</span></label></div>';
@@ -1430,6 +1436,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     el=document.getElementById("rEmail");if(el)reg.email=el.value;
     el=document.getElementById("rOtp");if(el)reg.otpInput=el.value;
     el=document.getElementById("rPass");if(el)reg.password=el.value;
+    el=document.getElementById("agreeTerms");if(el)reg.agreed=el.checked;
   }
 
   function updateFeePreview(){
@@ -1747,18 +1754,24 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
             nrcPhoto:nrcPath,selfiePhoto:selfiePath,nrcPhotoPath:nrcPath,selfiePhotoPath:selfiePath
           };
         }
+        var authUserId = (otpRes.data && otpRes.data.user && otpRes.data.user.id) || "";
+        if(!authUserId && supabase){ try{ var gu = await supabase.auth.getUser(); if(gu.data && gu.data.user) authUserId = gu.data.user.id; }catch(e){} }
+        newUser.authUserId = authUserId;
         us.push(newUser);saveUsers(us);
         try{ await sbSaveUser(newUser); }catch(e){ alert("Profile Save Error: "+(e&&e.message?e.message:String(e))); showMsg("Profile Save Error: "+(e&&e.message?e.message:String(e)), true); return; }
-        reg={role:"shop",shopName:"",name:"",phone:"",email:"",password:"",dob:"",nrc:"",township:"ဗဟန်း",address:"",vehicle:"ဆိုင်ကယ်",nrcFile:null,selfieFile:null,nrcPreviewUrl:null,selfiePreviewUrl:null,nrcPhotoPath:"",selfiePhotoPath:"",otpSent:false,otpEmail:"",otpInput:"",otpVerified:false};
+        reg={role:"shop",shopName:"",name:"",phone:"",email:"",password:"",dob:"",nrc:"",township:"ဗဟန်း",address:"",vehicle:"ဆိုင်ကယ်",nrcFile:null,selfieFile:null,nrcPreviewUrl:null,selfiePreviewUrl:null,nrcPhotoPath:"",selfiePhotoPath:"",otpSent:false,otpEmail:"",otpInput:"",otpVerified:false,agreed:false};
         if(sign.data && sign.data.session){
           hasAuthSession=true;
           authMode="login";
           setCur(newUser);
+          showMsg("အကောင့်ဖွင့်ပြီးပါပြီ! ID "+codeId+" · စကားဝှက်ကို hash လုပ်ပြီးပါပြီ။");
+          render();
       alert("အကောင့်ဖွင့်ပြီးပါပြီ! ID "+codeId+" · စကားဝှက်ကို hash လုပ်ပြီးပါပြီ။");
     }else{
       authMode="login";
       setCur(null);
       showMsg("အကောင့်ဖွင့်ပြီးပါပြီ! ID "+codeId+"။ စကားဝှက်ကို hash လုပ်ပြီးပါပြီ။ Gmail ထဲက Confirm link ကို နှိပ်ပြီးမှ ဝင်ပါ။");
+      render();
     }
     }catch(err){
       var em="အကောင့်ဖွင့်ရာတွင် Error ဖြစ်ပါသည်: "+(err&&err.message?err.message:String(err));
