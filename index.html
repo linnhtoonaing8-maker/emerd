@@ -1233,6 +1233,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           '<input type="file" id="proofFile" accept="image/*" style="margin-top:8px;width:100%">'+
         '</div>'+
         (proofModal.tempPhoto?'<img class="modal-preview" src="'+proofModal.tempPhoto+'" alt="Preview">':'<div class="modal-preview" style="display:flex;align-items:center;justify-content:center;height:130px;color:#9ca3af;font-size:13px">ဓာတ်ပုံ ရွေးချယ်ထားခြင်း မရှိသေးပါ</div>')+
+        (proofModal.targetStatus==="delivered"?'<div class="form-group" style="margin-top:12px"><label>🔑 Delivery PIN (Customer ပြောတဲ့ ၄ လုံး)</label><input id="proofPin" type="text" inputmode="numeric" maxlength="4" placeholder="ဥပမာ - 4821" value="'+escapeHtml(proofModal.pin||"")+'"><p style="font-size:11px;color:#6b7280;margin-top:4px">PIN မရှိတဲ့ အော်ဒါအဟောင်းဆို ဖြည့်စရာ မလိုပါ</p></div>':'')+
         '<div class="row" style="margin-top:12px">'+
         '<button class="btn-sm btn-gray" id="cancelProof" style="flex:1;padding:11px">မလုပ်တော့ပါ</button>'+
         '<button class="btn-sm btn-green" id="confirmProof" style="flex:1.4;padding:11px">ဓာတ်ပုံဖြင့် အတည်ပြုမည်</button>'+
@@ -1722,6 +1723,40 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     setTimeout(function(){if(routeMapInst)routeMapInst.invalidateSize()},200);
   }
 
+  // Delivery PIN: a 4-digit code generated when the shop posts an order.
+  // The shop tells it to the customer; the biker must enter it (as told
+  // by the customer) to complete delivery. The PIN itself lives in the
+  // order_pins table, which the biker can NEVER select — they only get a
+  // true/false answer from the verify_delivery_pin RPC. So the PIN is
+  // not sitting in the biker's local data. Orders created before PINs
+  // have no pin row and the RPC lets them through (legacy).
+  var orderPins={};
+  function genPin(){return String(Math.floor(1000+Math.random()*9000));}
+  async function saveOrderPin(orderId,pin){
+    orderPins[orderId]=pin;
+    if(!supabase)return;
+    try{await supabase.from("order_pins").insert({order_id:orderId,pin:pin});}catch(e){}
+  }
+  async function syncOrderPins(){
+    if(!supabase)return;
+    try{
+      var r=await supabase.from("order_pins").select("order_id,pin");
+      if(!r.error&&Array.isArray(r.data)){
+        r.data.forEach(function(x){if(x.order_id&&x.pin)orderPins[x.order_id]=String(x.pin);});
+      }
+    }catch(e){}
+  }
+  async function verifyDeliveryPin(oid,pin){
+    if(!supabase)return true;
+    try{
+      var r=await supabase.rpc("verify_delivery_pin",{p_order_id:oid,p_pin:pin||""});
+      if(r&&r.error){
+        if(/PGRST202|Could not find the function/i.test(r.error.message||""))return true;
+        return false;
+      }
+      return r.data===true;
+    }catch(e){return true;}
+  }
   function rShop(u){
     var os=orders().filter(function(o){return o.shopId===u.id});
     var f=fee(form.distanceKm,form.isDowntown);
@@ -1777,6 +1812,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       h+='<p>'+escapeHtml(o.pickupTownship)+' → '+escapeHtml(o.dropoffTownship)+' (<b>'+o.distanceKm+' km</b>)</p>';
       h+='<p>ပစ္စည်း '+n(o.itemPrice)+' + ပို့ခ '+n(o.deliveryFee)+' = <b>'+n(o.totalAmount)+'</b> ကျပ်</p>';
       if(o.bikerName)h+='<p style="color:#2563eb;font-weight:500">Biker: '+(o.bikerCodeId?'['+o.bikerCodeId+'] ':'')+escapeHtml(o.bikerName)+'</p>';
+      if(orderPins[o.id])h+='<p style="color:#92400e;font-weight:700">🔑 Delivery PIN: '+escapeHtml(orderPins[o.id])+' <span style="font-weight:400;font-size:12px">(Customer ကို ပြောထားပါ)</span></p>';
       if(o.status==="returned")h+='<p style="color:#dc2626;font-size:12px">⚠️ Customer ပစ္စည်းငြင်းပယ်၍ Return Fee ('+n(Math.round(o.deliveryFee*0.5))+' ကျပ်) ပေးချေရမည်</p>';
       h+=renderPhotoStrip(o);
       h+='</div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span class="badge badge-'+o.status+'">'+sl(o.status)+'</span>';
@@ -1975,6 +2011,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         h+='<div class="card"><div class="order-row"><div class="order-info"><p class="oid">'+o.id+' · '+(o.shopCodeId?'['+o.shopCodeId+'] ':'')+escapeHtml(o.shopName)+'</p>';
         h+='<p>Biker: <b>'+(o.bikerName?(o.bikerCodeId?'['+o.bikerCodeId+'] ':'')+escapeHtml(o.bikerName):"-")+'</b> · '+escapeHtml(o.pickupTownship)+' → '+escapeHtml(o.dropoffTownship)+' ('+o.distanceKm+' km)</p>';
         h+='<p>စုစုပေါင်း: <b>'+n(o.totalAmount)+'</b> ကျပ်</p>';
+        if(orderPins[o.id])h+='<p style="color:#92400e;font-weight:700">🔑 Delivery PIN: '+escapeHtml(orderPins[o.id])+'</p>';
         h+=renderPhotoStrip(o);
         h+='</div><span class="badge badge-'+o.status+'">'+sl(o.status)+'</span></div></div>';
       });
@@ -2181,6 +2218,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           // only once at page load, while signed out, when RLS returns 0 rows.)
           await syncUsersFromSupabase();
           await syncOrdersFromSupabase();
+          await syncOrderPins();
           // FIXED (Batch D, item 2): disputes + subscription requests are
           // Supabase-backed now, so pull them in too.
           await syncDisputesFromSupabase();
@@ -2606,7 +2644,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         }
       }
       form=JSON.parse(JSON.stringify(defaultForm));
-      shopTab="list";showMsg("အော်ဒါ "+o.id+" တင်ပြီးပါပြီ!");addNotif("biker","အော်ဒါအသစ်",o.shopName+" · "+o.pickupTownship+" → "+o.dropoffTownship,o.id);addNotif("admin","အော်ဒါအသစ်",o.id+" တင်ပြီး",o.id);
+      var pin=genPin();
+      await saveOrderPin(o.id,pin);
+      shopTab="list";showMsg("အော်ဒါ "+o.id+" တင်ပြီးပါပြီ! 🔑 Delivery PIN: "+pin+" — Customer ကို ပြောထားပါ");addNotif("biker","အော်ဒါအသစ်",o.shopName+" · "+o.pickupTownship+" → "+o.dropoffTownship,o.id);addNotif("admin","အော်ဒါအသစ်",o.id+" တင်ပြီး",o.id);
     };
 
     document.querySelectorAll(".bsc").forEach(function(b){
@@ -2797,10 +2837,18 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     var cancelProof=document.getElementById("cancelProof");
     if(cancelProof)cancelProof.onclick=function(){proofModal=null;render();};
 
+    var pinInputEl=document.getElementById("proofPin");
+    if(pinInputEl)pinInputEl.oninput=function(){if(proofModal)proofModal.pin=pinInputEl.value;};
     var confirmProof=document.getElementById("confirmProof");
-    if(confirmProof)confirmProof.onclick=withCooldown(function(){
+    if(confirmProof)confirmProof.onclick=withCooldown(async function(){
       if(!proofModal||!proofModal.tempPhoto){showMsg("ဓာတ်ပုံ တင်ပေးပါ",true);return;}
       var oid=proofModal.orderId,ns=proofModal.targetStatus,photo=proofModal.tempPhoto;
+      if(ns==="delivered"){
+        var pinEl=document.getElementById("proofPin");
+        var pin=(proofModal.pin||(pinEl?pinEl.value:"")||"").replace(/[^0-9]/g,"").slice(0,4);
+        var ok=await verifyDeliveryPin(oid,pin);
+        if(!ok){showMsg("PIN မကိုက်ညီပါ — Customer ကို ပြန်မေးပါ",true);return;}
+      }
       proofModal=null;
       applyOrderStatus(oid,ns,photo);
     });
