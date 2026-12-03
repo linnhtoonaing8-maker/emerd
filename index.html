@@ -302,16 +302,45 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       };
     });
   }
+  // FIXED (M5/M7): save the pins, shop phone/name, timestamps and proof
+  // paths too, so another device sees them. Same try-full-then-fallback
+  // pattern as sbSaveUser: if the new columns do not exist yet (SQL not
+  // run), retry with the old column set. Returns true only if the row
+  // actually reached Supabase.
   async function sbSaveOrder(o){
+    if(!supabase) return false;
     var row = {
-      id:o.id, shop_id:o.shopId, shop_name:o.shopName, biker_id:o.bikerId||null,
+      id:o.id, shop_id:o.shopId, shop_code_id:o.shopCodeId||null, shop_name:o.shopName,
+      biker_id:o.bikerId||null, biker_code_id:o.bikerCodeId||null, biker_name:o.bikerName||null,
       status:o.status, item_price:o.itemPrice, delivery_fee:o.deliveryFee,
       total_amount:o.totalAmount, pickup_township:o.pickupTownship,
       dropoff_township:o.dropoffTownship, pickup_address:o.pickupAddress,
       dropoff_address:o.dropoffAddress, customer_name:o.customerName,
-      customer_phone:o.customerPhone
+      customer_phone:o.customerPhone, distance_km:o.distanceKm||null,
+      is_downtown:!!o.isDowntown,
+      pu_lat:(o.puLat!=null?o.puLat:null), pu_lng:(o.puLng!=null?o.puLng:null),
+      do_lat:(o.doLat!=null?o.doLat:null), do_lng:(o.doLng!=null?o.doLng:null),
+      shop_phone:o.shopPhone||null, shop_owner_name:o.shopOwnerName||null,
+      accepted_at:o.acceptedAt||null, picked_up_at:o.pickedUpAt||null,
+      delivered_at:o.deliveredAt||null,
+      pickup_photo_path:o.pickupPhotoPath||null, delivery_photo_path:o.deliveryPhotoPath||null
     };
-    await supabase.from("orders").upsert(row);
+    try{
+      var res = await supabase.from("orders").upsert(row);
+      if(res && res.error){
+        var legacy = {
+          id:o.id, shop_id:o.shopId, shop_name:o.shopName, biker_id:o.bikerId||null,
+          status:o.status, item_price:o.itemPrice, delivery_fee:o.deliveryFee,
+          total_amount:o.totalAmount, pickup_township:o.pickupTownship,
+          dropoff_township:o.dropoffTownship, pickup_address:o.pickupAddress,
+          dropoff_address:o.dropoffAddress, customer_name:o.customerName,
+          customer_phone:o.customerPhone
+        };
+        var res2 = await supabase.from("orders").upsert(legacy);
+        if(res2 && res2.error) return false;
+      }
+      return true;
+    }catch(e){ return false; }
   }
 
   var rtChannel = null;
@@ -324,8 +353,36 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       dropoffTownship:o.dropoff_township||"", pickupAddress:o.pickup_address||"",
       dropoffAddress:o.dropoff_address||"", customerName:o.customer_name||"",
       customerPhone:o.customer_phone||"", distanceKm:Number(o.distance_km)||0,
-      isDowntown:!!o.is_downtown, createdAt:o.created_at||new Date().toISOString()
+      isDowntown:!!o.is_downtown, createdAt:o.created_at||new Date().toISOString(),
+      puLat:(o.pu_lat==null?null:Number(o.pu_lat)), puLng:(o.pu_lng==null?null:Number(o.pu_lng)),
+      doLat:(o.do_lat==null?null:Number(o.do_lat)), doLng:(o.do_lng==null?null:Number(o.do_lng)),
+      shopPhone:o.shop_phone||"", shopOwnerName:o.shop_owner_name||"",
+      acceptedAt:o.accepted_at||"", pickedUpAt:o.picked_up_at||"", deliveredAt:o.delivered_at||"",
+      pickupPhotoPath:o.pickup_photo_path||"", deliveryPhotoPath:o.delivery_photo_path||""
     };
+  }
+  // FIXED (M5): merge a remote order row over the local copy, but keep the
+  // local value when the remote one is empty (a row created before the new
+  // columns existed carries NULLs that must not wipe the local pins/phone).
+  // A remote row exists, so the order reached Supabase — clear any unsynced
+  // flag set when creation failed to push (M7).
+  function mergeOrderRow(lo, so){
+    var m = Object.assign({}, lo, so);
+    if(m.puLat==null&&lo.puLat!=null)m.puLat=lo.puLat;
+    if(m.puLng==null&&lo.puLng!=null)m.puLng=lo.puLng;
+    if(m.doLat==null&&lo.doLat!=null)m.doLat=lo.doLat;
+    if(m.doLng==null&&lo.doLng!=null)m.doLng=lo.doLng;
+    if(!m.shopPhone&&lo.shopPhone)m.shopPhone=lo.shopPhone;
+    if(!m.shopOwnerName&&lo.shopOwnerName)m.shopOwnerName=lo.shopOwnerName;
+    if(!m.acceptedAt&&lo.acceptedAt)m.acceptedAt=lo.acceptedAt;
+    if(!m.pickedUpAt&&lo.pickedUpAt)m.pickedUpAt=lo.pickedUpAt;
+    if(!m.deliveredAt&&lo.deliveredAt)m.deliveredAt=lo.deliveredAt;
+    if(!m.pickupPhotoPath&&lo.pickupPhotoPath)m.pickupPhotoPath=lo.pickupPhotoPath;
+    if(!m.deliveryPhotoPath&&lo.deliveryPhotoPath)m.deliveryPhotoPath=lo.deliveryPhotoPath;
+    if(!m.pickupPhoto&&lo.pickupPhoto)m.pickupPhoto=lo.pickupPhoto;
+    if(!m.deliveryPhoto&&lo.deliveryPhoto)m.deliveryPhoto=lo.deliveryPhoto;
+    delete m.unsynced;
+    return m;
   }
   async function syncOrdersFromSupabase(){
     if(!supabase)return;
@@ -337,7 +394,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         // Merge Supabase orders with local-only fields (photos, lat/lng)
         var merged = mapped.map(function(so){
           var lo = local.find(function(x){return x.id===so.id});
-          return lo ? Object.assign({}, lo, so) : so;
+          return lo ? mergeOrderRow(lo, so) : so;
         });
         local.forEach(function(lo){
           if(!merged.some(function(m){return m.id===lo.id})) merged.push(lo);
@@ -448,7 +505,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
             var incoming = mapOrderRow(payload.new);
             var os2 = orders();
             var idx = os2.findIndex(function(x){return x.id===incoming.id});
-            if(idx>=0) os2[idx] = Object.assign({}, os2[idx], incoming);
+            if(idx>=0) os2[idx] = mergeOrderRow(os2[idx], incoming);
             else os2.unshift(incoming);
             saveOrders(os2);
           }
@@ -523,6 +580,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   var mapInst=null,puMarker=null,doMarker=null,routeLine=null;
 
 
+  // FIXED (M1): OTP resend-cooldown state must live at module scope. It used
+  // to be declared inside bind(), so every render() reset it to false/0 and
+  // the 30s resend cooldown could be bypassed.
+  var otpSending=false, otpCooldownSec=0, otpCooldownTimer=null;
+
   var btnCooldown=false;
   function withCooldown(fn, ms){
     ms=ms||1200;
@@ -581,7 +643,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   var form=JSON.parse(JSON.stringify(defaultForm));
 
   function L(k,f){try{var v=getStore(k);return v?JSON.parse(v):f}catch(e){return f}}
-  function S(k,d){try{setStore(k,JSON.stringify(d))}catch(e){}}
+  var __saveWarnAt=0;
+  // FIXED (M8): S() used to swallow storage failures silently — a few proof
+  // photos could fill the ~5 MB localStorage quota and the status change
+  // would silently fail to persist. Now it returns success and warns the
+  // user (throttled to once per 10s) instead of failing quietly.
+  function S(k,d){try{setStore(k,JSON.stringify(d));return true;}catch(e){console.log("EmerD save failed:",k,e);var now=Date.now();if(now-__saveWarnAt>10000){__saveWarnAt=now;showMsg("⚠️ ဖုန်းထဲမှာ မသိမ်းနိုင်ပါ (memory ပြည့်နေနိုင်သည်)",true);}return false;}}
 
 
 
@@ -596,9 +663,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if(ns.length>50)ns=ns.slice(0,50);
     saveNotifs(ns);
     if(supabase){
+      // FIXED (M7): a failed notification push used to vanish silently. It
+      // is still a non-critical side effect (no user-facing alert), but the
+      // failure is now logged instead of swallowed.
       supabase.from("notifications").insert({
         id:nid, role:role, title:title, body:body, order_id:orderId||"", read:false
-      }).then(function(){}).catch(function(){});
+      }).then(function(res){ if(res&&res.error)console.log("Notif push failed:",res.error); }).catch(function(e){ console.log("Notif push failed:",e); });
     }
     if(window.Notification && Notification.permission==="granted"){
       try{new Notification(title,{body:body});}catch(e){}
@@ -682,6 +752,60 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       })(imgs[i]);
     }
   }
+  // FIXED (M8): proof photos go to the private 'kyc' Storage bucket (same
+  // authenticated-only insert policy as KYC photos) under proofs/<orderId>/,
+  // and only the path is stored on the order. Signed URLs are resolved by
+  // resolveProofPhotos() after render, exactly like KYC photos.
+  function dataUrlToBlob(dataUrl){
+    var parts=String(dataUrl).split(",");
+    var mime=(parts[0].match(/:(.*?);/)||[])[1]||"image/jpeg";
+    var bin=atob(parts[1]||"");
+    var len=bin.length, arr=new Uint8Array(len);
+    for(var i=0;i<len;i++)arr[i]=bin.charCodeAt(i);
+    return new Blob([arr],{type:mime});
+  }
+  async function uploadProofPhoto(blob, orderId, kind){
+    if(!supabase) throw new Error("Storage မချိတ်ရသေးပါ");
+    var ext="jpg";
+    var m=blob&&blob.type?/^image\/([a-z0-9]+)/i.exec(blob.type):null;
+    if(m)ext=(m[1].toLowerCase().replace(/[^a-z0-9]/g,""))||"jpg";
+    var path="proofs/"+orderId+"/"+kind+"-"+Date.now()+"."+ext;
+    var up=await supabase.storage.from("kyc").upload(path, blob, {cacheControl:"3600", upsert:false, contentType:(blob&&blob.type)||"image/jpeg"});
+    if(up.error) throw new Error(up.error.message||"Proof upload မအောင်မြင်ပါ");
+    return path;
+  }
+  // Upload a proof photo (base64 data URL) to Storage. Returns
+  // {path,url} on success, {path:null} on failure (caller keeps the local
+  // base64 as a fallback). Upload failure never blocks the status change.
+  // If the value is already a URL (old data), it is returned as-is.
+  async function storeProofPhoto(o, kind, photoDataUrl){
+    if(!photoDataUrl) return {path:null};
+    if(String(photoDataUrl).indexOf("data:")!==0) return {path:null, url:photoDataUrl, alreadyUrl:true};
+    if(!supabase) return {path:null};
+    try{
+      var path=await uploadProofPhoto(dataUrlToBlob(photoDataUrl), o.id, kind);
+      var url=null;
+      try{
+        var s=await supabase.storage.from("kyc").createSignedUrl(path, 3600);
+        if(s.data&&s.data.signedUrl)url=s.data.signedUrl;
+      }catch(e){}
+      return {path:path, url:url};
+    }catch(e){ console.log("Proof upload failed:",e); return {path:null}; }
+  }
+  // FIXED (M8): mirror of resolveKycPhotos() for proof photos.
+  async function resolveProofPhotos(){
+    if(!supabase) return;
+    var imgs=document.querySelectorAll("img.proof-photo[data-path]");
+    for(var i=0;i<imgs.length;i++){
+      (function(img){
+        var path=img.getAttribute("data-path");
+        if(!path) return;
+        supabase.storage.from("kyc").createSignedUrl(path, 3600).then(function(res){
+          if(res.data&&res.data.signedUrl){ img.src=res.data.signedUrl; img.setAttribute("data-src",res.data.signedUrl); }
+        }).catch(function(){});
+      })(imgs[i]);
+    }
+  }
   function n(x){return Number(x).toLocaleString()}
   function showMsg(m,err){msg=m;isErr=!!err;window.__lastEmerdMsg=msg;window.__lastEmerdErr=isErr;render();setTimeout(()=>{const el=document.querySelector(".msg,.alert,.err,.toast,[id*=msg]");if(el)el.scrollIntoView({behavior:"smooth",block:"center"});else window.scrollTo({top:0,behavior:"smooth"});},50);setTimeout(function(){msg="";isErr=false;render()},3500)}
 
@@ -721,14 +845,33 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   async function applyOrderStatus(oid,ns,photoDataUrl,extra){
     var u=cur(),os=orders(),o=os.find(function(x){return x.id===oid});
     if(!o)return false;
+    var photoWarn=false;
     o.status=ns;
     if(ns==="picked_up"){
       o.pickedUpAt=new Date().toISOString();
-      if(photoDataUrl)o.pickupPhoto=photoDataUrl;
+      if(photoDataUrl){
+        var pp=await storeProofPhoto(o,"pickup",photoDataUrl);
+        if(pp.path){ o.pickupPhotoPath=pp.path; if(pp.url)o.pickupPhoto=pp.url; }
+        else if(pp.alreadyUrl){ o.pickupPhoto=pp.url; }
+        else { o.pickupPhoto=photoDataUrl; photoWarn=true; }
+      }
+      // FIXED (M6): the biker prepays the shop IN PERSON at pickup (cash
+      // rule, after opening and inspecting the parcel) — so lock the item
+      // price here, at pickup, not at accept time. Released on delivered /
+      // release / return, as before.
+      u.lockedAmount=(u.lockedAmount||0)+o.itemPrice;
+      var us0=users();var i0=us0.findIndex(function(x){return x.id===u.id});
+      if(i0>=0){us0[i0]=u;saveUsers(us0);}
+      sbSaveUser(u);
     }
     if(ns==="delivered"){
       o.deliveredAt=new Date().toISOString();
-      if(photoDataUrl)o.deliveryPhoto=photoDataUrl;
+      if(photoDataUrl){
+        var dp=await storeProofPhoto(o,"delivery",photoDataUrl);
+        if(dp.path){ o.deliveryPhotoPath=dp.path; if(dp.url)o.deliveryPhoto=dp.url; }
+        else if(dp.alreadyUrl){ o.deliveryPhoto=dp.url; }
+        else { o.deliveryPhoto=photoDataUrl; photoWarn=true; }
+      }
       u.lockedAmount=Math.max(0,(u.lockedAmount||0)-o.itemPrice);
       var us=users();var i=us.findIndex(function(x){return x.id===u.id});us[i]=u;
       var si=us.findIndex(function(x){return x.id===o.shopId});
@@ -759,7 +902,16 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           }else if(!rr||rr.data!==true){ showMsg("Order ပြန်လွှတ်ရာတွင် အမှားရှိနေသည်",true); return false; }
         }else{
           var upd={status:ns}; if(extra){for(var k in extra)upd[k]=extra[k];}
+          // FIXED (M5): push the pickup/delivery timestamps and proof-photo
+          // paths too, so another device sees them. If the columns do not
+          // exist yet (SQL not run), retry with the status only.
+          if(ns==="picked_up"){ if(o.pickedUpAt)upd.picked_up_at=o.pickedUpAt; if(o.pickupPhotoPath)upd.pickup_photo_path=o.pickupPhotoPath; }
+          if(ns==="delivered"){ if(o.deliveredAt)upd.delivered_at=o.deliveredAt; if(o.deliveryPhotoPath)upd.delivery_photo_path=o.deliveryPhotoPath; }
           var res=await supabase.from("orders").update(upd).eq("id",o.id);
+          if(res&&res.error&&/PGRST204|does not exist/i.test(res.error.message||"")){
+            var upd2={status:ns}; if(extra){for(var k in extra)upd2[k]=extra[k];}
+            res=await supabase.from("orders").update(upd2).eq("id",o.id);
+          }
           if(res&&res.error){ showMsg("Order အခြေအနေ သိမ်းရာတွင် အမှားရှိနေသည်",true); return false; }
         }
         if(ns==="delivered"){
@@ -769,19 +921,26 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         }
       }catch(e){ showMsg("Order အခြေအနေ သိမ်းရာတွင် အမှားရှိနေသည်",true); return false; }
     }
-    showMsg("အခြေအနေ: "+sl(ns)+" (ဓာတ်ပုံသက်သေ မှတ်တမ်းတင်ပြီး)");
+    showMsg("အခြေအနေ: "+sl(ns)+" (ဓာတ်ပုံသက်သေ မှတ်တမ်းတင်ပြီး)"+(photoWarn?" — ဓာတ်ပုံကို အွန်လိုင်းသို့ မတင်နိုင်ပါ၊ ဖုန်းထဲမှာပဲ သိမ်းထားသည်":""));
     return true;
   }
 
   function renderPhotoStrip(o){
-    if(!o.pickupPhoto&&!o.deliveryPhoto)return "";
+    if(!o.pickupPhoto&&!o.deliveryPhoto&&!o.pickupPhotoPath&&!o.deliveryPhotoPath)return "";
     var h='<div class="proof-strip">';
-    if(o.pickupPhoto){
-      h+='<div class="proof-item"><img class="proof-thumb vphoto" data-src="'+o.pickupPhoto+'" src="'+o.pickupPhoto+'" alt="Pickup"><div>📦 ပစ္စည်းယူပုံ</div></div>';
+    // FIXED (M8): a Storage path is rendered with data-path and resolved to
+    // a signed URL by resolveProofPhotos() after render (KYC pattern). The
+    // 1px transparent src avoids a broken-image icon if the signed URL
+    // cannot be made yet (storage policy SQL not run). Old local base64
+    // photos still render directly.
+    var px="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+    function proofImg(path, photo, label, alt){
+      if(path) return '<div class="proof-item"><img class="proof-thumb vphoto proof-photo" data-path="'+escapeHtml(path)+'" src="'+px+'" alt="'+alt+'"><div>'+label+'</div></div>';
+      if(photo) return '<div class="proof-item"><img class="proof-thumb vphoto" data-src="'+photo+'" src="'+photo+'" alt="'+alt+'"><div>'+label+'</div></div>';
+      return "";
     }
-    if(o.deliveryPhoto){
-      h+='<div class="proof-item"><img class="proof-thumb vphoto" data-src="'+o.deliveryPhoto+'" src="'+o.deliveryPhoto+'" alt="Delivered"><div>✅ ပို့ပြီးပုံ</div></div>';
-    }
+    h+=proofImg(o.pickupPhotoPath,o.pickupPhoto,"📦 ပစ္စည်းယူပုံ","Pickup");
+    h+=proofImg(o.deliveryPhotoPath,o.deliveryPhoto,"✅ ပို့ပြီးပုံ","Delivered");
     return h+'</div>';
   }
 
@@ -962,6 +1121,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     app.innerHTML=(showTerms?rTermsModal():"")+(u?rNotifPanel(u.role):"")+html+rModals();
     bind();
     resolveKycPhotos();
+    resolveProofPhotos();
     if(u&&u.role==="shop"&&shopTab==="form"&&!proofModal&&!viewPhotoUrl&&!detailUserId)initMap();
   }
 
@@ -1264,6 +1424,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       if(o.status==="returned")h+='<p style="color:#dc2626;font-size:12px">⚠️ Customer ပစ္စည်းငြင်းပယ်၍ Return Fee ('+n(Math.round(o.deliveryFee*0.5))+' ကျပ်) ပေးချေရမည်</p>';
       h+=renderPhotoStrip(o);
       h+='</div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span class="badge badge-'+o.status+'">'+sl(o.status)+'</span>';
+      if(o.unsynced)h+='<span class="badge" style="background:#fef3c7;color:#92400e">⚠️ အွန်လိုင်းသို့ မပို့ရသေး</span>';
       if(o.status==="pending")h+='<button class="btn-sm btn-red bsc" data-id="'+o.id+'">ပယ်ဖျက်</button>';
       h+='</div></div></div>';
     });
@@ -1765,9 +1926,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if(pickSelfie)pickSelfie.onclick=function(){var f=document.getElementById("rSelfieFile");if(f)f.click();};
 
     // FIXED: EmailJS removed. OTP is now sent by Supabase Auth (signInWithOtp). No third-party email key in this file.
-    var otpSending = false;
-    var otpCooldownSec = 0;
-    var otpCooldownTimer = null;
+    // (M1: otpSending / otpCooldownSec / otpCooldownTimer now live at module scope.)
     function startOtpCooldown(sec){
       otpCooldownSec = sec || 30;
       if(otpCooldownTimer) clearInterval(otpCooldownTimer);
@@ -1921,7 +2080,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         us.push(newUser);saveUsers(us);
         var profileSaved=await sbSaveUser(newUser);
         if(!profileSaved){ alert("Profile သိမ်းမရပါ — ထပ်ကြိုးစားပါ"); showMsg("Profile သိမ်းမရပါ — ထပ်ကြိုးစားပါ", true); return; }
-        reg={role:"shop",shopName:"",name:"",phone:"",email:"",password:"",dob:"",nrc:"",township:"ဗဟန်း",address:"",vehicle:"ဆိုင်ကယ်",nrcFile:null,selfieFile:null,nrcPreviewUrl:null,selfiePreviewUrl:null,nrcPhotoPath:"",selfiePhotoPath:"",otpSent:false,otpEmail:"",otpInput:"",otpVerified:false,agreed:false};
+        reg={role:"shop",shopName:"",name:"",phone:"",email:"",password:"",password2:"",dob:"",nrc:"",township:"ဗဟန်း",address:"",vehicle:"ဆိုင်ကယ်",nrcFile:null,selfieFile:null,nrcPreviewUrl:null,selfiePreviewUrl:null,nrcPhotoPath:"",selfiePhotoPath:"",otpSent:false,otpEmail:"",otpInput:"",otpVerified:false,agreed:false};
         if(sign.data && sign.data.session){
           hasAuthSession=true;
           authMode="login";
@@ -2020,7 +2179,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     };
 
     var co=document.getElementById("co");
-    if(co)co.onclick=function(){
+    if(co)co.onclick=async function(){
       var u=cur();
       if(u.isSuspended){showMsg("သင့်အကောင့်ကို ရပ်ဆိုင်းထားပါသည်",true);return;}
       var price=Number(document.getElementById("fp").value);
@@ -2037,13 +2196,27 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       if(u.tier==="trusted"&&price>100000){showMsg("Trusted ဆိုင်များသည် ၁၀၀,၀၀၀ ကျပ်အောက်သာ တင်နိုင်ပါသည်",true);return}
       if(!pu||!dfo||!cp){showMsg("လိပ်စာနှင့် Customer ဖုန်း အပြည့်အစုံ ဖြည့်ပါ",true);return}
       var f=fee(km,dt);
-      var o={id:"ORD"+Date.now().toString().slice(-6)+randSuffix().toUpperCase(),shopId:u.id,shopCodeId:u.codeId||"",shopName:u.shopName,itemPrice:price,deliveryFee:f,totalAmount:price+f,
+      var o={id:"ORD"+Date.now().toString().slice(-6)+randSuffix().toUpperCase(),shopId:u.id,shopCodeId:u.codeId||"",shopName:u.shopName,shopPhone:u.phone||"",shopOwnerName:u.name||"",itemPrice:price,deliveryFee:f,totalAmount:price+f,
         pickupAddress:pu,pickupTownship:pt,puLat:form.puLat,puLng:form.puLng,
         dropoffAddress:dfo,dropoffTownship:dt2,doLat:form.doLat,doLng:form.doLng,
         customerPhone:cp,customerName:cn||"Customer",
         distanceKm:km,isDowntown:dt,status:"pending",createdAt:new Date().toISOString()};
       var os=orders();os.unshift(o);saveOrders(os);
-      if(supabase){ sbSaveOrder(o).catch(function(){}); }
+      // FIXED (M7): await the Supabase insert instead of swallowing its
+      // error. If it fails, the order stays local-only and is marked
+      // unsynced — the shop is told bikers cannot see it yet, instead of
+      // a false "တင်ပြီးပါပြီ!".
+      if(supabase){
+        var orderSaved=false;
+        try{ orderSaved=await sbSaveOrder(o); }catch(e){ orderSaved=false; }
+        if(!orderSaved){
+          o.unsynced=true;saveOrders(os);
+          form=JSON.parse(JSON.stringify(defaultForm));
+          shopTab="list";
+          showMsg("အော်ဒါ "+o.id+" ကို ဖုန်းထဲမှာ သိမ်းပြီးပါပြီ — ဒါပေမဲ့ Supabase သို့ မပို့နိုင်သေးပါ။ Biker တွေ မမြင်ရသေးပါ။ အင်တာနက် စစ်ပြီး စာမျက်နှာ ပြန်ဖွင့်ပါ။",true);
+          return;
+        }
+      }
       form=JSON.parse(JSON.stringify(defaultForm));
       shopTab="list";showMsg("အော်ဒါ "+o.id+" တင်ပြီးပါပြီ!");addNotif("biker","အော်ဒါအသစ်",o.shopName+" · "+o.pickupTownship+" → "+o.dropoffTownship,o.id);addNotif("admin","အော်ဒါအသစ်",o.id+" တင်ပြီး",o.id);
     };
@@ -2126,7 +2299,13 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         // accepted locally, just re-sync and tell the user.
         if(supabase){
           try{
-            var claim=await supabase.from("orders").update({status:"accepted",biker_id:u.id}).eq("id",o.id).eq("status","pending").select("id");
+            // FIXED (M5): also push accepted_at so another device sees when the
+            // order was taken. If the column does not exist yet (SQL not run),
+            // retry the claim without it.
+            var claim=await supabase.from("orders").update({status:"accepted",biker_id:u.id,accepted_at:new Date().toISOString()}).eq("id",o.id).eq("status","pending").select("id");
+            if(claim.error&&/PGRST204|does not exist/i.test(claim.error.message||"")){
+              claim=await supabase.from("orders").update({status:"accepted",biker_id:u.id}).eq("id",o.id).eq("status","pending").select("id");
+            }
             if(claim.error){ showMsg("အော်ဒါ လက်ခံရာတွင် အမှားရှိနေသည်",true); render(); return; }
             if(!claim.data||claim.data.length===0){
               showMsg("ဒီအော်ဒါကို တခြား Biker ယူသွားပါပြီ",true);
@@ -2286,7 +2465,16 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       forgotOtpSentTo=em;
       render();
       var btn=document.getElementById("fpSendReset");
-      var profiles=await findProfileByEmail(em);
+      // FIXED (M2): look up by email via the security-definer RPC first —
+      // findProfileByEmail runs while signed out, so RLS returns 0 rows and
+      // a valid account was told "not found". Falls back to the direct
+      // select if the RPC is not installed yet (SQL not run).
+      var profiles=[];
+      try{
+        var rpcRes=await supabase.rpc("profile_for_email",{p_email:em});
+        if(!rpcRes.error && rpcRes.data){ profiles=[rpcRes.data]; }
+      }catch(e){}
+      if(profiles.length===0){ profiles=await findProfileByEmail(em); }
       var match=profiles.find(function(x){ return (x.phone||"")===ph; });
       if(!match){
         forgotOtpStatus="error";
