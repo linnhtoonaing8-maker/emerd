@@ -1622,7 +1622,13 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     var center=[16.81,96.16];
     if(o.bikerLat!=null)center=[o.bikerLat,o.bikerLng];
     else if(o.puLat!=null)center=[o.puLat,o.puLng];
-    trackMapInst=window.L.map("trackMapBox").setView(center,13);
+    trackMapInst=window.L.map("trackMapBox");
+    var tPts=[];
+    if(o.puLat!=null)tPts.push([o.puLat,o.puLng]);
+    if(o.doLat!=null)tPts.push([o.doLat,o.doLng]);
+    if(o.bikerLat!=null)tPts.push([o.bikerLat,o.bikerLng]);
+    if(tPts.length>1)trackMapInst.fitBounds(window.L.latLngBounds(tPts),{padding:[30,30]});
+    else trackMapInst.setView(center,13);
     window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(trackMapInst);
     var puIcon=window.L.divIcon({html:'<div style="background:#16a34a;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">🏪 ဆိုင်</div>',className:"",iconSize:[60,28],iconAnchor:[30,14]});
     var doIcon=window.L.divIcon({html:'<div style="background:#dc2626;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">📍 ပို့ရန်</div>',className:"",iconSize:[66,28],iconAnchor:[33,14]});
@@ -1664,7 +1670,13 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     var center=[16.81,96.16];
     if(myPos)center=[myPos.lat,myPos.lng];
     else if(o.puLat!=null)center=[o.puLat,o.puLng];
-    routeMapInst=window.L.map("routeMapBox").setView(center,13);
+    routeMapInst=window.L.map("routeMapBox");
+    var rPts=[];
+    if(myPos)rPts.push([myPos.lat,myPos.lng]);
+    if(o.puLat!=null)rPts.push([o.puLat,o.puLng]);
+    if(o.doLat!=null)rPts.push([o.doLat,o.doLng]);
+    if(rPts.length>1)routeMapInst.fitBounds(window.L.latLngBounds(rPts),{padding:[30,30]});
+    else routeMapInst.setView(center,13);
     window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(routeMapInst);
     var puIcon=window.L.divIcon({html:'<div style="background:#16a34a;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">🏪 ဆိုင်</div>',className:"",iconSize:[60,28],iconAnchor:[30,14]});
     var doIcon=window.L.divIcon({html:'<div style="background:#dc2626;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">📍 ပို့ရန်</div>',className:"",iconSize:[66,28],iconAnchor:[33,14]});
@@ -1699,7 +1711,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           if(routeMapInst&&routeMapFor===o.id){
             if(routeBikerMarker)routeBikerMarker.setLatLng([liveLoc.lat,liveLoc.lng]);
             else routeBikerMarker=window.L.marker([liveLoc.lat,liveLoc.lng],{icon:meIcon}).addTo(routeMapInst);
-            routeMapInst.setView([liveLoc.lat,liveLoc.lng],14);
+            var rPts2=[[liveLoc.lat,liveLoc.lng]];
+            if(o.puLat!=null)rPts2.push([o.puLat,o.puLng]);
+            if(o.doLat!=null)rPts2.push([o.doLat,o.doLng]);
+            if(rPts2.length>1)routeMapInst.fitBounds(window.L.latLngBounds(rPts2),{padding:[30,30]});
           }
         },function(){},{timeout:8000});
       }
