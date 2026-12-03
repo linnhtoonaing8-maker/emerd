@@ -185,7 +185,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   var hasAuthSession = false;
   var recoveryMode = false;
   var showChangePass = false;
-  var USER_COLS = "id,code_id,name,phone,email,role,shop_name,address,tier,completed_orders,cancel_count,is_verified,is_suspended,sub_expiry,created_at,auth_user_id,nrc_photo_path,selfie_photo_path,wallet_balance,locked_amount,security_deposit,rating,dob,nrc,vehicle,lat,lng,admin_note";
+  var USER_COLS = "id,code_id,name,phone,email,role,shop_name,address,tier,completed_orders,cancel_count,is_verified,is_suspended,sub_expiry,created_at,auth_user_id,nrc_photo_path,selfie_photo_path,rating,dob,nrc,vehicle,lat,lng,admin_note";
   function authRedirectUrl(){
     return window.location.origin + window.location.pathname + window.location.search;
   }
@@ -248,8 +248,6 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       completed_orders: u.completedOrders||0, cancel_count: u.cancelCount||0,
       is_verified: !!u.isVerified, is_suspended: !!u.isSuspended,
       sub_expiry: u.subExpiry||0,
-      wallet_balance: u.walletBalance||0, locked_amount: u.lockedAmount||0,
-      security_deposit: (u.securityDeposit!=null?u.securityDeposit:10000),
       rating: (u.rating!=null?u.rating:5.0),
       dob: u.dob||null, nrc: u.nrc||null, vehicle: u.vehicle||null,
       lat: (u.lat!=null?u.lat:null), lng: (u.lng!=null?u.lng:null),
@@ -535,8 +533,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       nrcPhoto: u.nrc_photo_path || "", selfiePhoto: u.selfie_photo_path || "",
       dob: u.dob || "", nrc: u.nrc || "", vehicle: u.vehicle || "",
       lat: (u.lat==null?null:Number(u.lat)), lng: (u.lng==null?null:Number(u.lng)),
-      walletBalance: Number(u.wallet_balance) || 0, lockedAmount: Number(u.locked_amount) || 0,
-      securityDeposit: u.security_deposit != null ? Number(u.security_deposit) : 10000,
+      createdAt: u.created_at || "",
       rating: Number(u.rating) || 5.0, adminNote: u.admin_note || ""
     };
   }
@@ -572,11 +569,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           var merged = lu ? Object.assign({}, lu, su) : su;
           // FIXED (C1): the new columns were never saved before, so a remote row
           // may still carry defaults (0/""/null) while this device holds the real
-          // value (e.g. an admin top-up). Keep the local value when the remote
+          // value (e.g. a newer local edit). Keep the local value when the remote
           // one is empty, until the next push saves it to Supabase.
           if(lu){
-            if((su.walletBalance||0)===0&&(lu.walletBalance||0)!==0)merged.walletBalance=lu.walletBalance;
-            if((su.lockedAmount||0)===0&&(lu.lockedAmount||0)!==0)merged.lockedAmount=lu.lockedAmount;
             if(!su.dob&&lu.dob)merged.dob=lu.dob;
             if(!su.nrc&&lu.nrc)merged.nrc=lu.nrc;
             if(!su.vehicle&&lu.vehicle)merged.vehicle=lu.vehicle;
@@ -803,8 +798,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   function saveUsers(u){S("yd6_u",u)}
   function orders(){seed();return L("yd6_o",[])}
   function saveOrders(o){S("yd6_o",o)}
-  function txs(){return L("yd6_t",[])}
-  function saveTxs(t){S("yd6_t",t)}
+  // Wallet removed: the transaction helpers are deleted — every
+  // transaction type belonged to the wallet system.
   function cur(){var r=getStore("yd6_c");if(!r)return null;try{var id=JSON.parse(r).id;return users().find(function(u){return u.id===id})||null}catch(e){return null}}
   function setCur(u){if(u)setStore("yd6_c",JSON.stringify({id:u.id}));else delStore("yd6_c")}
 
@@ -936,9 +931,24 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   function canAcceptOrder(u){
     return cancelRate(u)<20;
   }
-  function isSubActive(u){return (u.subExpiry||0)>Date.now()}
+  // Trial + plans: every biker gets 14 days free from account creation.
+  // New accounts get subExpiry set to the trial end at registration;
+  // older accounts whose subExpiry is still 0 get the trial from their
+  // created_at. A paid subscription (subExpiry beyond the trial) is
+  // never shortened by the trial. Plans: 7 days = 5,000 kyat,
+  // 30 days = 15,000 kyat.
+  function trialUntil(u){return (u.createdAt?new Date(u.createdAt).getTime():0)+14*DAY;}
+  function subEndTs(u){return Math.max(u.subExpiry||0,trialUntil(u));}
+  function isSubActive(u){return subEndTs(u)>Date.now()}
+  function onTrial(u){return isSubActive(u)&&(u.subExpiry||0)<=trialUntil(u)+DAY;}
+  function trialDaysLeft(u){return Math.max(0,Math.ceil((subEndTs(u)-Date.now())/DAY));}
+  function subLabel(u){
+    if(!isSubActive(u))return "\u26a0\ufe0f Expired";
+    if(onTrial(u))return "\ud83c\udf81 \u1021\u1001\u1019\u1005\u1039\u1000\u103a \u1005\u1005\u1039\u1019\u1030\u1038\u101e\u100a\u103a\u100a\u1031\u1014\u100a\u103a\u1015\u1039\u100a\u103a — "+trialDaysLeft(u)+" \u101b\u1000\u103a \u1000\u103b\u1014\u103a\u1015\u102b\u1006\u103a\u1015\u102b ("+fmtDate(subEndTs(u))+")";
+    return "\u2705 Active ("+fmtDate(subEndTs(u))+")";
+  }
   function fmtDate(ts){if(!ts)return"-";var d=new Date(ts);return d.toLocaleDateString("en-GB")}
-  function availBal(u){return (u.walletBalance||0)-(u.lockedAmount||0)-(u.securityDeposit||10000)}
+  // Wallet removed: the available-balance helper is deleted — shop side is direct cash only.
 
   function compressImage(file,maxDim,quality,cb){
     var reader=new FileReader();
@@ -974,14 +984,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         else if(pp.alreadyUrl){ o.pickupPhoto=pp.url; }
         else { o.pickupPhoto=photoDataUrl; photoWarn=true; }
       }
-      // FIXED (M6): the biker prepays the shop IN PERSON at pickup (cash
-      // rule, after opening and inspecting the parcel) — so lock the item
-      // price here, at pickup, not at accept time. Released on delivered /
-      // release / return, as before.
-      u.lockedAmount=(u.lockedAmount||0)+o.itemPrice;
-      var us0=users();var i0=us0.findIndex(function(x){return x.id===u.id});
-      if(i0>=0){us0[i0]=u;saveUsers(us0);}
-      sbSaveUser(u);
+      // Wallet removed: no in-app lock any more. The biker still prepays
+      // the shop IN PERSON at pickup (cash rule), but the app no longer
+      // tracks it as a locked balance.
     }
     if(ns==="delivered"){
       o.deliveredAt=new Date().toISOString();
@@ -991,19 +996,13 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         else if(dp.alreadyUrl){ o.deliveryPhoto=dp.url; }
         else { o.deliveryPhoto=photoDataUrl; photoWarn=true; }
       }
-      u.lockedAmount=Math.max(0,(u.lockedAmount||0)-o.itemPrice);
       var us=users();var i=us.findIndex(function(x){return x.id===u.id});us[i]=u;
       var si=us.findIndex(function(x){return x.id===o.shopId});
       if(si>=0){us[si].completedOrders=(us[si].completedOrders||0)+1;if(us[si].completedOrders>=5&&us[si].tier==="new")us[si].tier="trusted"}
       saveUsers(us);
-      // FIXED (C1): push the biker's wallet-lock change to Supabase, or the next sync wipes it.
       // The shop's completed-orders/tier bump goes via the bump_shop_completed RPC below —
       // RLS does not let a biker update the shop's row directly.
-      sbSaveUser(u);
-      var t=txs();
-      t.unshift({id:"tx_"+Date.now(),bikerId:u.id,type:"info",amount:o.itemPrice,description:"အော်ဒါ "+o.id+" ပစ္စည်းဖိုး Lock ပြန်ဖွင့်ပြီး (ငွေသားရရှိ)",orderId:o.id,createdAt:new Date().toISOString()});
-      t.unshift({id:"tx_"+(Date.now()+1),bikerId:u.id,type:"fee",amount:o.deliveryFee,description:"အော်ဒါ "+o.id+" ပို့ခအမြတ် (ငွေသားရရှိ)",orderId:o.id,createdAt:new Date().toISOString()});
-      saveTxs(t);setCur(u);
+      setCur(u);
     }
     saveOrders(os);
     if(supabase){
@@ -1086,7 +1085,6 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     var relOrders=target.role==="shop"
       ?os.filter(function(o){return o.shopId===target.id})
       :os.filter(function(o){return o.bikerId===target.id});
-    var subOk=isSubActive(target);
 
     var h='<div class="modal-backdrop" id="detailBackdrop"><div class="modal-card">'+
       '<div style="display:flex;justify-content:space-between;align-items:center">'+
@@ -1111,8 +1109,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       '<p><b>စကားဝှက်:</b> <span style="color:#065f46">Supabase Auth မှာ hash လုပ်ထားသည် · မြင်၍မရပါ</span></p>'+
       (target.role==="shop"
         ?'<p><b>ပြီးမြောက်အော်ဒါ:</b> '+(target.completedOrders||0)+' ကြောင်း</p>'
-        :'<p><b>Wallet:</b> '+n(target.walletBalance||0)+' ကျပ် · <b>Locked:</b> '+n(target.lockedAmount||0)+' ကျပ် · <b>Deposit:</b> '+n(target.securityDeposit||10000)+' ကျပ်</p>'+
-         '<p><b>Subscription:</b> '+(subOk?"Active ("+fmtDate(target.subExpiry)+")":"Expired")+'</p>')+
+        :'<p><b>Subscription:</b> '+subLabel(target)+'</p>')+
       '<p><b>သက်ဆိုင်ရာ အော်ဒါ:</b> '+relOrders.length+' ကြောင်း</p>'+
       '</div>';
 
@@ -1138,9 +1135,6 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       }
       if(target.role==="shop"&&target.tier==="new"){
         h+='<button class="btn-sm btn-green dTrust" data-id="'+target.id+'">⭐ Trusted လုပ်မည်</button>';
-      }
-      if(target.role==="biker"){
-        h+='<button class="btn-sm btn-green dTopup" data-id="'+target.id+'">+50,000 Top-up</button>';
       }
       h+='<button class="btn-sm '+(target.isSuspended?"btn-green":"btn-red")+' dSusp" data-id="'+target.id+'">'+(target.isSuspended?"🔓 ပြန်ဖွင့်မည်":"🚫 Suspend လုပ်မည်")+'</button>';
       h+='</div>';
@@ -1558,8 +1552,6 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
   function rBiker(u){
     var all=orders(),av=all.filter(function(o){return o.status==="pending"}),my=all.filter(function(o){return o.bikerId===u.id});
-    var tx=txs().filter(function(t){return t.bikerId===u.id});
-    var ab=availBal(u);
     var subOk=isSubActive(u);
     var h='<div class="header"><div><h1><span class="id-chip">'+(u.codeId||"")+'</span>'+escapeHtml(u.name)+(u.isVerified?" ✅":" ⏳")+'</h1><p>Delivery Partner</p></div><button id="bell" style="background:none;font-size:18px;position:relative">🔔<span id="bellBadge" style="position:absolute;top:-4px;right:-6px;background:#dc2626;color:#fff;font-size:10px;border-radius:10px;padding:1px 4px;display:none">0</span></button><button id="chgPw" style="color:#fff;font-size:12px;background:rgba(255,255,255,.18);font-weight:600;padding:6px 8px;border-radius:8px;margin-right:8px">စကားဝှက်</button><button id="lo" style="color:#dc2626;font-size:13px;background:none;font-weight:600">ထွက်ရန်</button></div><div class="container">';
     if(msg)h+='<div class="msg'+(isErr?" msg-err":"")+'">'+escapeHtml(msg)+'</div>';
@@ -1570,8 +1562,15 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       h+='<div class="sub-banner sub-exp"><span>⚠️ Admin မှ NRC/Selfie/Gmail Verify မလုပ်ရသေးပါ</span></div>';
     } else if(!subOk){
       h+='<div class="sub-banner sub-exp"><span>⚠️ Subscription သက်တမ်းကုန်ဆုံးနေပါသည်</span><button class="btn-sm btn-red" id="goSub">သက်တမ်းတိုးရန်</button></div>';
+    } else if(onTrial(u)){
+      var tl=trialDaysLeft(u);
+      if(tl<=3){
+        h+='<div class="sub-banner" style="background:#fffbeb;color:#92400e;border:1px solid #fde68a"><span>🎁 အခမဲ့ စမ်းသုံးနေသည် — '+tl+' ရက် ကျန်ပါတယ် (ကုန်ဆုံးရက်: '+fmtDate(subEndTs(u))+')</span><button class="btn-sm btn-red" id="goSub">သက်တမ်းတိုးရန်</button></div>';
+      }else{
+        h+='<div class="sub-banner sub-ok"><span>🎁 အခမဲ့ စမ်းသုံးနေသည် — '+tl+' ရက် ကျန်ပါတယ် (ကုန်ဆုံးရက်: '+fmtDate(subEndTs(u))+')</span></div>';
+      }
     } else {
-      h+='<div class="sub-banner sub-ok"><span>✅ Subscription Active (ကုန်ဆုံးရက်: '+fmtDate(u.subExpiry)+')</span></div>';
+      h+='<div class="sub-banner sub-ok"><span>✅ Subscription Active (ကုန်ဆုံးရက်: '+fmtDate(subEndTs(u))+')</span></div>';
     }
     var cr=cancelRate(u);
     if(cr>=20){
@@ -1659,13 +1658,13 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if(bikerTab==="sub"){
       var subOk=isSubActive(u);
       h+='<div class="card"><h3 style="font-weight:700;margin-bottom:8px">Subscription အခြေအနေ</h3>';
-      h+='<p style="font-size:14px">ကုန်ဆုံးရက်: <b>'+(u.subExpiry?fmtDate(u.subExpiry):"မရှိ")+'</b></p>';
-      h+='<p style="margin-top:6px;color:'+(subOk?"#16a34a":"#dc2626")+';font-weight:600">'+(subOk?"✅ Active":"⚠️ Expired")+'</p></div>';
+      h+='<p style="font-size:14px">ကုန်ဆုံးရက်: <b>'+(subEndTs(u)?fmtDate(subEndTs(u)):"မရှိ")+'</b></p>';
+      h+='<p style="margin-top:6px;color:'+(subOk?"#16a34a":"#dc2626")+';font-weight:600">'+subLabel(u)+'</p></div>';
 
       h+='<div class="card"><h3 style="font-weight:700;margin-bottom:8px">သက်တမ်းတိုးရန်</h3>';
       h+='<p style="font-size:12px;color:#6b7280;margin-bottom:10px">KPay / Wave ဖြင့် ငွေလွှဲပြီး နောက်ဆုံး ၄ လုံး ထည့်ပါ။ Admin အတည်ပြုမှ သက်တမ်းတိုးမည်။</p>';
       h+='<div class="form-group"><label>လက်ခံမည့် နံပါတ်</label><p style="font-weight:700;font-size:16px;color:var(--primary)">09796060769</p><p style="font-size:12px;color:#6b7280">Linn Htoo Naing</p></div>';
-      h+='<div class="form-group"><label>ငွေပမာဏ (ကျပ်)</label><input id="subAmt" type="number" placeholder="ဥပမာ 5000"></div>';
+      h+='<div class="form-group"><label>ငွေပမာဏ (ကျပ်)</label><input id="subAmt" type="number" value="5000" placeholder="ဥပမာ 5000"></div>';
       h+='<div class="form-group"><label>လွှဲငွေ နောက်ဆုံး ၄ လုံး</label><input id="subLast4" type="text" maxlength="4" placeholder="XXXX"></div>';
       h+='<div class="form-group"><label>အမျိုးအစား</label><select id="subType"><option value="7">အပတ်စဉ် (၇ ရက်) - 5,000</option><option value="30">လစဉ် (၃၀ ရက်) - 15,000</option></select></div>';
       h+='<button class="btn btn-blue" id="submitSubReq">ငွေလွှဲ အတည်ပြုရန် တင်မည်</button></div>';
@@ -1787,14 +1786,14 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         h+='<p>'+escapeHtml(b.phone)+(b.email?' · '+escapeHtml(b.email):'')+' · '+escapeHtml(b.vehicle||"")+'</p>';
         h+='<p style="font-size:12px">DOB: <b>'+escapeHtml(b.dob||"-")+'</b> · NRC: <b>'+escapeHtml(b.nrc||"-")+'</b></p>';
         
-        h+='<p>Sub: <span style="color:'+(subOk?"#16a34a":"#dc2626")+';font-weight:600">'+(subOk?"Active ("+fmtDate(b.subExpiry)+")":"Expired")+'</span></p>';
+        h+='<p>Sub: <span style="color:'+(subOk?"#16a34a":"#dc2626")+';font-weight:600">'+subLabel(b)+'</span></p>';
         var cr=cancelRate(b);
         h+='<p>Cancel Rate: <b style="color:'+(cr>=20?"#dc2626":cr>=10?"#f97316":"#16a34a")+'">'+cr+'%</b> ('+(b.cancelCount||0)+' ကြောင်း)</p>';
         if(b.adminNote)h+='<p style="font-size:11px;color:#6b21a8">📝 '+escapeHtml(b.adminNote)+'</p>';
         h+='</div><div style="display:flex;flex-direction:column;gap:6px">';
         h+='<button class="btn-sm btn-indigo bdetail" data-id="'+b.id+'">အသေးစိတ်</button>';
         if(!b.isVerified)h+='<button class="btn-sm btn-blue bv" data-id="'+b.id+'">Verify</button>';
-        h+='<button class="btn-sm btn-green bat" data-id="'+b.id+'">+50k Top-up</button></div></div></div>';
+        h+='</div></div></div>';
       });
     }
 
@@ -2207,8 +2206,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           newUser={
             id:newId,codeId:codeId,name:name,phone:phone,email:email,
             role:"biker",dob:dob,nrc:nrc,
-            vehicle:reg.vehicle,walletBalance:0,lockedAmount:0,securityDeposit:10000,
-            rating:5.0,isVerified:false,isSuspended:false,subExpiry:0,adminNote:"",
+            vehicle:reg.vehicle,createdAt:new Date().toISOString(),
+            rating:5.0,isVerified:false,isSuspended:false,subExpiry:Date.now()+14*DAY,adminNote:"", // 14-day free trial from registration
             nrcPhoto:nrcPath,selfiePhoto:selfiePath,nrcPhotoPath:nrcPath,selfiePhotoPath:selfiePath
           };
         }
@@ -2420,6 +2419,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       var amt=Number(document.getElementById("subAmt").value)||0;
       var last4=(document.getElementById("subLast4").value||"").trim();
       var days=Number(document.getElementById("subType").value)||7;
+      // Fixed plans: 7 days = 5,000 kyat, 30 days = 15,000 kyat. Reject a
+      // request whose amount does not match its plan.
+      var expectAmt=days===30?15000:5000;
+      if(amt!==expectAmt){showMsg("ငွေပမာဏ မကိုက်ညီပါ — ၁ ပတ် (၇ ရက်) = ၅,၀၀၀ ကျပ်၊ ၁ လ (၃၀ ရက်) = ၁၅,၀၀၀ ကျပ်",true);return;}
       if(amt<=0||last4.length!==4){showMsg("ငွေပမာဏ နှင့် နောက်ဆုံး ၄ လုံး မှန်ကန်စွာ ထည့်ပါ",true);return;}
       var reqs=subReqs();
       // FIXED (Batch D, item 2): push the request to Supabase too — it
@@ -2434,6 +2437,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       else showMsg("တောင်းဆိုမှုကို ဖုန်းထဲမှာ သိမ်းပြီးပါပြီ — ဒါပေမဲ့ Supabase သို့ မပို့နိုင်သေးပါ။",true);
       bikerTab="sub";
     };
+
+    // Plan amount auto-fills when the plan changes (7 days = 5,000; 30 days = 15,000).
+    var subType=document.getElementById("subType");
+    if(subType)subType.onchange=function(){var a=document.getElementById("subAmt");if(a)a.value=(Number(subType.value)===30?15000:5000);};
 
     document.querySelectorAll(".ba").forEach(function(b){
       b.onclick=async function(){
@@ -2741,19 +2748,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       else{us[idx].tier=oldTier;saveUsers(us);showMsg("Supabase သို့ မပို့နိုင်ပါ — Trusted ပြောင်းမအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
     };
 
-    var dTopup=document.querySelector(".dTopup");
-    if(dTopup)dTopup.onclick=async function(){
-      var uid=dTopup.getAttribute("data-id");
-      var us=users();var idx=us.findIndex(function(x){return x.id===uid});
-      if(idx>=0){
-        us[idx].walletBalance=(us[idx].walletBalance||0)+50000;saveUsers(us);
-        // FIXED (C1): push the top-up to Supabase, or the next sync wipes it.
-        var ok=await sbSaveUser(us[idx]);
-        var t=txs();t.unshift({id:"tx_"+Date.now(),bikerId:uid,type:"topup",amount:50000,description:"Admin Detail Top-up 50,000 ကျပ်",createdAt:new Date().toISOString()});saveTxs(t);
-        if(ok)showMsg("["+(us[idx].codeId||uid)+"] ထံ +50,000 ကျပ် ထည့်ပြီးပါပြီ");
-      }
-    };
-
+    // Wallet removed: admin Top-up deleted — shop side is direct cash only.
     var dSusp=document.querySelector(".dSusp");
     if(dSusp)dSusp.onclick=async function(){
       var uid=dSusp.getAttribute("data-id");
@@ -2775,13 +2770,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         // FIXED (C2): push the release to Supabase via applyOrderStatus (the
         // release_order RPC clears biker_id), or the next sync reverts it.
         var orderOk=await applyOrderStatus(oid,"pending",null,{biker_id:null});
-        u.lockedAmount=Math.max(0,(u.lockedAmount||0)-o.itemPrice);
-        var us=users();var i=us.findIndex(function(x){return x.id===u.id});us[i]=u;saveUsers(us);
-        var t=txs();t.unshift({id:"tx_"+Date.now(),bikerId:u.id,type:"info",amount:o.itemPrice,description:"အော်ဒါ "+o.id+" ပယ်ဖျက်၍ Lock ပြန်ဖွင့်ပြီး",orderId:o.id,createdAt:new Date().toISOString()});saveTxs(t);
         o.status="pending";delete o.bikerId;delete o.bikerCodeId;delete o.bikerName;saveOrders(os);
         u.cancelCount=(u.cancelCount||0)+1;
         var us2=users();var i2=us2.findIndex(function(x){return x.id===u.id});if(i2>=0)us2[i2]=u;saveUsers(us2);
-        // FIXED (C1): push the cancel-count / wallet-lock change, or the next sync wipes it.
+        // FIXED (C1): push the cancel-count change, or the next sync wipes it.
         var userOk=await sbSaveUser(u);
         setCur(u);
         if(orderOk&&userOk)showMsg("အော်ဒါ "+o.id+" ပြန်လွှတ်ပြီးပါပြီ (Cancel Rate: "+cancelRate(u)+"%)");
@@ -2825,49 +2817,21 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
     document.querySelectorAll(".bbr").forEach(function(b){
       b.onclick=withCooldown(async function(){
-        var u=cur(),oid=b.getAttribute("data-id");
+        var oid=b.getAttribute("data-id");
         var os=orders(),o=os.find(function(x){return x.id===oid});
         if(!o)return;
         var retFee=Math.round(o.deliveryFee*0.5);
         // FIXED (C2): push the return to Supabase, or the next sync reverts it to picked_up.
         var orderOk=await applyOrderStatus(oid,"returned");
         o.status="returned";
-        u.lockedAmount=Math.max(0,(u.lockedAmount||0)-o.itemPrice);
-        var us=users();var i=us.findIndex(function(x){return x.id===u.id});us[i]=u;saveUsers(us);
-        var t=txs();
-        t.unshift({id:"tx_"+Date.now(),bikerId:u.id,type:"info",amount:o.itemPrice,description:"အော်ဒါ "+o.id+" ဆိုင်ပြန်အမ်း၍ Lock ပြန်ဖွင့်ပြီး",orderId:o.id,createdAt:new Date().toISOString()});
-        t.unshift({id:"tx_"+(Date.now()+1),bikerId:u.id,type:"fee",amount:retFee,description:"အော်ဒါ "+o.id+" Return Fee (50%) ရရှိ",orderId:o.id,createdAt:new Date().toISOString()});
-        saveTxs(t);saveOrders(os);setCur(u);
-        // FIXED (C1): push the wallet-lock change, or the next sync wipes it.
-        var userOk=await sbSaveUser(u);
-        if(orderOk&&userOk)showMsg("ဆိုင်သို့ ပစ္စည်းပြန်အမ်းပြီး Return Fee "+n(retFee)+" ကျပ် ရရှိပါသည်");
+        saveOrders(os);setCur(u);
+        if(orderOk)showMsg("ဆိုင်သို့ ပစ္စည်းပြန်အမ်းပြီး Return Fee "+n(retFee)+" ကျပ် ရရှိပါသည်");
       });
     });
 
-    var bt=document.getElementById("bt");
-    if(bt)bt.onclick=function(){
-      var u=cur(),amt=Number(document.getElementById("ta").value);
-      if(amt<=0)return;
-      u.walletBalance=(u.walletBalance||0)+amt;
-      var us=users();var i=us.findIndex(function(x){return x.id===u.id});us[i]=u;saveUsers(us);
-      var t=txs();t.unshift({id:"tx_"+Date.now(),bikerId:u.id,type:"topup",amount:amt,description:"Wallet Top-up "+n(amt)+" ကျပ်",createdAt:new Date().toISOString()});saveTxs(t);
-      setCur(u);showMsg(n(amt)+" ကျပ် Top-up အောင်မြင်ပါသည်");
-    };
-
-    document.querySelectorAll(".bsub").forEach(function(b){
-      b.onclick=function(){
-        var u=cur(),days=Number(b.getAttribute("data-days")),cost=Number(b.getAttribute("data-cost"));
-        var ab=availBal(u);
-        if(ab<cost){showMsg("Subscription ဝယ်ယူရန် Wallet လက်ကျန် မလုံလောက်ပါ (လိုအပ်: "+n(cost)+" ကျပ်)",true);return}
-        u.walletBalance-=cost;
-        var base=isSubActive(u)?u.subExpiry:Date.now();
-        u.subExpiry=base+days*DAY;
-        var us=users();var i=us.findIndex(function(x){return x.id===u.id});us[i]=u;saveUsers(us);
-        var t=txs();t.unshift({id:"tx_"+Date.now(),bikerId:u.id,type:"sub",amount:-cost,description:"Subscription "+days+" ရက်စာ ဝယ်ယူခြင်း",createdAt:new Date().toISOString()});saveTxs(t);
-        setCur(u);showMsg(days+" ရက်စာ Subscription သက်တမ်းတိုးပြီးပါပြီ!");
-      };
-    });
-
+    // Wallet removed: biker self Top-up deleted — shop side is direct cash only.
+    // Wallet removed: wallet-paid subscription deleted — subscription is
+    // only via bank transfer + last4 request, approved by admin.
     document.querySelectorAll(".bt").forEach(function(b){
       b.onclick=async function(){
         var us=users();var s=us.find(function(x){return x.id===b.getAttribute("data-id")});
@@ -2902,20 +2866,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         else{bk.isVerified=false;saveUsers(us);showMsg("Supabase သို့ မပို့နိုင်ပါ — Verify မအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
       };
     });
-    document.querySelectorAll(".bat").forEach(function(b){
-      b.onclick=async function(){
-        var us=users();var bk=us.find(function(x){return x.id===b.getAttribute("data-id")});
-        if(bk){
-          bk.walletBalance=(bk.walletBalance||0)+50000;
-          saveUsers(us);
-          // FIXED (C1): push the top-up to Supabase, or the next sync wipes it.
-          var ok=await sbSaveUser(bk);
-          var t=txs();t.unshift({id:"tx_"+Date.now(),bikerId:bk.id,type:"topup",amount:50000,description:"Admin Top-up 50,000 ကျပ်",createdAt:new Date().toISOString()});saveTxs(t);
-          if(ok)showMsg(bk.name+" ထံ +50,000 ကျပ် Top-up လုပ်ပြီးပါပြီ");
-        }
-      };
-    });
-
+    // Wallet removed: admin list Top-up deleted — shop side is direct cash only.
     document.querySelectorAll(".approveSub").forEach(function(b){
       b.onclick=async function(){
         var rid=b.getAttribute("data-id");
@@ -2928,7 +2879,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         var bk=us.find(function(x){return x.id===r.bikerId});
         var oldExpiry=bk?bk.subExpiry:0;
         if(bk){
-          var base=isSubActive(bk)?bk.subExpiry:Date.now();
+          // Trial accounts have subExpiry 0 but are active via created_at,
+          // so extend from the effective end (trial or paid), never from 0.
+          var base=isSubActive(bk)?Math.max(bk.subExpiry||0,trialUntil(bk)):Date.now();
           bk.subExpiry=base + r.days * DAY;
           saveUsers(us);
         }
