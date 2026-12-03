@@ -95,6 +95,18 @@ label{display:block;font-size:13px;font-weight:500;margin-bottom:4px;color:#3741
 .pw-toggle{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;font-size:16px;padding:6px 8px;color:#374151}
 .glass-login .pw-toggle{color:#fff}
 .modal-card p{overflow-wrap:break-word;word-break:break-word}
+/* Glassmorphism sign-up — same TikTok @CodeArry style as login */
+.glass-login .login-card{color-scheme:dark}
+.glass-login .login-card select{background:rgba(255,255,255,.22);border:1.5px solid rgba(255,255,255,.45);color:#fff}
+.glass-login .login-card select option{color:#1f2937}
+.glass-login .pin-btn{background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.5);color:#fff}
+.glass-login .pin-btn.active-pu{background:rgba(22,163,74,.55);border-color:#fff;color:#fff}
+.glass-login .pin-btn.active-do{background:rgba(220,38,38,.55);border-color:#fff;color:#fff}
+.glass-login .kyc-upload-box{background:rgba(255,255,255,.12);border:1px dashed rgba(255,255,255,.7)}
+.glass-login .kyc-upload-box label{color:#fff}
+.glass-login .upload-btn{background:rgba(255,255,255,.25);border:1.5px solid rgba(255,255,255,.55);color:#fff;border-radius:99px;padding:9px 18px;font-size:13px;font-weight:700}
+.glass-login .upload-btn:active{background:rgba(255,255,255,.35)}
+.glass-login .upload-hint{color:rgba(255,255,255,.85)}
 .order-row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 .order-info{flex:1;min-width:0}
 .order-info p{font-size:13px;color:#4b5563;margin-top:3px;word-break:break-word}
@@ -482,6 +494,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     phone:"",
     email:"",
     password:"",
+    password2:"",
     dob:"",
     nrc:"",
     township:"ဗဟန်း",
@@ -952,10 +965,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
   function rRegister(){
     var isShop=reg.role==="shop";
-    var h='<div class="login-wrap"><div class="login-card" style="max-width:460px">'+
+    var h='<div class="login-wrap glass-login"><div class="login-card" style="max-width:460px">'+
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">'+
       '<h1 style="font-size:19px;text-align:left">အကောင့်အသစ် ဖွင့်ရန်</h1>'+
-      '<button id="backLogin" style="background:#f3f4f6;color:#374151;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:600">← Login သို့</button></div>';
+      '<button id="backLogin" style="background:rgba(255,255,255,.22);color:#fff;border:1px solid rgba(255,255,255,.5);padding:6px 12px;border-radius:8px;font-size:12px;font-weight:600">← Login သို့</button></div>';
     if(msg)h+='<div class="msg'+(isErr?" msg-err":"")+'">'+escapeHtml(msg)+'</div>';
 
     h+='<div class="pin-mode-bar" style="margin-bottom:14px">'+
@@ -963,50 +976,61 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       '<button type="button" class="pin-btn'+(!isShop?" active-do":"")+'" id="regRoleBiker">🏍️ Biker (ပို့ဆောင်သူ)</button></div>';
 
     if(isShop){
-      h+='<div class="form-group"><label>ဆိုင်အမည် *</label><input id="rShop" type="text" value="'+escapeHtml(reg.shopName)+'" placeholder="ဥပမာ - ရွှေဝါ Online Shop"></div>';
+      h+='<div class="form-group"><label for="rShop">ဆိုင်အမည် *</label><input id="rShop" type="text" value="'+escapeHtml(reg.shopName)+'" placeholder="ဥပမာ - ရွှေဝါ Online Shop"></div>';
     }
-    h+='<div class="form-group"><label>'+(isShop?"ဆိုင်ရှင် အမည် *":"Biker အမည် *")+'</label><input id="rName" type="text" value="'+escapeHtml(reg.name)+'" placeholder="အပြည့်အစုံ"></div>';
+    h+='<div class="form-group"><label for="rName">'+(isShop?"ဆိုင်ရှင် အမည် *":"Biker အမည် *")+'</label><input id="rName" type="text" value="'+escapeHtml(reg.name)+'" placeholder="အပြည့်အစုံ"></div>';
 
-    h+='<div class="row"><div class="form-group"><label>ဖုန်းနံပါတ် *</label><input id="rPhone" type="text" value="'+escapeHtml(reg.phone)+'" placeholder="09xxxxxxxxx"></div>'+
-      '<div class="form-group"><label>မွေးသက္ကရာဇ် (DOB) *</label><input id="rDob" type="date" value="'+escapeHtml(reg.dob)+'"></div></div>';
+    h+='<div class="form-group"><label for="rPhone">ဖုန်းနံပါတ် *</label><input id="rPhone" type="text" value="'+escapeHtml(reg.phone)+'" placeholder="09xxxxxxxxx" inputmode="tel" autocomplete="tel"></div>';
 
-    h+='<div class="form-group"><label>မှတ်ပုံတင် (NRC) နံပါတ် *</label><input id="rNrc" type="text" value="'+escapeHtml(reg.nrc)+'" placeholder="ဥပမာ - 12/KAMAYA(N)123456"></div>';
+    h+='<div class="form-group"><label for="rDob">မွေးသက္ကရာဇ် (DOB) *</label><input id="rDob" type="date" value="'+escapeHtml(reg.dob)+'">'+
+      '<p class="upload-hint" style="font-size:11px;margin-top:4px">📅 ကယ်လင်ဒါကနေ နေ့ / လ / နှစ် ရွေးပါ</p></div>';
+
+    h+='<div class="form-group"><label for="rNrc">မှတ်ပုံတင် (NRC) နံပါတ် *</label><input id="rNrc" type="text" value="'+escapeHtml(reg.nrc)+'" placeholder="ဥပမာ - 12/KAMAYA(N)123456"></div>';
 
     if(isShop){
-      h+='<div class="row"><div class="form-group"><label>မြို့နယ်</label><select id="rTs">'+TS_DATA.map(function(t){return '<option'+(reg.township===t.name?' selected':'')+'>'+escapeHtml(t.name)+'</option>'}).join("")+'</select></div>'+
-        '<div class="form-group"><label>ဆိုင်လိပ်စာ</label><input id="rAddr" type="text" value="'+escapeHtml(reg.address)+'" placeholder="လမ်း၊ ရပ်ကွက်"></div></div>';
+      h+='<div class="row"><div class="form-group"><label for="rTs">မြို့နယ်</label><select id="rTs">'+TS_DATA.map(function(t){return '<option'+(reg.township===t.name?' selected':'')+'>'+escapeHtml(t.name)+'</option>'}).join("")+'</select></div>'+
+        '<div class="form-group"><label for="rAddr">ဆိုင်လိပ်စာ</label><input id="rAddr" type="text" value="'+escapeHtml(reg.address)+'" placeholder="လမ်း၊ ရပ်ကွက်"></div></div>';
     }else{
-      h+='<div class="form-group"><label>ယာဉ်အမျိုးအစား</label><select id="rVeh">'+
+      h+='<div class="form-group"><label for="rVeh">ယာဉ်အမျိုးအစား</label><select id="rVeh">'+
         '<option'+(reg.vehicle==="ဆိုင်ကယ်"?' selected':'')+'>ဆိုင်ကယ်</option>'+
         '<option'+(reg.vehicle==="E-Bike"?' selected':'')+'>E-Bike</option>'+
         '<option'+(reg.vehicle==="စက်ဘီး"?' selected':'')+'>စက်ဘီး</option></select></div>';
     }
 
     h+='<div class="kyc-upload-box"><label>🪪 မှတ်ပုံတင် (NRC) ဓာတ်ပုံ *</label>'+
-      '<input type="file" id="rNrcFile" accept="image/*" capture="environment">'+
+      '<input type="file" id="rNrcFile" accept="image/*" capture="environment" style="display:none">'+
+      '<button type="button" class="upload-btn" id="pickNrcBtn">📷 ဓာတ်ပုံရွေးပါ / ရိုက်ပါ</button>'+
+      '<p class="upload-hint" style="font-size:11px;margin-top:6px">'+(reg.nrcFile?'✅ ရွေးပြီးပါပြီ: '+escapeHtml(reg.nrcFile.name):'NRC အရှေ့ဘက်ခြမ်း ရိုက်ပါ · JPG / PNG')+'</p>'+
       (reg.nrcPreviewUrl?'<img src="'+escapeHtml(reg.nrcPreviewUrl)+'" class="proof-thumb" style="margin-top:8px" alt="NRC">':'')+'</div>';
 
     h+='<div class="kyc-upload-box"><label>🤳 ရုပ်ဓာတ်ပုံ (Selfie) *</label>'+
-      '<input type="file" id="rSelfieFile" accept="image/*" capture="user">'+
+      '<input type="file" id="rSelfieFile" accept="image/*" capture="user" style="display:none">'+
+      '<button type="button" class="upload-btn" id="pickSelfieBtn">📷 ဓာတ်ပုံရွေးပါ / ရိုက်ပါ</button>'+
+      '<p class="upload-hint" style="font-size:11px;margin-top:6px">'+(reg.selfieFile?'✅ ရွေးပြီးပါပြီ: '+escapeHtml(reg.selfieFile.name):'မျက်နှာ ရှင်းရှင်းလင်းလင်း မြင်ရအောင် ရိုက်ပါ')+'</p>'+
       (reg.selfiePreviewUrl?'<img src="'+escapeHtml(reg.selfiePreviewUrl)+'" class="proof-thumb" style="margin-top:8px" alt="Selfie">':'')+'</div>';
 
-    h+='<div class="form-group"><label>Gmail လိပ်စာ (OTP ပို့ရန်) *</label>'+
-      '<div class="row"><input id="rEmail" type="email" value="'+escapeHtml(reg.email)+'" placeholder="name@gmail.com">'+
-      '<button type="button" class="btn-sm btn-indigo" id="sendOtpBtn" style="white-space:nowrap;padding:10px 14px">OTP ပို့မည်</button></div></div>';
+    h+='<div class="form-group"><label for="rEmail">Gmail လိပ်စာ (OTP ပို့ရန်) *</label>'+
+      '<input id="rEmail" type="email" value="'+escapeHtml(reg.email)+'" placeholder="name@gmail.com" autocomplete="email">'+
+      '<button type="button" class="btn btn-blue" id="sendOtpBtn" style="margin-top:8px">OTP ပို့မည်</button></div>';
 
     if(reg.otpSent){
       h+='<div class="otp-box">📧 <b>'+escapeHtml(reg.otpEmail)+'</b> သို့ OTP ပို့ပြီးပါပြီ<br><span style="font-size:11px">Gmail Inbox (သို့မဟုတ် Spam) ထဲမှာ 6-digit Code ကို စစ်ပါ။ Code ကို ဒီစာမျက်နှာမှာ မပြပါ။</span></div>';
     }
 
-    h+='<div class="row"><div class="form-group"><label>Gmail OTP Code *</label><input id="rOtp" type="text" value="'+escapeHtml(reg.otpInput)+'" placeholder="၆ လုံး Code" maxlength="6"></div>'+
-      '<div class="form-group"><label>စကားဝှက် *</label><input id="rPass" type="password" value="'+escapeHtml(reg.password)+'" placeholder="အနည်းဆုံး ၆ လုံး"></div></div>';
+    h+='<div class="form-group"><label for="rOtp">Gmail OTP Code *</label><input id="rOtp" type="text" value="'+escapeHtml(reg.otpInput)+'" placeholder="၆ လုံး Code" maxlength="6" inputmode="numeric" autocomplete="one-time-code">'+
+      '<p class="upload-hint" style="font-size:11px;margin-top:4px">Gmail inbox ထဲက code ထည့်ပါ · မရောက်ရင် <button type="button" id="resendOtpLink" class="glass-link" style="background:none;text-decoration:underline;font-size:11px;padding:0">ပြန်ပို့ရန်</button></p></div>';
+
+    h+='<div class="form-group"><label for="rPass">စကားဝှက် *</label><div class="pw-wrap"><input id="rPass" type="password" value="'+escapeHtml(reg.password)+'" placeholder="အနည်းဆုံး ၆ လုံး" autocomplete="new-password"><button type="button" class="pw-toggle" id="toggleRPass" aria-label="စကားဝှက်ပြရန်">👁️</button></div></div>';
+
+    h+='<div class="form-group"><label for="rPass2">စကားဝှက် အတည်ပြုရန် *</label><div class="pw-wrap"><input id="rPass2" type="password" value="'+escapeHtml(reg.password2||"")+'" placeholder="စကားဝှက် ထပ်ရိုက်ပါ" autocomplete="new-password"><button type="button" class="pw-toggle" id="toggleRPass2" aria-label="စကားဝှက်ပြရန်">👁️</button></div>'+
+      '<p class="upload-hint" style="font-size:11px;margin-top:4px">အနည်းဆုံး ၆ လုံး · အပေါ်က စကားဝှက်နဲ့ တူရမယ်</p></div>';
 
     h+='<div class="check-row" style="margin-top:12px;align-items:flex-start">'+
       '<input type="checkbox" id="agreeTerms" style="margin-top:3px"'+(reg.agreed?' checked':'')+'>'+
       '<label for="agreeTerms" style="margin:0;font-size:12px;line-height:1.4">'+
-      '<button type="button" id="openTerms" style="background:none;color:#2563eb;text-decoration:underline;font-size:12px;padding:0">စည်းမျဉ်းစည်းကမ်းများ</button>'+
-      ' ကို ဖတ်ရှုပြီး သဘောတူပါသည်။ <span style="color:#dc2626">ကျော်ခွမှု / ကြေးမပေးဘဲ တိုက်ရိုက်ချိတ်ခြင်းကို လက်မခံပါ။</span></label></div>';
-    h+='<button class="btn btn-green" id="submitReg" style="margin-top:10px">OTP စစ်ဆေးပြီး အကောင့်ဖွင့်မည်</button>'+
+      '<button type="button" id="openTerms" class="glass-link" style="background:none;text-decoration:underline;font-size:12px;padding:0">စည်းမျဉ်းစည်းကမ်းများ</button>'+
+      ' ကို ဖတ်ရှုပြီး သဘောတူပါသည်။ <span style="color:#fecaca">ကျော်ခွမှု / ကြေးမပေးဘဲ တိုက်ရိုက်ချိတ်ခြင်းကို လက်မခံပါ။</span></label></div>';
+    h+='<button class="btn btn-blue" id="submitReg" style="margin-top:10px">OTP စစ်ဆေးပြီး အကောင့်ဖွင့်မည်</button>'+
       '</div></div>';
     return h;
   }
@@ -1460,6 +1484,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     el=document.getElementById("rEmail");if(el)reg.email=el.value;
     el=document.getElementById("rOtp");if(el)reg.otpInput=el.value;
     el=document.getElementById("rPass");if(el)reg.password=el.value;
+    el=document.getElementById("rPass2");if(el)reg.password2=el.value;
     el=document.getElementById("agreeTerms");if(el)reg.agreed=el.checked;
   }
 
@@ -1483,6 +1508,18 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       if(w.type==="password"){w.type="text";tp.textContent="🙈";tp.setAttribute("aria-label","စကားဝှက်ဖျောက်ရန်");}
       else{w.type="password";tp.textContent="👁️";tp.setAttribute("aria-label","စကားဝှက်ပြရန်");}
     };
+    function bindPwToggle(btnId,inputId){
+      var b=document.getElementById(btnId);
+      if(!b)return;
+      b.onclick=function(){
+        var w=document.getElementById(inputId);
+        if(!w)return;
+        if(w.type==="password"){w.type="text";b.textContent="🙈";b.setAttribute("aria-label","စကားဝှက်ဖျောက်ရန်");}
+        else{w.type="password";b.textContent="👁️";b.setAttribute("aria-label","စကားဝှက်ပြရန်");}
+      };
+    }
+    bindPwToggle("toggleRPass","rPass");
+    bindPwToggle("toggleRPass2","rPass2");
     if(bl)bl.onclick=async function(){
       var p=document.getElementById("lp").value.trim(),w=document.getElementById("lw").value;
       if(!supabase){
@@ -1651,6 +1688,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       reg.selfieFile=rSelfieFile.files[0]; if(reg.selfiePreviewUrl){try{URL.revokeObjectURL(reg.selfiePreviewUrl);}catch(e){}} reg.selfiePreviewUrl=URL.createObjectURL(reg.selfieFile); render();
     };
 
+    var pickNrc=document.getElementById("pickNrcBtn");
+    if(pickNrc)pickNrc.onclick=function(){var f=document.getElementById("rNrcFile");if(f)f.click();};
+    var pickSelfie=document.getElementById("pickSelfieBtn");
+    if(pickSelfie)pickSelfie.onclick=function(){var f=document.getElementById("rSelfieFile");if(f)f.click();};
+
     // FIXED: EmailJS removed. OTP is now sent by Supabase Auth (signInWithOtp). No third-party email key in this file.
     var otpSending = false;
     var otpCooldownSec = 0;
@@ -1678,6 +1720,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       }, 1000);
     }
 
+    var resendOtp=document.getElementById("resendOtpLink");
+    if(resendOtp)resendOtp.onclick=function(){var b=document.getElementById("sendOtpBtn");if(b)b.click();};
     var sendOtpBtn=document.getElementById("sendOtpBtn");
     if(sendOtpBtn){
       if(otpSending){
@@ -1731,6 +1775,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       if(!name||!phone||!email||!pass||!dob||!nrc){alert("လိုအပ်သော အချက်အလက်များ အပြည့်အစုံ ဖြည့်ပါ"); showMsg("လိုအပ်သော အချက်အလက်များ အပြည့်အစုံ ဖြည့်ပါ", true);return;}
       if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || /\.local$/i.test(email)){alert("တကယ့် Gmail လိပ်စာ ထည့်ပါ"); showMsg("တကယ့် Gmail လိပ်စာ ထည့်ပါ", true);return;}
       if(pass.length<6){alert("စကားဝှက် အနည်းဆုံး ၆ လုံး ထားပါ"); showMsg("စကားဝှက် အနည်းဆုံး ၆ လုံး ထားပါ", true);return;}
+      if(pass!==reg.password2){alert("စကားဝှက် ၂ ခု မတူပါ — ထပ်စစ်ပေးပါ"); showMsg("စကားဝှက် ၂ ခု မတူပါ — ထပ်စစ်ပေးပါ", true);return;}
       if(!reg.nrcFile||!reg.selfieFile){alert("မှတ်ပုံတင် (NRC) ဓာတ်ပုံနှင့် Selfie ဓာတ်ပုံ နှစ်ခုလုံး တင်ပေးပါ"); showMsg("မှတ်ပုံတင် (NRC) ဓာတ်ပုံနှင့် Selfie ဓာတ်ပုံ နှစ်ခုလုံး တင်ပေးပါ", true);return;}
       if(!reg.otpSent||reg.otpEmail!==email){alert("Gmail အတွက် OTP Code အရင်ပို့ပါ"); showMsg("Gmail အတွက် OTP Code အရင်ပို့ပါ", true);return;}
       if(!reg.otpInput.trim()){alert("Gmail OTP Code ထည့်ပါ"); showMsg("Gmail OTP Code ထည့်ပါ", true);return;}
