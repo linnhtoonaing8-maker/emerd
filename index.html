@@ -632,6 +632,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     return prefix+String(next).padStart(3,"0");
   }
 
+  // FIXED (N3): short random suffix so ids created in the same millisecond
+  // cannot collide. Always 4 chars (padded) — Math.random().toString(36)
+  // can otherwise be shorter than 4 chars.
+  function randSuffix(){ return (Math.random().toString(36)+"0000").slice(2,6); }
+
   function calcRoadKm(lat1,lon1,lat2,lon2){
     var R=6371,dLat=(lat2-lat1)*Math.PI/180,dLon=(lon2-lon1)*Math.PI/180;
     var a=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)*Math.sin(dLon/2);
@@ -807,7 +812,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
     var h='<div class="modal-backdrop" id="detailBackdrop"><div class="modal-card">'+
       '<div style="display:flex;justify-content:space-between;align-items:center">'+
-      '<div><span class="id-chip">'+(target.codeId||target.id)+'</span><strong style="font-size:16px">'+(target.role==="shop"?target.shopName:target.name)+'</strong></div>'+
+      '<div><span class="id-chip">'+escapeHtml(target.codeId||target.id)+'</span><strong style="font-size:16px">'+escapeHtml(target.role==="shop"?target.shopName:target.name)+'</strong></div>'+
       '<button class="btn-sm btn-gray" id="closeDetail">✕</button></div>';
 
     h+='<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">'+
@@ -820,7 +825,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       '<p><b>ID နံပါတ်:</b> '+(target.codeId||target.id)+'</p>'+
       (target.role==="shop"
         ?'<p><b>ဆိုင်အမည်:</b> '+escapeHtml(target.shopName)+'</p><p><b>ဆိုင်ရှင်အမည်:</b> '+escapeHtml(target.name)+'</p><p><b>လိပ်စာ:</b> '+escapeHtml(target.address||"-")+'</p>'
-        :'<p><b>Biker အမည်:</b> '+escapeHtml(target.name)+'</p><p><b>ယာဉ်:</b> '+(target.vehicle||"-")+'</p>')+
+        :'<p><b>Biker အမည်:</b> '+escapeHtml(target.name)+'</p><p><b>ယာဉ်:</b> '+escapeHtml(target.vehicle||"-")+'</p>')+
       '<p><b>ဖုန်းနံပါတ်:</b> '+escapeHtml(target.phone)+'</p>'+
       '<p><b>Gmail:</b> '+escapeHtml(target.email||"-")+'</p>'+
       '<p><b>မွေးသက္ကရာဇ် (DOB):</b> '+escapeHtml(target.dob||"-")+'</p>'+
@@ -840,13 +845,13 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     var isAdmin=!!(viewer && viewer.role==="admin");
     if(isAdmin){
       h+='<div class="form-group" style="margin-top:12px"><label>Admin မှတ်ချက် (Internal Note)</label>'+
-        '<textarea id="dNote" rows="2" placeholder="မှတ်ချက် ရေးထားရန်...">'+(target.adminNote||"")+'</textarea>'+
+        '<textarea id="dNote" rows="2" placeholder="မှတ်ချက် ရေးထားရန်...">'+escapeHtml(target.adminNote||"")+'</textarea>'+
         '<button class="btn-sm btn-indigo" id="saveDNote" data-id="'+target.id+'" style="margin-top:6px">မှတ်ချက် သိမ်းမည်</button></div>';
 
       h+='<div style="margin-top:10px;padding-top:10px;border-top:1px dashed #e5e7eb">'+
         '<label style="font-size:12px;font-weight:600;color:#374151">စကားဝှက် ပြန်သတ်မှတ်ရန်</label>'+
         '<p style="font-size:12px;color:#6b7280;margin:4px 0 8px">Admin က စကားဝှက်ကို မမြင်၊ မသတ်မှတ်နိုင်ပါ။ User ရဲ့ Gmail သို့ Supabase reset link ပို့ပါ။</p>'+
-        '<button class="btn-sm btn-orange" id="resetDPass" data-email="'+(target.email||"")+'" style="white-space:nowrap">Reset link ပို့မည်</button>'+
+        '<button class="btn-sm btn-orange" id="resetDPass" data-email="'+escapeHtml(target.email||"")+'" style="white-space:nowrap">Reset link ပို့မည်</button>'+
         '</div>';
 
       h+='<div style="display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid #e5e7eb;padding-top:12px;margin-top:10px">';
@@ -870,9 +875,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if(!showForgotPass)return "";
     var statusBanner="";
     if(forgotOtpStatus==="sending"){
-      statusBanner='<div class="msg" id="fpStatusBanner" style="margin-bottom:10px">⏳ <b>'+forgotOtpSentTo+'</b> သို့ reset link ပို့နေပါသည်...</div>';
+      statusBanner='<div class="msg" id="fpStatusBanner" style="margin-bottom:10px">⏳ <b>'+escapeHtml(forgotOtpSentTo)+'</b> သို့ reset link ပို့နေပါသည်...</div>';
     }else if(forgotOtpStatus==="sent"){
-      statusBanner='<div class="otp-box" id="fpStatusBanner" style="margin-bottom:10px">✅ <b>'+forgotOtpSentTo+'</b> သို့ reset link ပို့ပြီးပါပြီ။ Gmail Inbox / Spam ထဲက link ကို နှိပ်ပြီး စကားဝှက်အသစ် ထားပါ။</div>';
+      statusBanner='<div class="otp-box" id="fpStatusBanner" style="margin-bottom:10px">✅ <b>'+escapeHtml(forgotOtpSentTo)+'</b> သို့ reset link ပို့ပြီးပါပြီ။ Gmail Inbox / Spam ထဲက link ကို နှိပ်ပြီး စကားဝှက်အသစ် ထားပါ။</div>';
     }else if(forgotOtpStatus==="error"){
       statusBanner='<div class="msg msg-err" id="fpStatusBanner" style="margin-bottom:10px">❌ Reset link ပို့၍ မရပါ။ Gmail လိပ်စာ မှန်မမှန် စစ်ပြီး ထပ်ကြိုးစားပါ။</div>';
     }
@@ -882,8 +887,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       '<button class="btn-sm btn-gray" id="closeForgot">✕</button></div>'+
       '<p style="font-size:12px;color:#4b5563;margin-bottom:10px">ဖုန်းနံပါတ်နဲ့ Gmail ကိုက်ရင် reset link ပို့ပါမယ်။ စကားဝှက်အသစ်ကို app က တိုက်ရိုက်မသိမ်းပါ။</p>'+
       statusBanner+
-      '<div class="form-group"><label>ဖုန်းနံပါတ် *</label><input id="fpPhone" type="text" value="'+forgotPhone+'" placeholder="09xxxxxxxxx" autocomplete="off"></div>'+
-      '<div class="form-group"><label>Gmail လိပ်စာ *</label><input id="fpEmail" type="email" value="'+forgotEmail+'" placeholder="name@gmail.com" autocomplete="off"></div>'+
+      '<div class="form-group"><label>ဖုန်းနံပါတ် *</label><input id="fpPhone" type="text" value="'+escapeHtml(forgotPhone)+'" placeholder="09xxxxxxxxx" autocomplete="off"></div>'+
+      '<div class="form-group"><label>Gmail လိပ်စာ *</label><input id="fpEmail" type="email" value="'+escapeHtml(forgotEmail)+'" placeholder="name@gmail.com" autocomplete="off"></div>'+
       '<button class="btn btn-green" id="fpSendReset">'+(forgotOtpStatus==="sending"?"ပို့နေသည်...":"Reset link ပို့မည်")+'</button>'+
       '</div></div>';
   }
@@ -916,7 +921,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if(proofModal){
       h+='<div class="modal-backdrop" id="proofBackdrop"><div class="modal-card">'+
         '<h3 style="font-weight:700;font-size:16px">'+proofModal.title+'</h3>'+
-        '<p style="font-size:12px;color:#6b7280;margin-top:4px">အော်ဒါ '+proofModal.orderId+' အတွက် ဓာတ်ပုံသက်သေ တင်ပေးပါ</p>'+
+        '<p style="font-size:12px;color:#6b7280;margin-top:4px">အော်ဒါ '+escapeHtml(proofModal.orderId)+' အတွက် ဓာတ်ပုံသက်သေ တင်ပေးပါ</p>'+
         '<div style="margin-top:12px">'+
           '<p style="font-size:12px;color:#4b5563;margin-bottom:8px">📷 ကင်မရာဖြင့် ရိုက်ရန် သို့မဟုတ် 📁 Gallery မှ ရွေးရန်</p>'+
           '<div style="display:flex;gap:8px;flex-wrap:wrap">'+
@@ -1390,7 +1395,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       if(myReqs.length===0)h+='<p style="color:#9ca3af;font-size:13px">မရှိသေးပါ</p>';
       else myReqs.forEach(function(r){
         var st=r.status==="approved"?"✅ အတည်ပြုပြီး":(r.status==="rejected"?"❌ ငြင်းပယ်":"⏳ စောင့်ဆိုင်းဆဲ");
-        h+='<div class="tx-row"><div><p>'+r.days+' ရက် · '+n(r.amount)+' ကျပ် · နောက် ၄ လုံး: '+r.last4+'</p><p style="font-size:11px;color:#9ca3af">'+new Date(r.createdAt).toLocaleString()+'</p></div><span>'+st+'</span></div>';
+        h+='<div class="tx-row"><div><p>'+r.days+' ရက် · '+n(r.amount)+' ကျပ် · နောက် ၄ လုံး: '+escapeHtml(r.last4)+'</p><p style="font-size:11px;color:#9ca3af">'+new Date(r.createdAt).toLocaleString()+'</p></div><span>'+st+'</span></div>';
       });
       h+='</div>';
     }
@@ -1467,7 +1472,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         h+='<div class="card"><div class="order-row"><div class="order-info">';
         h+='<p class="oid"><span class="id-chip">'+(s.codeId||"")+'</span>'+escapeHtml(s.shopName)+(s.isVerified?" ✅":" ⏳")+(s.isSuspended?" 🚫":"")+'</p>';
         h+='<p>'+escapeHtml(s.name)+' · '+escapeHtml(s.phone)+(s.email?' · '+escapeHtml(s.email):'')+'</p>';
-        h+='<p style="font-size:12px">DOB: <b>'+(s.dob||"-")+'</b> · NRC: <b>'+(s.nrc||"-")+'</b></p>';
+        h+='<p style="font-size:12px">DOB: <b>'+escapeHtml(s.dob||"-")+'</b> · NRC: <b>'+escapeHtml(s.nrc||"-")+'</b></p>';
         h+='<p>Tier: <b style="color:'+(s.tier==="trusted"?"#16a34a":"#f97316")+'">'+s.tier.toUpperCase()+'</b> · ပြီးမြောက် '+(s.completedOrders||0)+'</p>';
         if(s.adminNote)h+='<p style="font-size:11px;color:#6b21a8">📝 '+escapeHtml(s.adminNote)+'</p>';
         h+='</div><div style="display:flex;flex-direction:column;gap:6px">';
@@ -1500,7 +1505,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         h+='<div class="card"><div class="order-row"><div class="order-info">';
         h+='<p class="oid"><span class="id-chip">'+(b.codeId||"")+'</span>'+escapeHtml(b.name)+(b.isVerified?" ✅":" ⏳")+(b.isSuspended?" 🚫":"")+'</p>';
         h+='<p>'+escapeHtml(b.phone)+(b.email?' · '+escapeHtml(b.email):'')+' · '+escapeHtml(b.vehicle||"")+'</p>';
-        h+='<p style="font-size:12px">DOB: <b>'+(b.dob||"-")+'</b> · NRC: <b>'+(b.nrc||"-")+'</b></p>';
+        h+='<p style="font-size:12px">DOB: <b>'+escapeHtml(b.dob||"-")+'</b> · NRC: <b>'+escapeHtml(b.nrc||"-")+'</b></p>';
         
         h+='<p>Sub: <span style="color:'+(subOk?"#16a34a":"#dc2626")+';font-weight:600">'+(subOk?"Active ("+fmtDate(b.subExpiry)+")":"Expired")+'</span></p>';
         var cr=cancelRate(b);
@@ -1520,7 +1525,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       else reqs.forEach(function(r){
         h+='<div class="card" style="margin-bottom:10px;border:1px solid #e5e7eb">';
         h+='<p><b>'+(r.codeId||"")+'</b> '+escapeHtml(r.bikerName)+'</p>';
-        h+='<p>'+r.days+' ရက် · '+n(r.amount)+' ကျပ် · နောက် ၄ လုံး: <b>'+r.last4+'</b></p>';
+        h+='<p>'+r.days+' ရက် · '+n(r.amount)+' ကျပ် · နောက် ၄ လုံး: <b>'+escapeHtml(r.last4)+'</b></p>';
         h+='<p style="font-size:12px;color:#6b7280">'+new Date(r.createdAt).toLocaleString()+' · '+r.status+'</p>';
         if(r.status==="pending"){
           h+='<div style="display:flex;gap:8px;margin-top:8px">';
@@ -1538,9 +1543,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       if(ds.length===0)h+='<div class="card empty">Dispute မရှိသေးပါ</div>';
       else ds.forEach(function(d){
         h+='<div class="card"><p class="oid">'+d.id+' · Order: '+escapeHtml(d.orderId)+'</p>';
-        h+='<p>တင်သူ: '+escapeHtml(d.byName)+' ('+d.byRole+')</p>';
+        h+='<p>တင်သူ: '+escapeHtml(d.byName)+' ('+escapeHtml(d.byRole)+')</p>';
         h+='<p style="font-size:13px">'+escapeHtml(d.message)+'</p>';
-        h+='<p style="font-size:12px;color:#6b7280">Status: <b>'+d.status+'</b></p>';
+        h+='<p style="font-size:12px;color:#6b7280">Status: <b>'+escapeHtml(d.status)+'</b></p>';
         if(d.status==="open"){
           h+='<button class="btn-sm btn-green resolveDisp" data-id="'+d.id+'">ဖြေရှင်းပြီး</button>';
         }
@@ -1660,33 +1665,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           return;
         }
         alert(authErrText(sign.error));
-      return;
-        var sameEmail = await findProfileByEmail(email);
-        if(sameEmail.some(function(x){ return x.id!==row.id; })){
-          alert("ဒီ Gmail ကို တခြားအကောင့်မှာလည်း သုံးထားပါတယ်။ Supabase Auth က Gmail တစ်ခုကို အကောင့်တစ်ခုပဲ လက်ခံပါတယ်။ Gmail ခွဲပေးပါ။");
-          return;
-        }
-        var up = await supabase.auth.signUp({
-          email: email,
-          password: w,
-          options: { data: { profile_id: row.id, phone: row.phone||"", role: row.role||"" } }
-        });
-        if(up.error){ alert(authErrText(up.error)); return; }
-        var identities = up.data && up.data.user && up.data.user.identities;
-        if(identities && identities.length===0){
-          alert("ဒီ Gmail နဲ့ Auth အကောင့်ရှိပြီးသားဖြစ်ပြီး စကားဝှက်မကိုက်ပါ။ Reset link သုံးပါ။");
-          return;
-        }
-        if(up.data && up.data.session){
-          hasAuthSession=true;
-          await clearStoredPassword(row.id);
-          await syncUsersFromSupabase();
-          await syncOrdersFromSupabase();
-          adoptRow(row);
-          showMsg("စကားဝှက်ကို Supabase Auth ထဲ hash လုပ်ပြီး ရွှေ့ပြီးပါပြီ။");
-          return;
-        }
-        alert("Auth အကောင့် ဖန်တီးပြီးပါပြီ။ Gmail ထဲက Confirm link ကို နှိပ်ပြီးမှ ပြန်ဝင်ပါ။ အတည်ပြုပြီး ဝင်လိုက်မှ စကားဝှက်ကို database ထဲက ဖျက်ပါမယ်။");
+        // FIXED (M4): the legacy password-migration block that used to follow
+        // here (findProfileByEmail + signUp) was unreachable behind a bare
+        // return, so it is deleted. A profile row with no Auth user now
+        // simply fails login with the wrong-password message; recovery is
+        // via the forgot-password (reset link) flow.
       }catch(err){
         alert("Error: "+(err && err.message ? err.message : err));
       }finally{
@@ -1882,8 +1865,15 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         var sameEmail = await findProfileByEmail(email);
         if(sameEmail.length){alert("ဒီ Gmail နဲ့ အကောင့်ရှိပြီးသား ဖြစ်ပါသည်။ Gmail တစ်ခုကို အကောင့်တစ်ခုပဲ သုံးပါ။"); showMsg("ဒီ Gmail နဲ့ အကောင့်ရှိပြီးသား ဖြစ်ပါသည်။ Gmail တစ်ခုကို အကောင့်တစ်ခုပဲ သုံးပါ။", true);return;}
 
+        // FIXED (N3): refresh the user list from Supabase before picking the
+        // next SHP-/BKR- code — the local list was loaded at page load (while
+        // signed out) and can be empty/stale, so two devices could otherwise
+        // issue the same code. Residual risk: two registrations at the exact
+        // same moment can still collide; only a DB unique constraint on
+        // code_id would close that last gap.
+        if(supabase){ try{ await syncUsersFromSupabase(); us=users(); }catch(e){} }
         var codeId=nextCodeId(reg.role,us);
-        var newId=(reg.role==="shop"?"shop_":"biker_")+Date.now();
+        var newId=(reg.role==="shop"?"shop_":"biker_")+Date.now()+"_"+randSuffix();
         // FIXED: KYC photos are uploaded to private Supabase Storage, not stored as base64.
         var nrcPath="", selfiePath="";
         try{
@@ -2047,7 +2037,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       if(u.tier==="trusted"&&price>100000){showMsg("Trusted ဆိုင်များသည် ၁၀၀,၀၀၀ ကျပ်အောက်သာ တင်နိုင်ပါသည်",true);return}
       if(!pu||!dfo||!cp){showMsg("လိပ်စာနှင့် Customer ဖုန်း အပြည့်အစုံ ဖြည့်ပါ",true);return}
       var f=fee(km,dt);
-      var o={id:"ORD"+Date.now().toString().slice(-6),shopId:u.id,shopCodeId:u.codeId||"",shopName:u.shopName,itemPrice:price,deliveryFee:f,totalAmount:price+f,
+      var o={id:"ORD"+Date.now().toString().slice(-6)+randSuffix().toUpperCase(),shopId:u.id,shopCodeId:u.codeId||"",shopName:u.shopName,itemPrice:price,deliveryFee:f,totalAmount:price+f,
         pickupAddress:pu,pickupTownship:pt,puLat:form.puLat,puLng:form.puLng,
         dropoffAddress:dfo,dropoffTownship:dt2,doLat:form.doLat,doLng:form.doLng,
         customerPhone:cp,customerName:cn||"Customer",
@@ -2113,7 +2103,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     };
 
     document.querySelectorAll(".ba").forEach(function(b){
-      b.onclick=function(){
+      b.onclick=async function(){
         var u=cur(),oid=b.getAttribute("data-id");
         b.disabled=true;
         b.style.opacity="0.5";
@@ -2128,13 +2118,30 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           render();
           return;
         }
+        // FIXED (C4): claim the order in Supabase FIRST, with a conditional
+        // update that only succeeds while the order is still pending. Two
+        // bikers on different phones used to both pass the local check above
+        // (it only reads this device's copy) and both see success. If the
+        // claim returns 0 rows, another biker took it first — do NOT mark it
+        // accepted locally, just re-sync and tell the user.
+        if(supabase){
+          try{
+            var claim=await supabase.from("orders").update({status:"accepted",biker_id:u.id}).eq("id",o.id).eq("status","pending").select("id");
+            if(claim.error){ showMsg("အော်ဒါ လက်ခံရာတွင် အမှားရှိနေသည်",true); render(); return; }
+            if(!claim.data||claim.data.length===0){
+              showMsg("ဒီအော်ဒါကို တခြား Biker ယူသွားပါပြီ",true);
+              try{ await syncOrdersFromSupabase(); }catch(e){}
+              render();
+              return;
+            }
+          }catch(e){ showMsg("အော်ဒါ လက်ခံရာတွင် အမှားရှိနေသည်",true); render(); return; }
+        }
         o.status="accepted";o.bikerId=u.id;o.bikerCodeId=u.codeId||"";o.bikerName=u.name;o.acceptedAt=new Date().toISOString();
         if(!o.shopPhone){
           var shopU=users().find(function(x){return x.id===o.shopId});
           if(shopU){o.shopPhone=shopU.phone||"";o.shopOwnerName=shopU.name||"";}
         }
         saveOrders(os);
-        if(supabase){ supabase.from("orders").update({status:"accepted",biker_id:u.id}).eq("id",o.id).then(function(){}).catch(function(){}); }
         setCur(u);bikerTab="my";showMsg("အော်ဒါ "+o.id+" လက်ခံပြီးပါပြီ");addNotif("shop","Biker လက်ခံပြီး",o.id+" ကို "+u.name+" လက်ခံပါပြီ",o.id);addNotif("admin","အော်ဒါလက်ခံ",o.id+" လက်ခံပြီး",o.id);
       };
     });
@@ -2424,7 +2431,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         if(!msg||!msg.trim())return;
         var u=cur();
         var ds=disputes();
-        ds.unshift({id:"DSP"+Date.now(),orderId:oid,byId:u.id,byName:u.name,byRole:u.role,message:msg.trim(),status:"open",createdAt:new Date().toISOString()});
+        ds.unshift({id:"DSP"+Date.now()+randSuffix().toUpperCase(),orderId:oid,byId:u.id,byName:u.name,byRole:u.role,message:msg.trim(),status:"open",createdAt:new Date().toISOString()});
         saveDisputes(ds);
         addNotif("admin","Dispute အသစ်",oid+" အတွက် Dispute တင်ထားပါသည်",oid);
         showMsg("Dispute တင်ပြီးပါပြီ");
