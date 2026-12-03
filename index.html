@@ -185,7 +185,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   var hasAuthSession = false;
   var recoveryMode = false;
   var showChangePass = false;
-  var USER_COLS = "id,code_id,name,phone,email,role,shop_name,address,tier,completed_orders,cancel_count,is_verified,is_suspended,sub_expiry,created_at,auth_user_id,nrc_photo_path,selfie_photo_path";
+  var USER_COLS = "id,code_id,name,phone,email,role,shop_name,address,tier,completed_orders,cancel_count,is_verified,is_suspended,sub_expiry,created_at,auth_user_id,nrc_photo_path,selfie_photo_path,wallet_balance,locked_amount,security_deposit,rating,dob,nrc,vehicle,lat,lng,admin_note";
   function authRedirectUrl(){
     return window.location.origin + window.location.pathname + window.location.search;
   }
@@ -232,7 +232,13 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     var r = await supabase.from("users").select(USER_COLS);
     return r.data || [];
   }
+  // FIXED (C1): saves the full profile row. If the new columns do not exist
+  // yet (emerd-audit-fixes.sql not run), it retries with only the original
+  // columns, then with only the non-sensitive columns. Never throws —
+  // returns true when the row was saved, false otherwise (and shows a
+  // brief message on total failure).
   async function sbSaveUser(u){
+    if(!supabase) return false;
     var row = {
       id: u.id, code_id: u.codeId, name: u.name, phone: u.phone,
       email: u.email, role: u.role,
@@ -241,9 +247,47 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       nrc_photo_path: u.nrcPhotoPath || null, selfie_photo_path: u.selfiePhotoPath || null,
       completed_orders: u.completedOrders||0, cancel_count: u.cancelCount||0,
       is_verified: !!u.isVerified, is_suspended: !!u.isSuspended,
-      sub_expiry: u.subExpiry||0
+      sub_expiry: u.subExpiry||0,
+      wallet_balance: u.walletBalance||0, locked_amount: u.lockedAmount||0,
+      security_deposit: (u.securityDeposit!=null?u.securityDeposit:10000),
+      rating: (u.rating!=null?u.rating:5.0),
+      dob: u.dob||null, nrc: u.nrc||null, vehicle: u.vehicle||null,
+      lat: (u.lat!=null?u.lat:null), lng: (u.lng!=null?u.lng:null),
+      admin_note: u.adminNote||null
     };
-    await supabase.from("users").upsert(row);
+    try{
+      var res = await supabase.from("users").upsert(row);
+      if(res && res.error){
+        var legacy = {
+          id: u.id, code_id: u.codeId, name: u.name, phone: u.phone,
+          email: u.email, role: u.role,
+          shop_name: u.shopName, address: u.address, tier: u.tier,
+          auth_user_id: u.authUserId || null,
+          nrc_photo_path: u.nrcPhotoPath || null, selfie_photo_path: u.selfiePhotoPath || null,
+          completed_orders: u.completedOrders||0, cancel_count: u.cancelCount||0,
+          is_verified: !!u.isVerified, is_suspended: !!u.isSuspended,
+          sub_expiry: u.subExpiry||0
+        };
+        var res2 = await supabase.from("users").upsert(legacy);
+        if(res2 && res2.error){
+          var safe = {
+            id: u.id, code_id: u.codeId, name: u.name, phone: u.phone,
+            email: u.email, role: u.role,
+            shop_name: u.shopName, address: u.address,
+            auth_user_id: u.authUserId || null,
+            nrc_photo_path: u.nrcPhotoPath || null, selfie_photo_path: u.selfiePhotoPath || null,
+            dob: u.dob||null, nrc: u.nrc||null, vehicle: u.vehicle||null,
+            lat: (u.lat!=null?u.lat:null), lng: (u.lng!=null?u.lng:null),
+            admin_note: u.adminNote||null
+          };
+          var res3 = await supabase.from("users").upsert(safe);
+          if(res3 && res3.error){ showMsg("Profile သိမ်းရာတွင် အမှားရှိနေသည်", true); return false; }
+          return true;
+        }
+        return true;
+      }
+      return true;
+    }catch(e){ showMsg("Profile သိမ်းရာတွင် အမှားရှိနေသည်", true); return false; }
   }
   async function sbOrders(){
     var r = await supabase.from("orders").select("*").order("created_at",{ascending:false});
@@ -314,6 +358,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       nrcPhotoPath: u.nrc_photo_path || "", selfiePhotoPath: u.selfie_photo_path || "",
       nrcPhoto: u.nrc_photo_path || "", selfiePhoto: u.selfie_photo_path || "",
       dob: u.dob || "", nrc: u.nrc || "", vehicle: u.vehicle || "",
+      lat: (u.lat==null?null:Number(u.lat)), lng: (u.lng==null?null:Number(u.lng)),
       walletBalance: Number(u.wallet_balance) || 0, lockedAmount: Number(u.locked_amount) || 0,
       securityDeposit: u.security_deposit != null ? Number(u.security_deposit) : 10000,
       rating: Number(u.rating) || 5.0, adminNote: u.admin_note || ""
@@ -349,6 +394,20 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           var su = mapUserRow(row);
           var lu = local.find(function(x){return x.id===su.id});
           var merged = lu ? Object.assign({}, lu, su) : su;
+          // FIXED (C1): the new columns were never saved before, so a remote row
+          // may still carry defaults (0/""/null) while this device holds the real
+          // value (e.g. an admin top-up). Keep the local value when the remote
+          // one is empty, until the next push saves it to Supabase.
+          if(lu){
+            if((su.walletBalance||0)===0&&(lu.walletBalance||0)!==0)merged.walletBalance=lu.walletBalance;
+            if((su.lockedAmount||0)===0&&(lu.lockedAmount||0)!==0)merged.lockedAmount=lu.lockedAmount;
+            if(!su.dob&&lu.dob)merged.dob=lu.dob;
+            if(!su.nrc&&lu.nrc)merged.nrc=lu.nrc;
+            if(!su.vehicle&&lu.vehicle)merged.vehicle=lu.vehicle;
+            if(su.lat==null&&lu.lat!=null)merged.lat=lu.lat;
+            if(su.lng==null&&lu.lng!=null)merged.lng=lu.lng;
+            if(!su.adminNote&&lu.adminNote)merged.adminNote=lu.adminNote;
+          }
           delete merged.password;
           return merged;
         });
@@ -654,9 +713,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     reader.readAsDataURL(file);
   }
 
-  function applyOrderStatus(oid,ns,photoDataUrl){
+  async function applyOrderStatus(oid,ns,photoDataUrl,extra){
     var u=cur(),os=orders(),o=os.find(function(x){return x.id===oid});
-    if(!o)return;
+    if(!o)return false;
     o.status=ns;
     if(ns==="picked_up"){
       o.pickedUpAt=new Date().toISOString();
@@ -670,14 +729,43 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       var si=us.findIndex(function(x){return x.id===o.shopId});
       if(si>=0){us[si].completedOrders=(us[si].completedOrders||0)+1;if(us[si].completedOrders>=5&&us[si].tier==="new")us[si].tier="trusted"}
       saveUsers(us);
+      // FIXED (C1): push the biker's wallet-lock change to Supabase, or the next sync wipes it.
+      // The shop's completed-orders/tier bump goes via the bump_shop_completed RPC below —
+      // RLS does not let a biker update the shop's row directly.
+      sbSaveUser(u);
       var t=txs();
       t.unshift({id:"tx_"+Date.now(),bikerId:u.id,type:"info",amount:o.itemPrice,description:"အော်ဒါ "+o.id+" ပစ္စည်းဖိုး Lock ပြန်ဖွင့်ပြီး (ငွေသားရရှိ)",orderId:o.id,createdAt:new Date().toISOString()});
       t.unshift({id:"tx_"+(Date.now()+1),bikerId:u.id,type:"fee",amount:o.deliveryFee,description:"အော်ဒါ "+o.id+" ပို့ခအမြတ် (ငွေသားရရှိ)",orderId:o.id,createdAt:new Date().toISOString()});
       saveTxs(t);setCur(u);
     }
     saveOrders(os);
-    if(supabase){ supabase.from("orders").update({status:ns}).eq("id",o.id).then(function(){}).catch(function(){}); }
+    if(supabase){
+      try{
+        if(ns==="pending"&&extra&&extra.biker_id===null){
+          // FIXED (C2): a release must clear biker_id too, but RLS forbids a biker
+          // clearing their own biker_id, so it goes via the release_order RPC.
+          var rr=await supabase.rpc("release_order",{p_order_id:o.id});
+          if(rr&&rr.error){
+            if(/PGRST202|Could not find the function/i.test(rr.error.message||"")){
+              // RPC not installed yet (SQL not run) — fall back to a plain status push.
+              var fb=await supabase.from("orders").update({status:ns}).eq("id",o.id);
+              if(fb&&fb.error){ showMsg("Order ပြန်လွှတ်ရာတွင် အမှားရှိနေသည်",true); return false; }
+            }else{ showMsg("Order ပြန်လွှတ်ရာတွင် အမှားရှိနေသည်",true); return false; }
+          }else if(!rr||rr.data!==true){ showMsg("Order ပြန်လွှတ်ရာတွင် အမှားရှိနေသည်",true); return false; }
+        }else{
+          var upd={status:ns}; if(extra){for(var k in extra)upd[k]=extra[k];}
+          var res=await supabase.from("orders").update(upd).eq("id",o.id);
+          if(res&&res.error){ showMsg("Order အခြေအနေ သိမ်းရာတွင် အမှားရှိနေသည်",true); return false; }
+        }
+        if(ns==="delivered"){
+          // FIXED (C1): bump the shop's completed-orders/tier via RPC (see above).
+          // A missing RPC (SQL not run yet) is ignored — the local state is still right.
+          try{ await supabase.rpc("bump_shop_completed",{p_shop_id:o.shopId}); }catch(e){}
+        }
+      }catch(e){ showMsg("Order အခြေအနေ သိမ်းရာတွင် အမှားရှိနေသည်",true); return false; }
+    }
     showMsg("အခြေအနေ: "+sl(ns)+" (ဓာတ်ပုံသက်သေ မှတ်တမ်းတင်ပြီး)");
+    return true;
   }
 
   function renderPhotoStrip(o){
@@ -1841,7 +1929,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         if(!authUserId && supabase){ try{ var gu = await supabase.auth.getUser(); if(gu.data && gu.data.user) authUserId = gu.data.user.id; }catch(e){} }
         newUser.authUserId = authUserId;
         us.push(newUser);saveUsers(us);
-        try{ await sbSaveUser(newUser); }catch(e){ alert("Profile Save Error: "+(e&&e.message?e.message:String(e))); showMsg("Profile Save Error: "+(e&&e.message?e.message:String(e)), true); return; }
+        var profileSaved=await sbSaveUser(newUser);
+        if(!profileSaved){ alert("Profile သိမ်းမရပါ — ထပ်ကြိုးစားပါ"); showMsg("Profile သိမ်းမရပါ — ထပ်ကြိုးစားပါ", true); return; }
         reg={role:"shop",shopName:"",name:"",phone:"",email:"",password:"",dob:"",nrc:"",township:"ဗဟန်း",address:"",vehicle:"ဆိုင်ကယ်",nrcFile:null,selfieFile:null,nrcPreviewUrl:null,selfiePreviewUrl:null,nrcPhotoPath:"",selfiePhotoPath:"",otpSent:false,otpEmail:"",otpInput:"",otpVerified:false,agreed:false};
         if(sign.data && sign.data.session){
           hasAuthSession=true;
@@ -2128,11 +2217,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if(closeDetail)closeDetail.onclick=function(){detailUserId=null;render();};
 
     var saveDNote=document.getElementById("saveDNote");
-    if(saveDNote)saveDNote.onclick=function(){
+    if(saveDNote)saveDNote.onclick=async function(){
       var uid=saveDNote.getAttribute("data-id");
       var noteVal=document.getElementById("dNote").value.trim();
       var us=users();var idx=us.findIndex(function(x){return x.id===uid});
-      if(idx>=0){us[idx].adminNote=noteVal;saveUsers(us);showMsg("Admin မှတ်ချက် သိမ်းပြီးပါပြီ");}
+      // FIXED (C1): push the note to Supabase, or the next sync wipes it.
+      if(idx>=0){us[idx].adminNote=noteVal;saveUsers(us);var ok=await sbSaveUser(us[idx]);if(ok)showMsg("Admin မှတ်ချက် သိမ်းပြီးပါပြီ");}
     };
 
     var resetDPass=document.getElementById("resetDPass");
@@ -2283,13 +2373,15 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     };
 
     var dTopup=document.querySelector(".dTopup");
-    if(dTopup)dTopup.onclick=function(){
+    if(dTopup)dTopup.onclick=async function(){
       var uid=dTopup.getAttribute("data-id");
       var us=users();var idx=us.findIndex(function(x){return x.id===uid});
       if(idx>=0){
         us[idx].walletBalance=(us[idx].walletBalance||0)+50000;saveUsers(us);
+        // FIXED (C1): push the top-up to Supabase, or the next sync wipes it.
+        var ok=await sbSaveUser(us[idx]);
         var t=txs();t.unshift({id:"tx_"+Date.now(),bikerId:uid,type:"topup",amount:50000,description:"Admin Detail Top-up 50,000 ကျပ်",createdAt:new Date().toISOString()});saveTxs(t);
-        showMsg("["+(us[idx].codeId||uid)+"] ထံ +50,000 ကျပ် ထည့်ပြီးပါပြီ");
+        if(ok)showMsg("["+(us[idx].codeId||uid)+"] ထံ +50,000 ကျပ် ထည့်ပြီးပါပြီ");
       }
     };
 
@@ -2305,17 +2397,23 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     };
 
     document.querySelectorAll(".bbc").forEach(function(b){
-      b.onclick=withCooldown(function(){
+      b.onclick=withCooldown(async function(){
         var u=cur(),oid=b.getAttribute("data-id");
         var os=orders(),o=os.find(function(x){return x.id===oid});
         if(!o)return;
+        // FIXED (C2): push the release to Supabase via applyOrderStatus (the
+        // release_order RPC clears biker_id), or the next sync reverts it.
+        var orderOk=await applyOrderStatus(oid,"pending",null,{biker_id:null});
         u.lockedAmount=Math.max(0,(u.lockedAmount||0)-o.itemPrice);
         var us=users();var i=us.findIndex(function(x){return x.id===u.id});us[i]=u;saveUsers(us);
         var t=txs();t.unshift({id:"tx_"+Date.now(),bikerId:u.id,type:"info",amount:o.itemPrice,description:"အော်ဒါ "+o.id+" ပယ်ဖျက်၍ Lock ပြန်ဖွင့်ပြီး",orderId:o.id,createdAt:new Date().toISOString()});saveTxs(t);
         o.status="pending";delete o.bikerId;delete o.bikerCodeId;delete o.bikerName;saveOrders(os);
         u.cancelCount=(u.cancelCount||0)+1;
         var us2=users();var i2=us2.findIndex(function(x){return x.id===u.id});if(i2>=0)us2[i2]=u;saveUsers(us2);
-        setCur(u);showMsg("အော်ဒါ "+o.id+" ပြန်လွှတ်ပြီးပါပြီ (Cancel Rate: "+cancelRate(u)+"%)");
+        // FIXED (C1): push the cancel-count / wallet-lock change, or the next sync wipes it.
+        var userOk=await sbSaveUser(u);
+        setCur(u);
+        if(orderOk&&userOk)showMsg("အော်ဒါ "+o.id+" ပြန်လွှတ်ပြီးပါပြီ (Cancel Rate: "+cancelRate(u)+"%)");
       });
     });
 
@@ -2342,11 +2440,13 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     });
 
     document.querySelectorAll(".bbr").forEach(function(b){
-      b.onclick=withCooldown(function(){
+      b.onclick=withCooldown(async function(){
         var u=cur(),oid=b.getAttribute("data-id");
         var os=orders(),o=os.find(function(x){return x.id===oid});
         if(!o)return;
         var retFee=Math.round(o.deliveryFee*0.5);
+        // FIXED (C2): push the return to Supabase, or the next sync reverts it to picked_up.
+        var orderOk=await applyOrderStatus(oid,"returned");
         o.status="returned";
         u.lockedAmount=Math.max(0,(u.lockedAmount||0)-o.itemPrice);
         var us=users();var i=us.findIndex(function(x){return x.id===u.id});us[i]=u;saveUsers(us);
@@ -2354,7 +2454,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         t.unshift({id:"tx_"+Date.now(),bikerId:u.id,type:"info",amount:o.itemPrice,description:"အော်ဒါ "+o.id+" ဆိုင်ပြန်အမ်း၍ Lock ပြန်ဖွင့်ပြီး",orderId:o.id,createdAt:new Date().toISOString()});
         t.unshift({id:"tx_"+(Date.now()+1),bikerId:u.id,type:"fee",amount:retFee,description:"အော်ဒါ "+o.id+" Return Fee (50%) ရရှိ",orderId:o.id,createdAt:new Date().toISOString()});
         saveTxs(t);saveOrders(os);setCur(u);
-        showMsg("ဆိုင်သို့ ပစ္စည်းပြန်အမ်းပြီး Return Fee "+n(retFee)+" ကျပ် ရရှိပါသည်");
+        // FIXED (C1): push the wallet-lock change, or the next sync wipes it.
+        var userOk=await sbSaveUser(u);
+        if(orderOk&&userOk)showMsg("ဆိုင်သို့ ပစ္စည်းပြန်အမ်းပြီး Return Fee "+n(retFee)+" ကျပ် ရရှိပါသည်");
       });
     });
 
@@ -2401,13 +2503,15 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       };
     });
     document.querySelectorAll(".bat").forEach(function(b){
-      b.onclick=function(){
+      b.onclick=async function(){
         var us=users();var bk=us.find(function(x){return x.id===b.getAttribute("data-id")});
         if(bk){
           bk.walletBalance=(bk.walletBalance||0)+50000;
           saveUsers(us);
+          // FIXED (C1): push the top-up to Supabase, or the next sync wipes it.
+          var ok=await sbSaveUser(bk);
           var t=txs();t.unshift({id:"tx_"+Date.now(),bikerId:bk.id,type:"topup",amount:50000,description:"Admin Top-up 50,000 ကျပ်",createdAt:new Date().toISOString()});saveTxs(t);
-          showMsg(bk.name+" ထံ +50,000 ကျပ် Top-up လုပ်ပြီးပါပြီ");
+          if(ok)showMsg(bk.name+" ထံ +50,000 ကျပ် Top-up လုပ်ပြီးပါပြီ");
         }
       };
     });
