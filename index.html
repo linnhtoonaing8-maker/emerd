@@ -2711,15 +2711,26 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         // accepted locally, just re-sync and tell the user.
         if(supabase){
           try{
-            // FIXED (M5): also push accepted_at so another device sees when the
-            // order was taken. If the column does not exist yet (SQL not run),
-            // retry the claim without it.
-            var claim=await supabase.from("orders").update({status:"accepted",biker_id:u.id,accepted_at:new Date().toISOString()}).eq("id",o.id).eq("status","pending").select("id");
-            if(claim.error&&/PGRST204|does not exist/i.test(claim.error.message||"")){
-              claim=await supabase.from("orders").update({status:"accepted",biker_id:u.id}).eq("id",o.id).eq("status","pending").select("id");
-            }
-            if(claim.error){ showMsg("အော်ဒါ လက်ခံရာတွင် အမှားရှိနေသည်",true); render(); return; }
-            if(!claim.data||claim.data.length===0){
+            // FIXED (Part 5): claim via the security-definer claim_order
+            // RPC. A direct conditional UPDATE can never succeed: the
+            // orders UPDATE policy only allows updating a row where
+            // shop_id or biker_id is already the caller, and a pending
+            // order has biker_id NULL, so RLS filters it out and the
+            // update affects 0 rows — which the app mistook for
+            // "another biker took it". If the RPC is not installed yet
+            // (SQL not run), fall back to the direct update.
+            var claimed=false;
+            var rc=await supabase.rpc("claim_order",{p_order_id:o.id});
+            if(rc&&rc.error&&/PGRST202|Could not find the function/i.test(rc.error.message||"")){
+              var claim=await supabase.from("orders").update({status:"accepted",biker_id:u.id,accepted_at:new Date().toISOString()}).eq("id",o.id).eq("status","pending").select("id");
+              if(claim.error&&/PGRST204|does not exist/i.test(claim.error.message||"")){
+                claim=await supabase.from("orders").update({status:"accepted",biker_id:u.id}).eq("id",o.id).eq("status","pending").select("id");
+              }
+              if(claim.error){ showMsg("အော်ဒါ လက်ခံရာတွင် အမှားရှိနေသည်",true); render(); return; }
+              claimed=!!(claim.data&&claim.data.length>0);
+            }else if(rc&&rc.error){ showMsg("အော်ဒါ လက်ခံရာတွင် အမှားရှိနေသည်",true); render(); return; }
+            else claimed=rc.data===true;
+            if(!claimed){
               showMsg("ဒီအော်ဒါကို တခြား Biker ယူသွားပါပြီ",true);
               try{ await syncOrdersFromSupabase(); }catch(e){}
               render();
