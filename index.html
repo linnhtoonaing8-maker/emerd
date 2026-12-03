@@ -713,6 +713,15 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   }
   var proofModal=null;
   var viewPhotoUrl=null;
+  // FIXED (photo viewer): signed URLs used to live only on the img elements
+  // (data-src, set asynchronously after each render). A tap in the gap
+  // between a re-render and the async resolve read an empty data-src, so no
+  // viewer opened and the thumbnails stayed blank. Cache them here (valid
+  // 50 min; Supabase signs them for 60 min) so re-renders refill thumbnails
+  // instantly and taps always have a URL to open.
+  var kycUrlCache={};
+  function cachedSignedUrl(path){var e=kycUrlCache[path];if(e&&Date.now()-e.ts<3000000)return e.url;return null;}
+  function storeSignedUrl(path,url){kycUrlCache[path]={url:url,ts:Date.now()};}
   var showForgotPass=false;
   var forgotOtpSent="";
   var forgotPhone="";
@@ -860,8 +869,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       (function(img){
         var path=img.getAttribute("data-path");
         if(!path) return;
+        var cached=cachedSignedUrl(path);
+        if(cached){ img.src=cached; img.setAttribute("data-src",cached); return; }
         supabase.storage.from("kyc").createSignedUrl(path, 3600).then(function(res){
-          if(res.data&&res.data.signedUrl){ img.src=res.data.signedUrl; img.setAttribute("data-src",res.data.signedUrl); }
+          if(res.data&&res.data.signedUrl){ storeSignedUrl(path,res.data.signedUrl); img.src=res.data.signedUrl; img.setAttribute("data-src",res.data.signedUrl); }
         }).catch(function(){});
       })(imgs[i]);
     }
@@ -914,8 +925,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       (function(img){
         var path=img.getAttribute("data-path");
         if(!path) return;
+        var cached=cachedSignedUrl(path);
+        if(cached){ img.src=cached; img.setAttribute("data-src",cached); return; }
         supabase.storage.from("kyc").createSignedUrl(path, 3600).then(function(res){
-          if(res.data&&res.data.signedUrl){ img.src=res.data.signedUrl; img.setAttribute("data-src",res.data.signedUrl); }
+          if(res.data&&res.data.signedUrl){ storeSignedUrl(path,res.data.signedUrl); img.src=res.data.signedUrl; img.setAttribute("data-src",res.data.signedUrl); }
         }).catch(function(){});
       })(imgs[i]);
     }
@@ -2535,7 +2548,23 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     });
 
     document.querySelectorAll(".vphoto").forEach(function(img){
-      img.onclick=function(){viewPhotoUrl=img.getAttribute("data-src");render();};
+      img.onclick=function(){
+        var path=img.getAttribute("data-path");
+        // data-src first, then the in-memory cache, then a real https src.
+        // (Never fall back to a placeholder/data: src — proof thumbs start
+        // as a 1px transparent gif, which would open an empty viewer.)
+        var u=img.getAttribute("data-src")||(path?cachedSignedUrl(path):null);
+        if(!u){var s=img.getAttribute("src")||"";if(s.indexOf("http")===0)u=s;}
+        if(u){viewPhotoUrl=u;render();return;}
+        // URL not ready yet (signed URL still being fetched): fetch it now
+        // and open the viewer as soon as it arrives, instead of opening
+        // nothing and blanking the thumbnails with a re-render.
+        if(path&&supabase){
+          supabase.storage.from("kyc").createSignedUrl(path, 3600).then(function(res){
+            if(res.data&&res.data.signedUrl){storeSignedUrl(path,res.data.signedUrl);viewPhotoUrl=res.data.signedUrl;render();}
+          }).catch(function(){});
+        }
+      };
     });
     var closeViewPhoto=document.getElementById("closeViewPhoto");
     if(closeViewPhoto)closeViewPhoto.onclick=function(){viewPhotoUrl=null;render();};
