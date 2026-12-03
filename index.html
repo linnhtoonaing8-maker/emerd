@@ -343,6 +343,49 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     }catch(e){ return false; }
   }
 
+  // FIXED (Batch D, item 2): disputes + subscription requests now sync
+  // to Supabase — they used to live only in this phone's localStorage,
+  // so an admin on another device never saw them. Same upsert pattern
+  // as sbSaveOrder; returns true only if the row reached Supabase. If
+  // the tables do not exist yet (Part 3A not run), the upsert fails and
+  // the caller keeps the local copy and warns instead of pretending.
+  function mapDisputeRow(d){
+    return {
+      id:d.id, orderId:d.order_id||"", byId:d.by_id||"", byName:d.by_name||"",
+      byRole:d.by_role||"", message:d.message||"", status:d.status||"open",
+      createdAt:d.created_at||new Date().toISOString()
+    };
+  }
+  async function sbSaveDispute(d){
+    if(!supabase) return false;
+    try{
+      var res = await supabase.from("disputes").upsert({
+        id:d.id, order_id:d.orderId||null, by_id:d.byId||null, by_name:d.byName||null,
+        by_role:d.byRole||null, message:d.message||"", status:d.status||"open"
+      });
+      return !(res && res.error);
+    }catch(e){ return false; }
+  }
+  function mapSubReqRow(r){
+    return {
+      id:r.id, bikerId:r.biker_id||"", bikerName:r.biker_name||"",
+      codeId:r.code_id||"", amount:Number(r.amount)||0, last4:r.last4||"",
+      days:Number(r.days)||0, status:r.status||"pending",
+      createdAt:r.created_at||new Date().toISOString()
+    };
+  }
+  async function sbSaveSubReq(r){
+    if(!supabase) return false;
+    try{
+      var res = await supabase.from("subscription_requests").upsert({
+        id:r.id, biker_id:r.bikerId||null, biker_name:r.bikerName||null,
+        code_id:r.codeId||null, amount:r.amount||0, last4:r.last4||"",
+        days:r.days||0, status:r.status||"pending"
+      });
+      return !(res && res.error);
+    }catch(e){ return false; }
+  }
+
   var rtChannel = null;
   function mapOrderRow(o){
     return {
@@ -402,6 +445,82 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         saveOrders(merged);
       }
     }catch(e){ console.log("Sync orders err", e); }
+    // FIXED (Batch D, item 3): re-push anything that failed to upload
+    // before — order creation marks it unsynced instead of pretending.
+    retryUnsyncedOrders();
+  }
+  // FIXED (Batch D, item 2): pull disputes + subscription requests from
+  // Supabase after login, merged remote-wins over the local cache (same
+  // pattern as syncOrdersFromSupabase). Local-only rows are kept, and a
+  // row that reached Supabase clears any unsynced flag.
+  async function syncDisputesFromSupabase(){
+    if(!supabase)return;
+    try{
+      var r = await supabase.from("disputes").select("*").order("created_at",{ascending:false});
+      if(!r.error && Array.isArray(r.data)){
+        var mapped = r.data.map(mapDisputeRow);
+        var local = disputes();
+        var merged = mapped.map(function(sd){
+          var ld = local.find(function(x){return x.id===sd.id});
+          if(!ld) return sd;
+          var m = Object.assign({}, ld, sd);
+          delete m.unsynced;
+          return m;
+        });
+        local.forEach(function(ld){
+          if(!merged.some(function(m){return m.id===ld.id})) merged.push(ld);
+        });
+        saveDisputes(merged);
+      }
+    }catch(e){ console.log("Sync disputes err", e); }
+  }
+  async function syncSubReqsFromSupabase(){
+    if(!supabase)return;
+    try{
+      var r = await supabase.from("subscription_requests").select("*").order("created_at",{ascending:false});
+      if(!r.error && Array.isArray(r.data)){
+        var mapped = r.data.map(mapSubReqRow);
+        var local = subReqs();
+        var merged = mapped.map(function(sr){
+          var lr = local.find(function(x){return x.id===sr.id});
+          if(!lr) return sr;
+          var m = Object.assign({}, lr, sr);
+          delete m.unsynced;
+          return m;
+        });
+        local.forEach(function(lr){
+          if(!merged.some(function(m){return m.id===lr.id})) merged.push(lr);
+        });
+        saveSubReqs(merged);
+      }
+    }catch(e){ console.log("Sync subreqs err", e); }
+  }
+  // FIXED (Batch D, item 3): an order whose first push failed used to sit
+  // with an unsynced badge forever — nothing ever re-pushed it. This
+  // retries every unsynced order (and dispute / subscription request) via
+  // the normal save helpers. Called at the end of syncOrdersFromSupabase
+  // and once after login. A retry that still fails stays flagged and
+  // silent — no error spam.
+  async function retryUnsyncedOrders(){
+    if(!supabase) return;
+    var os=orders(), changed=false;
+    for(var i=0;i<os.length;i++){
+      if(!os[i].unsynced) continue;
+      try{ if(await sbSaveOrder(os[i])){ delete os[i].unsynced; changed=true; } }catch(e){}
+    }
+    if(changed) saveOrders(os);
+    var ds=disputes(), dc=false;
+    for(var j=0;j<ds.length;j++){
+      if(!ds[j].unsynced) continue;
+      try{ if(await sbSaveDispute(ds[j])){ delete ds[j].unsynced; dc=true; } }catch(e){}
+    }
+    if(dc) saveDisputes(ds);
+    var rs=subReqs(), rc=false;
+    for(var k=0;k<rs.length;k++){
+      if(!rs[k].unsynced) continue;
+      try{ if(await sbSaveSubReq(rs[k])){ delete rs[k].unsynced; rc=true; } }catch(e){}
+    }
+    if(rc) saveSubReqs(rs);
   }
   function mapUserRow(u){
     return {
@@ -1813,6 +1932,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           // only once at page load, while signed out, when RLS returns 0 rows.)
           await syncUsersFromSupabase();
           await syncOrdersFromSupabase();
+          // FIXED (Batch D, item 2): disputes + subscription requests are
+          // Supabase-backed now, so pull them in too.
+          await syncDisputesFromSupabase();
+          await syncSubReqsFromSupabase();
+          retryUnsyncedOrders();
           adoptRow(row);
           return;
         }
@@ -2032,6 +2156,20 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         // code_id would close that last gap.
         if(supabase){ try{ await syncUsersFromSupabase(); us=users(); }catch(e){} }
         var codeId=nextCodeId(reg.role,us);
+        // FIXED (Batch D, item 4): if the computed code is somehow already
+        // taken in the fresh list, bump the number until it is free. (The
+        // real guard is the new users_code_id_unique constraint in
+        // emerd-audit-fixes.sql Part 3B — this loop only covers the
+        // same-list case; two devices registering at the exact same moment
+        // are caught by the database instead, and registration then aborts
+        // with an error instead of creating a duplicate code.)
+        var codeGuard=0;
+        while(us.some(function(x){return x.codeId===codeId}) && codeGuard<100){
+          codeGuard++;
+          var cm=/^(SHP-|BKR-)(\d+)$/.exec(codeId);
+          if(!cm) break;
+          codeId=cm[1]+String(Number(cm[2])+1).padStart(3,"0");
+        }
         var newId=(reg.role==="shop"?"shop_":"biker_")+Date.now()+"_"+randSuffix();
         // FIXED: KYC photos are uploaded to private Supabase Storage, not stored as base64.
         var nrcPath="", selfiePath="";
@@ -2222,9 +2360,24 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     };
 
     document.querySelectorAll(".bsc").forEach(function(b){
-      b.onclick=function(){
+      // FIXED (Batch D leftover): shop order-cancel used to push the status
+      // fire-and-forget — a failed push looked successful and the next sync
+      // silently revived the order. Now the push is awaited; on failure the
+      // local status is restored and an error is shown.
+      b.onclick=async function(){
         var os=orders(),o=os.find(function(x){return x.id===b.getAttribute("data-id")});
-        if(o&&o.status==="pending"){o.status="cancelled";saveOrders(os);if(supabase){supabase.from("orders").update({status:"cancelled"}).eq("id",o.id).then(function(){}).catch(function(){});}showMsg("အော်ဒါ "+o.id+" ကို ပယ်ဖျက်ပြီးပါပြီ")}
+        if(o&&o.status==="pending"){
+          var oldStatus=o.status;o.status="cancelled";saveOrders(os);
+          var ok=true;
+          if(supabase){
+            try{
+              var res=await supabase.from("orders").update({status:"cancelled"}).eq("id",o.id);
+              if(res&&res.error)ok=false;
+            }catch(e){ok=false;}
+          }
+          if(ok){showMsg("အော်ဒါ "+o.id+" ကို ပယ်ဖျက်ပြီးပါပြီ");render();}
+          else{o.status=oldStatus;saveOrders(os);showMsg("Order ပယ်ဖျက်ရာတွင် အမှားရှိနေသည် — ထပ်ကြိုးစားပါ",true);render();}
+        }
       };
     });
 
@@ -2262,16 +2415,23 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if(goSub)goSub.onclick=function(){bikerTab="sub";render()};
 
     var submitSubReq=document.getElementById("submitSubReq");
-    if(submitSubReq)submitSubReq.onclick=function(){
+    if(submitSubReq)submitSubReq.onclick=async function(){
       var u=cur();
       var amt=Number(document.getElementById("subAmt").value)||0;
       var last4=(document.getElementById("subLast4").value||"").trim();
       var days=Number(document.getElementById("subType").value)||7;
       if(amt<=0||last4.length!==4){showMsg("ငွေပမာဏ နှင့် နောက်ဆုံး ၄ လုံး မှန်ကန်စွာ ထည့်ပါ",true);return;}
       var reqs=subReqs();
-      reqs.unshift({id:"SR"+Date.now(),bikerId:u.id,bikerName:u.name,codeId:u.codeId,amount:amt,last4:last4,days:days,status:"pending",createdAt:new Date().toISOString()});
+      // FIXED (Batch D, item 2): push the request to Supabase too — it
+      // used to live only in this phone's localStorage, so the admin
+      // never saw it.
+      var nr={id:"SR"+Date.now(),bikerId:u.id,bikerName:u.name,codeId:u.codeId,amount:amt,last4:last4,days:days,status:"pending",createdAt:new Date().toISOString()};
+      reqs.unshift(nr);
       saveSubReqs(reqs);
-      showMsg("သက်တမ်းတိုး တောင်းဆိုမှု တင်ပြီးပါပြီ။ Admin အတည်ပြုစောင့်ပါ။");
+      var reqOk=await sbSaveSubReq(nr);
+      if(!reqOk){nr.unsynced=true;saveSubReqs(reqs);}
+      if(reqOk)showMsg("သက်တမ်းတိုး တောင်းဆိုမှု တင်ပြီးပါပြီ။ Admin အတည်ပြုစောင့်ပါ။");
+      else showMsg("တောင်းဆိုမှုကို ဖုန်းထဲမှာ သိမ်းပြီးပါပြီ — ဒါပေမဲ့ Supabase သို့ မပို့နိုင်သေးပါ။",true);
       bikerTab="sub";
     };
 
@@ -2554,17 +2714,31 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     };
 
     var dVerify=document.querySelector(".dVerify");
-    if(dVerify)dVerify.onclick=function(){
+    if(dVerify)dVerify.onclick=async function(){
       var uid=dVerify.getAttribute("data-id");
       var us=users();var idx=us.findIndex(function(x){return x.id===uid});
-      if(idx>=0){us[idx].isVerified=true;saveUsers(us);if(supabase){supabase.from("users").update({is_verified:true}).eq("id",uid).then(function(){}).catch(function(){});}showMsg("["+(us[idx].codeId||uid)+"] ကို KYC Verify လုပ်ပြီးပါပြီ");}
+      if(idx<0)return;
+      // FIXED (Batch D, item 1): push through sbSaveUser and revert on
+      // failure — the old fire-and-forget update could fail silently and
+      // the next sync would undo the Verify without telling the admin.
+      // (RLS + the Part 1B trigger let an admin change is_verified.)
+      us[idx].isVerified=true;saveUsers(us);
+      var ok=await sbSaveUser(us[idx]);
+      if(ok){showMsg("["+(us[idx].codeId||uid)+"] ကို KYC Verify လုပ်ပြီးပါပြီ");}
+      else{us[idx].isVerified=false;saveUsers(us);showMsg("Supabase သို့ မပို့နိုင်ပါ — Verify မအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
     };
 
     var dTrust=document.querySelector(".dTrust");
-    if(dTrust)dTrust.onclick=function(){
+    if(dTrust)dTrust.onclick=async function(){
       var uid=dTrust.getAttribute("data-id");
       var us=users();var idx=us.findIndex(function(x){return x.id===uid});
-      if(idx>=0){us[idx].tier="trusted";saveUsers(us);if(supabase){supabase.from("users").update({tier:"trusted"}).eq("id",uid).then(function(){}).catch(function(){});}showMsg("["+(us[idx].codeId||uid)+"] ကို Trusted ပြောင်းပြီးပါပြီ");}
+      if(idx<0)return;
+      // FIXED (Batch D, item 1): sbSaveUser + revert on failure (see dVerify).
+      var oldTier=us[idx].tier;
+      us[idx].tier="trusted";saveUsers(us);
+      var ok=await sbSaveUser(us[idx]);
+      if(ok){showMsg("["+(us[idx].codeId||uid)+"] ကို Trusted ပြောင်းပြီးပါပြီ");}
+      else{us[idx].tier=oldTier;saveUsers(us);showMsg("Supabase သို့ မပို့နိုင်ပါ — Trusted ပြောင်းမအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
     };
 
     var dTopup=document.querySelector(".dTopup");
@@ -2581,14 +2755,16 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     };
 
     var dSusp=document.querySelector(".dSusp");
-    if(dSusp)dSusp.onclick=function(){
+    if(dSusp)dSusp.onclick=async function(){
       var uid=dSusp.getAttribute("data-id");
       var us=users();var idx=us.findIndex(function(x){return x.id===uid});
-      if(idx>=0){
-        us[idx].isSuspended=!us[idx].isSuspended;saveUsers(us);
-        if(supabase){supabase.from("users").update({is_suspended:us[idx].isSuspended}).eq("id",uid).then(function(){}).catch(function(){});}
-        showMsg("["+(us[idx].codeId||uid)+"] ကို "+(us[idx].isSuspended?"Suspend လုပ်ပြီး":"ပြန်ဖွင့်ပြီး")+"ပါပြီ");
-      }
+      if(idx<0)return;
+      // FIXED (Batch D, item 1): sbSaveUser + revert on failure (see dVerify).
+      var newVal=!us[idx].isSuspended;
+      us[idx].isSuspended=newVal;saveUsers(us);
+      var ok=await sbSaveUser(us[idx]);
+      if(ok){showMsg("["+(us[idx].codeId||uid)+"] ကို "+(newVal?"Suspend လုပ်ပြီး":"ပြန်ဖွင့်ပြီး")+"ပါပြီ");}
+      else{us[idx].isSuspended=!newVal;saveUsers(us);showMsg("Supabase သို့ မပို့နိုင်ပါ — ထပ်ကြိုးစားပါ။",true);}
     };
 
     document.querySelectorAll(".bbc").forEach(function(b){
@@ -2613,24 +2789,37 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     });
 
     document.querySelectorAll(".openDisp").forEach(function(b){
-      b.onclick=function(){
+      b.onclick=async function(){
         var oid=b.getAttribute("data-id");
         var msg=prompt("Dispute အကြောင်းအရာ ရေးပါ");
         if(!msg||!msg.trim())return;
         var u=cur();
         var ds=disputes();
-        ds.unshift({id:"DSP"+Date.now()+randSuffix().toUpperCase(),orderId:oid,byId:u.id,byName:u.name,byRole:u.role,message:msg.trim(),status:"open",createdAt:new Date().toISOString()});
+        // FIXED (Batch D, item 2): push the dispute to Supabase too — it
+        // used to live only in this phone's localStorage, so the admin on
+        // another device never saw it.
+        var nd={id:"DSP"+Date.now()+randSuffix().toUpperCase(),orderId:oid,byId:u.id,byName:u.name,byRole:u.role,message:msg.trim(),status:"open",createdAt:new Date().toISOString()};
+        ds.unshift(nd);
         saveDisputes(ds);
+        var dispOk=await sbSaveDispute(nd);
+        if(!dispOk){nd.unsynced=true;saveDisputes(ds);}
         addNotif("admin","Dispute အသစ်",oid+" အတွက် Dispute တင်ထားပါသည်",oid);
-        showMsg("Dispute တင်ပြီးပါပြီ");
+        if(dispOk)showMsg("Dispute တင်ပြီးပါပြီ");
+        else showMsg("Dispute ကို ဖုန်းထဲမှာ သိမ်းပြီးပါပြီ — ဒါပေမဲ့ Supabase သို့ မပို့နိုင်သေးပါ။",true);
       };
     });
     document.querySelectorAll(".resolveDisp").forEach(function(b){
-      b.onclick=function(){
+      b.onclick=async function(){
         var did=b.getAttribute("data-id");
         var ds=disputes();
         var d=ds.find(function(x){return x.id===did});
-        if(d){d.status="resolved";saveDisputes(ds);showMsg("Dispute ဖြေရှင်းပြီးပါပြီ");}
+        if(!d)return;
+        // FIXED (Batch D, item 2): push the resolve to Supabase + revert
+        // on failure, or the next sync would reopen the dispute silently.
+        d.status="resolved";saveDisputes(ds);
+        var ok=await sbSaveDispute(d);
+        if(ok){showMsg("Dispute ဖြေရှင်းပြီးပါပြီ");}
+        else{d.status="open";saveDisputes(ds);showMsg("Supabase သို့ မပို့နိုင်ပါ — Dispute ဖြေရှင်းမှု မအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
       };
     });
 
@@ -2680,21 +2869,37 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     });
 
     document.querySelectorAll(".bt").forEach(function(b){
-      b.onclick=function(){
+      b.onclick=async function(){
         var us=users();var s=us.find(function(x){return x.id===b.getAttribute("data-id")});
-        if(s){s.tier="trusted";saveUsers(us);if(supabase){supabase.from("users").update({tier:"trusted"}).eq("id",s.id).then(function(){}).catch(function(){});}showMsg(s.shopName+" ကို Trusted လုပ်ပြီးပါပြီ")}
+        if(!s)return;
+        // FIXED (Batch D, item 1): sbSaveUser + revert on failure (see dVerify).
+        var oldTier=s.tier;
+        s.tier="trusted";saveUsers(us);
+        var ok=await sbSaveUser(s);
+        if(ok){showMsg(s.shopName+" ကို Trusted လုပ်ပြီးပါပြီ");}
+        else{s.tier=oldTier;saveUsers(us);showMsg("Supabase သို့ မပို့နိုင်ပါ — Trusted ပြောင်းမအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
       };
     });
     document.querySelectorAll(".bvs").forEach(function(b){
-      b.onclick=function(){
+      b.onclick=async function(){
         var us=users();var s=us.find(function(x){return x.id===b.getAttribute("data-id")});
-        if(s){s.isVerified=true;saveUsers(us);if(supabase){supabase.from("users").update({is_verified:true}).eq("id",s.id).then(function(){}).catch(function(){});}showMsg(s.shopName+" KYC ကို Verify လုပ်ပြီးပါပြီ")}
+        if(!s)return;
+        // FIXED (Batch D, item 1): sbSaveUser + revert on failure (see dVerify).
+        s.isVerified=true;saveUsers(us);
+        var ok=await sbSaveUser(s);
+        if(ok){showMsg(s.shopName+" KYC ကို Verify လုပ်ပြီးပါပြီ");}
+        else{s.isVerified=false;saveUsers(us);showMsg("Supabase သို့ မပို့နိုင်ပါ — Verify မအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
       };
     });
     document.querySelectorAll(".bv").forEach(function(b){
-      b.onclick=function(){
+      b.onclick=async function(){
         var us=users();var bk=us.find(function(x){return x.id===b.getAttribute("data-id")});
-        if(bk){bk.isVerified=true;saveUsers(us);if(supabase){supabase.from("users").update({is_verified:true}).eq("id",bk.id).then(function(){}).catch(function(){});}showMsg(bk.name+" KYC ကို Verify လုပ်ပြီးပါပြီ")}
+        if(!bk)return;
+        // FIXED (Batch D, item 1): sbSaveUser + revert on failure (see dVerify).
+        bk.isVerified=true;saveUsers(us);
+        var ok=await sbSaveUser(bk);
+        if(ok){showMsg(bk.name+" KYC ကို Verify လုပ်ပြီးပါပြီ");}
+        else{bk.isVerified=false;saveUsers(us);showMsg("Supabase သို့ မပို့နိုင်ပါ — Verify မအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
       };
     });
     document.querySelectorAll(".bat").forEach(function(b){
@@ -2712,7 +2917,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     });
 
     document.querySelectorAll(".approveSub").forEach(function(b){
-      b.onclick=function(){
+      b.onclick=async function(){
         var rid=b.getAttribute("data-id");
         var reqs=subReqs();
         var r=reqs.find(function(x){return x.id===rid});
@@ -2721,21 +2926,36 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         saveSubReqs(reqs);
         var us=users();
         var bk=us.find(function(x){return x.id===r.bikerId});
+        var oldExpiry=bk?bk.subExpiry:0;
         if(bk){
           var base=isSubActive(bk)?bk.subExpiry:Date.now();
           bk.subExpiry=base + r.days * DAY;
           saveUsers(us);
-          if(supabase){supabase.from("users").update({sub_expiry:bk.subExpiry}).eq("id",bk.id).then(function(){}).catch(function(){});}
         }
-        showMsg(r.bikerName+" ၏ Subscription "+r.days+" ရက် တိုးပြီးပါပြီ");
+        // FIXED (Batch D, item 2): push the approval AND the biker's new
+        // subExpiry through the checked save helpers — both used to be
+        // fire-and-forget, so a failed push silently reverted on sync.
+        var reqOk=await sbSaveSubReq(r);
+        var userOk=bk?await sbSaveUser(bk):true;
+        if(reqOk&&userOk){showMsg(r.bikerName+" ၏ Subscription "+r.days+" ရက် တိုးပြီးပါပြီ");}
+        else{
+          r.status="pending";saveSubReqs(reqs);
+          if(bk){bk.subExpiry=oldExpiry;saveUsers(us);}
+          showMsg("Supabase သို့ မပို့နိုင်ပါ — Subscription တိုးမှု မအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);
+        }
       };
     });
     document.querySelectorAll(".rejectSub").forEach(function(b){
-      b.onclick=function(){
+      b.onclick=async function(){
         var rid=b.getAttribute("data-id");
         var reqs=subReqs();
         var r=reqs.find(function(x){return x.id===rid});
-        if(r){r.status="rejected";saveSubReqs(reqs);showMsg("ငြင်းပယ်ပြီးပါပြီ");}
+        if(!r)return;
+        // FIXED (Batch D, item 2): push the rejection + revert on failure.
+        r.status="rejected";saveSubReqs(reqs);
+        var ok=await sbSaveSubReq(r);
+        if(ok){showMsg("ငြင်းပယ်ပြီးပါပြီ");}
+        else{r.status="pending";saveSubReqs(reqs);showMsg("Supabase သို့ မပို့နိုင်ပါ — ငြင်းပယ်မှု မအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
       };
     });
   }
@@ -2776,7 +2996,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   restoreAuthSession().then(function(){
     render();
     initRealtime();
-    Promise.all([syncUsersFromSupabase(), syncOrdersFromSupabase(), syncNotifsFromSupabase()]).then(function(){
+    Promise.all([syncUsersFromSupabase(), syncOrdersFromSupabase(), syncNotifsFromSupabase(), syncDisputesFromSupabase(), syncSubReqsFromSupabase()]).then(function(){
       if(!proofModal && !viewPhotoUrl && !detailUserId && !showForgotPass && !showChangePass && !recoveryMode) render();
     });
   });
