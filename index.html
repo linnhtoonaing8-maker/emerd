@@ -72,6 +72,29 @@ label{display:block;font-size:13px;font-weight:500;margin-bottom:4px;color:#3741
 .login-card{background:#fff;border-radius:20px;padding:24px 20px;width:100%;max-width:440px;box-shadow:0 8px 30px rgba(0,0,0,.1)}
 .login-card h1{text-align:center;font-size:22px;font-weight:700}
 .login-card .sub{text-align:center;color:#6b7280;font-size:13px;margin:4px 0 18px}
+/* Glassmorphism login — TikTok @CodeArry design (login form only) */
+.login-wrap.glass-login{background:linear-gradient(180deg,#0f766e 0%,#14b8a6 55%,#2dd4bf 100%);position:relative;overflow:hidden}
+.login-wrap.glass-login::before{content:"";position:absolute;width:320px;height:320px;border-radius:50%;background:rgba(255,255,255,.14);top:-90px;left:-90px;pointer-events:none}
+.login-wrap.glass-login::after{content:"";position:absolute;width:400px;height:400px;border-radius:50%;background:rgba(255,255,255,.10);bottom:-150px;right:-110px;pointer-events:none}
+.glass-login .login-card{position:relative;z-index:1;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);border-radius:24px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 8px 32px rgba(0,0,0,.25);color:#fff}
+.glass-login .login-card h1{color:#fff}
+.glass-login .login-card .sub{color:rgba(255,255,255,.85)}
+.glass-login .login-card h2{color:#fff}
+.glass-login .login-card label{color:#fff}
+.glass-login .login-card input{background:rgba(255,255,255,.22);border:1.5px solid rgba(255,255,255,.45);color:#fff}
+.glass-login .login-card input::placeholder{color:rgba(255,255,255,.7)}
+.glass-login .login-card input:focus{border-color:rgba(255,255,255,.95)}
+.glass-login .login-card .btn-blue{background:#32CDD5}
+.glass-login .login-card .btn-blue:active{background:#2bb8c0}
+.glass-login .glass-note{color:rgba(255,255,255,.88)}
+.glass-login .glass-link{color:#fff}
+.glass-login .glass-secondary{background:rgba(255,255,255,.20);border:1.5px solid rgba(255,255,255,.55);color:#fff}
+.glass-login .glass-secondary:active{background:rgba(255,255,255,.32)}
+.pw-wrap{position:relative}
+.pw-wrap input{padding-right:46px}
+.pw-toggle{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;font-size:16px;padding:6px 8px;color:#374151}
+.glass-login .pw-toggle{color:#fff}
+.modal-card p{overflow-wrap:break-word;word-break:break-word}
 .order-row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 .order-info{flex:1;min-width:0}
 .order-info p{font-size:13px;color:#4b5563;margin-top:3px;word-break:break-word}
@@ -750,13 +773,13 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     }else if(forgotOtpStatus==="sent"){
       statusBanner='<div class="otp-box" id="fpStatusBanner" style="margin-bottom:10px">✅ <b>'+forgotOtpSentTo+'</b> သို့ reset link ပို့ပြီးပါပြီ။ Gmail Inbox / Spam ထဲက link ကို နှိပ်ပြီး စကားဝှက်အသစ် ထားပါ။</div>';
     }else if(forgotOtpStatus==="error"){
-      statusBanner='<div class="msg msg-err" id="fpStatusBanner" style="margin-bottom:10px">❌ Reset link ပို့၍ မရပါ။ Gmail နဲ့ Supabase Redirect URL ကို စစ်ပါ။</div>';
+      statusBanner='<div class="msg msg-err" id="fpStatusBanner" style="margin-bottom:10px">❌ Reset link ပို့၍ မရပါ။ Gmail လိပ်စာ မှန်မမှန် စစ်ပြီး ထပ်ကြိုးစားပါ။</div>';
     }
     return '<div class="modal-backdrop" id="forgotBackdrop"><div class="modal-card">'+
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">'+
       '<h3 style="font-weight:700;font-size:16px">🔑 စကားဝှက် ပြန်လည်သတ်မှတ်ရန်</h3>'+
       '<button class="btn-sm btn-gray" id="closeForgot">✕</button></div>'+
-      '<p style="font-size:12px;color:#4b5563;margin-bottom:10px">ဖုန်းနံပါတ်နဲ့ Gmail ကိုက်ရင် Supabase က reset link ပို့ပါမယ်။ စကားဝှက်အသစ်ကို app က တိုက်ရိုက်မသိမ်းပါ။</p>'+
+      '<p style="font-size:12px;color:#4b5563;margin-bottom:10px">ဖုန်းနံပါတ်နဲ့ Gmail ကိုက်ရင် reset link ပို့ပါမယ်။ စကားဝှက်အသစ်ကို app က တိုက်ရိုက်မသိမ်းပါ။</p>'+
       statusBanner+
       '<div class="form-group"><label>ဖုန်းနံပါတ် *</label><input id="fpPhone" type="text" value="'+forgotPhone+'" placeholder="09xxxxxxxxx" autocomplete="off"></div>'+
       '<div class="form-group"><label>Gmail လိပ်စာ *</label><input id="fpEmail" type="email" value="'+forgotEmail+'" placeholder="name@gmail.com" autocomplete="off"></div>'+
@@ -912,17 +935,18 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   }
 
   function rLogin(){
-    return '<div class="login-wrap"><div class="login-card">'+
-      '<h1 style="color:#0D9488">EmerD</h1><p class="sub">Emergency Delivery · Yangon</p>'+
-      '<div class="form-group"><label>ဖုန်းနံပါတ်</label><input id="lp" type="text" placeholder="09xxxxxxxxx"></div>'+
-      '<div class="form-group"><label>စကားဝှက်</label><input id="lw" type="password" placeholder="••••••••"></div>'+
+    return '<div class="login-wrap glass-login"><div class="login-card">'+
+      '<h1>EmerD</h1><p class="sub">Emergency Delivery · Yangon</p>'+
+      '<h2 style="text-align:center;font-size:18px;font-weight:700;margin-bottom:16px">အကောင့်ဝင်ရန်</h2>'+
+      '<div class="form-group"><label for="lp">ဖုန်းနံပါတ်</label><input id="lp" type="text" placeholder="09xxxxxxxxx" inputmode="tel" autocomplete="tel"></div>'+
+      '<div class="form-group"><label for="lw">စကားဝှက်</label><div class="pw-wrap"><input id="lw" type="password" placeholder="••••••••" autocomplete="current-password"><button type="button" class="pw-toggle" id="togglePw" aria-label="စကားဝှက်ပြရန်">👁️</button></div></div>'+
       '<div id="le" class="msg msg-err hidden"></div>'+
       '<button class="btn btn-blue" id="bl" style="margin-top:8px">ဝင်ရောက်ရန်</button>'+
-      '<p style="text-align:center;font-size:11px;color:#6b7280;margin-top:8px">စကားဝှက်ကို Supabase Auth မှာ hash လုပ်ပြီး သိမ်းသည်။ Database ထဲမှာ မထားပါ။ Admin မမြင်နိုင်ပါ။</p>'+
-      '<p style="text-align:right;margin-top:6px"><button type="button" id="openForgotPass" style="background:none;color:#dc2626;font-size:12px;text-decoration:underline">🔑 စကားဝှက် မေ့နေပါသလား?</button></p>'+
+      '<p class="glass-note" style="text-align:center;font-size:11px;margin-top:10px">🔒 စကားဝှက်ကို လုံခြုံစွာ သိမ်းဆည်းထားသည်။ Admin အပါအဝင် မည်သူမှ မြင်၍မရပါ။</p>'+
+      '<p style="text-align:right;margin-top:6px"><button type="button" id="openForgotPass" class="glass-link" style="background:none;font-size:12px;text-decoration:underline">🔑 စကားဝှက် မေ့နေပါသလား?</button></p>'+
       '<div id="loginStatus" style="margin-top:8px;font-size:12px;color:#dc2626;text-align:center"></div>'+
-      '<button class="btn btn-green" id="goReg" style="margin-top:8px;background:#059669">+ အကောင့်အသစ် ဖွင့်ရန် (Shop / Biker)</button>'+
-      '<p style="text-align:center;margin-top:10px"><button type="button" id="openTerms" style="background:none;color:#2563eb;font-size:12px;text-decoration:underline">📜 စည်းမျဉ်းစည်းကမ်းများ ဖတ်ရန်</button></p>'+
+      '<button class="btn glass-secondary" id="goReg" style="margin-top:8px">+ အကောင့်အသစ် ဖွင့်ရန် (Shop / Biker)</button>'+
+      '<p style="text-align:center;margin-top:10px"><button type="button" id="openTerms" class="glass-link" style="background:none;font-size:12px;text-decoration:underline">📜 စည်းမျဉ်းစည်းကမ်းများ ဖတ်ရန်</button></p>'+
       '</div></div>';
   }
 
@@ -1452,6 +1476,13 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
   function bind(){
     var bl=document.getElementById("bl");
+    var tp=document.getElementById("togglePw");
+    if(tp)tp.onclick=function(){
+      var w=document.getElementById("lw");
+      if(!w)return;
+      if(w.type==="password"){w.type="text";tp.textContent="🙈";tp.setAttribute("aria-label","စကားဝှက်ဖျောက်ရန်");}
+      else{w.type="password";tp.textContent="👁️";tp.setAttribute("aria-label","စကားဝှက်ပြရန်");}
+    };
     if(bl)bl.onclick=async function(){
       var p=document.getElementById("lp").value.trim(),w=document.getElementById("lw").value;
       if(!supabase){
