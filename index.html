@@ -126,6 +126,7 @@ label{display:block;font-size:13px;font-weight:500;margin-bottom:4px;color:#3741
 .sub-exp{background:#fef2f2;color:#991b1b;border:1px solid #fecaca}
 .map-wrap{border:1px solid #d1d5db;border-radius:12px;overflow:hidden;margin-bottom:10px;background:#e5e7eb}
 #mapBox{width:100%;height:260px;z-index:1}
+#trackMapBox,#routeMapBox{width:100%;height:320px;z-index:1}
 .pin-mode-bar{display:flex;gap:6px;margin-bottom:8px}
 .pin-btn{flex:1;padding:8px;border-radius:8px;font-size:12px;font-weight:600;border:1px solid #d1d5db;background:#fff;color:#374151}
 .pin-btn.active-pu{background:#dcfce7;border-color:#16a34a;color:#166534}
@@ -321,7 +322,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       shop_phone:o.shopPhone||null, shop_owner_name:o.shopOwnerName||null,
       accepted_at:o.acceptedAt||null, picked_up_at:o.pickedUpAt||null,
       delivered_at:o.deliveredAt||null,
-      pickup_photo_path:o.pickupPhotoPath||null, delivery_photo_path:o.deliveryPhotoPath||null
+      pickup_photo_path:o.pickupPhotoPath||null, delivery_photo_path:o.deliveryPhotoPath||null,
+      biker_lat:(o.bikerLat!=null?o.bikerLat:null), biker_lng:(o.bikerLng!=null?o.bikerLng:null),
+      biker_loc_at:o.bikerLocAt||null
     };
     try{
       var res = await supabase.from("orders").upsert(row);
@@ -399,7 +402,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       doLat:(o.do_lat==null?null:Number(o.do_lat)), doLng:(o.do_lng==null?null:Number(o.do_lng)),
       shopPhone:o.shop_phone||"", shopOwnerName:o.shop_owner_name||"",
       acceptedAt:o.accepted_at||"", pickedUpAt:o.picked_up_at||"", deliveredAt:o.delivered_at||"",
-      pickupPhotoPath:o.pickup_photo_path||"", deliveryPhotoPath:o.delivery_photo_path||""
+      pickupPhotoPath:o.pickup_photo_path||"", deliveryPhotoPath:o.delivery_photo_path||"",
+      bikerLat:(o.biker_lat==null?null:Number(o.biker_lat)), bikerLng:(o.biker_lng==null?null:Number(o.biker_lng)),
+      bikerLocAt:o.biker_loc_at||""
     };
   }
   // FIXED (M5): merge a remote order row over the local copy, but keep the
@@ -422,6 +427,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if(!m.deliveryPhotoPath&&lo.deliveryPhotoPath)m.deliveryPhotoPath=lo.deliveryPhotoPath;
     if(!m.pickupPhoto&&lo.pickupPhoto)m.pickupPhoto=lo.pickupPhoto;
     if(!m.deliveryPhoto&&lo.deliveryPhoto)m.deliveryPhoto=lo.deliveryPhoto;
+    if(m.bikerLat==null&&lo.bikerLat!=null)m.bikerLat=lo.bikerLat;
+    if(m.bikerLng==null&&lo.bikerLng!=null)m.bikerLng=lo.bikerLng;
+    if(!m.bikerLocAt&&lo.bikerLocAt)m.bikerLocAt=lo.bikerLocAt;
     delete m.unsynced;
     return m;
   }
@@ -623,7 +631,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
             else os2.unshift(incoming);
             saveOrders(os2);
           }
-          if(!proofModal && !viewPhotoUrl && !detailUserId) render();
+          if(trackOrderId){
+            var tOrd=orders().find(function(x){return x.id===trackOrderId});
+            if(tOrd)updateTrackMarker(tOrd);
+          }else if(!proofModal && !viewPhotoUrl && !detailUserId && !routeOrderId) render();
         })
         .on("postgres_changes", {event:"INSERT", schema:"public", table:"notifications"}, function(payload){
           if(payload.new){
@@ -692,6 +703,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   var detailUserId=null;
   var pinMode="dropoff";
   var mapInst=null,puMarker=null,doMarker=null,routeLine=null;
+  // Location (live tracking + route view + shop auto-GPS).
+  var trackOrderId=null,routeOrderId=null;
+  var trackMapInst=null,trackBikerMarker=null,trackMapFor=null,trackRouteLine=null;
+  var routeMapInst=null,routeBikerMarker=null,routeMapFor=null,routeLine2=null;
+  var liveWatchId=null,liveLoc=null,livePushTimer=null,livePushPaused=false,lastPushAt=0,lastPushLatLng=null;
+  var formAutoGpsDone=false,formGpsNote="";
 
 
   // FIXED (M1): OTP resend-cooldown state must live at module scope. It used
@@ -1228,6 +1245,25 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         '<button class="btn btn-blue" id="closeViewPhoto" style="margin-top:12px">ပိတ်ရန်</button>'+
         '</div></div>';
     }
+    if(trackOrderId){
+      var tOrd=orders().find(function(x){return x.id===trackOrderId});
+      h+='<div class="modal-backdrop" id="trackBackdrop"><div class="modal-card" style="text-align:left;max-width:520px">'+
+        '<h3 style="font-weight:700;font-size:15px;margin-bottom:4px">📍 Live ခြေရာခံခြင်း — '+(tOrd?escapeHtml(tOrd.id):"")+'</h3>'+
+        '<p id="trackLiveLabel" style="font-size:12px;color:#6b7280;margin-bottom:8px">'+(tOrd?("Biker: "+escapeHtml(tOrd.bikerName||"—")+" · "+sl(tOrd.status)):"")+'</p>'+
+        '<div class="map-wrap"><div id="trackMapBox" style="height:320px"></div></div>'+
+        '<p id="trackLiveAge" style="font-size:12px;color:#6b7280;margin-top:8px"></p>'+
+        '<button class="btn btn-blue" id="closeTrackMap" style="margin-top:12px">ပိတ်ရန်</button>'+
+        '</div></div>';
+    }
+    if(routeOrderId){
+      var rOrd=orders().find(function(x){return x.id===routeOrderId});
+      h+='<div class="modal-backdrop" id="routeBackdrop"><div class="modal-card" style="text-align:left;max-width:520px">'+
+        '<h3 style="font-weight:700;font-size:15px;margin-bottom:4px">🗺️ လမ်းကြောင်း — '+(rOrd?escapeHtml(rOrd.id):"")+'</h3>'+
+        '<p style="font-size:12px;color:#6b7280;margin-bottom:8px">'+(rOrd?("🏪 "+escapeHtml(rOrd.pickupTownship)+" → 📍 "+escapeHtml(rOrd.dropoffTownship)):"")+'</p>'+
+        '<div class="map-wrap"><div id="routeMapBox" style="height:320px"></div></div>'+
+        '<button class="btn btn-blue" id="closeRouteMap" style="margin-top:12px">ပိတ်ရန်</button>'+
+        '</div></div>';
+    }
     h+=rDetailModal();
     h+=rForgotModal();
     h+=rChangePassModal();
@@ -1249,6 +1285,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     resolveKycPhotos();
     resolveProofPhotos();
     if(u&&u.role==="shop"&&shopTab==="form"&&!proofModal&&!viewPhotoUrl&&!detailUserId)initMap();
+    if(trackOrderId)initTrackMap();
+    if(routeOrderId)initRouteMap();
+    manageLivePush();
   }
 
 
@@ -1490,7 +1529,182 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       }
     });
 
+    // Auto-GPS (shop): when the order form opens, read the shop's current
+    // GPS once. If it is near the saved shop location, snap the pickup pin
+    // to it (more accurate than the saved pin). If the owner is far from
+    // the shop, keep the saved pin and show a note — the pickup must stay
+    // at the shop, not wherever the owner happens to be.
+    if(!formAutoGpsDone){
+      formAutoGpsDone=true;
+      try{
+        var su=cur();
+        if(navigator.geolocation&&su&&su.lat&&su.lng){
+          navigator.geolocation.getCurrentPosition(function(pos){
+            var lat=pos.coords.latitude,lng=pos.coords.longitude;
+            if(calcRoadKm(lat,lng,su.lat,su.lng)<=1.5){
+              form.puLat=lat;form.puLng=lng;
+              if(puMarker)puMarker.setLatLng([lat,lng]);
+              if(mapInst)mapInst.setView([lat,lng],14);
+              syncFromPins("pickup");
+            }else{
+              formGpsNote="📍 သင် အခု ဆိုင်နဲ့ "+calcRoadKm(lat,lng,su.lat,su.lng)+" km ကွာနေတယ် — Pickup pin ကို ဆိုင်နေရာအတိုင်း ထားထားပါတယ်။";
+              var gn=document.getElementById("gpsNote");
+              if(gn)gn.textContent=formGpsNote;
+            }
+          },function(){},{timeout:6000,maximumAge:30000});
+        }
+      }catch(e){}
+    }
     setTimeout(function(){if(mapInst)mapInst.invalidateSize()},200);
+  }
+
+  // Location: live tracking (shop watches the biker) + route view
+  // (biker sees the road to the next stop) + live push (biker sends
+  // their position while an order is active). The push only runs while
+  // the app is open and an order is active — a plain web page cannot
+  // track in the background, and nothing is sent when idle.
+  function activeBikerOrders(){
+    var u=cur();
+    if(!u||u.role!=="biker")return [];
+    return orders().filter(function(o){
+      return o.bikerId===u.id&&(o.status==="accepted"||o.status==="arrived_shop"||o.status==="picked_up");
+    });
+  }
+  function liveAgeText(ts){
+    if(!ts)return "";
+    var s=Math.max(0,Math.round((Date.now()-new Date(ts).getTime())/1000));
+    if(s<60)return "⏱️ Biker တည်နေရာ: "+s+" စက္ကန့်အကြာက";
+    return "⏱️ Biker တည်နေရာ: "+Math.floor(s/60)+" မိနစ်အကြာက";
+  }
+  function pushLiveLoc(){
+    var u=cur();
+    if(!u||u.role!=="biker"||!liveLoc||livePushPaused)return;
+    var act=activeBikerOrders();
+    if(!act.length)return;
+    var now=new Date().toISOString();
+    lastPushAt=Date.now();lastPushLatLng={lat:liveLoc.lat,lng:liveLoc.lng};
+    act.forEach(function(o){
+      o.bikerLat=liveLoc.lat;o.bikerLng=liveLoc.lng;o.bikerLocAt=now;
+      if(supabase){
+        try{
+          supabase.from("orders").update({biker_lat:liveLoc.lat,biker_lng:liveLoc.lng,biker_loc_at:now}).eq("id",o.id).then(function(){},function(){});
+        }catch(e){}
+      }
+    });
+    saveOrders(orders());
+  }
+  function manageLivePush(){
+    var u=cur();
+    var need=!!(u&&u.role==="biker"&&!livePushPaused&&activeBikerOrders().length>0);
+    if(need&&liveWatchId==null&&navigator.geolocation){
+      try{
+        liveWatchId=navigator.geolocation.watchPosition(function(pos){
+          liveLoc={lat:pos.coords.latitude,lng:pos.coords.longitude,at:Date.now()};
+          var now=Date.now();
+          if(now-lastPushAt>15000||!lastPushLatLng||calcRoadKm(lastPushLatLng.lat,lastPushLatLng.lng,liveLoc.lat,liveLoc.lng)>0.05)pushLiveLoc();
+        },function(){},{enableHighAccuracy:true,maximumAge:5000,timeout:10000});
+        livePushTimer=setInterval(function(){if(liveLoc)pushLiveLoc();},15000);
+      }catch(e){}
+    }else if(!need&&liveWatchId!=null){
+      try{navigator.geolocation.clearWatch(liveWatchId);}catch(e){}
+      liveWatchId=null;
+      if(livePushTimer){clearInterval(livePushTimer);livePushTimer=null;}
+    }
+  }
+  function initTrackMap(){
+    var o=orders().find(function(x){return x.id===trackOrderId});
+    var box=document.getElementById("trackMapBox");
+    if(!o||!box)return;
+    if(trackMapInst&&trackMapFor===o.id)return;
+    if(trackMapInst){try{trackMapInst.remove();}catch(e){}trackMapInst=null;}
+    trackMapFor=o.id;
+    if(typeof window.L==="undefined"){box.innerHTML='<div class="map-fallback">⚠️ အင်တာနက် မရှိသဖြင့် Map မပေါ်နိုင်ပါ</div>';return;}
+    var center=[16.81,96.16];
+    if(o.bikerLat!=null)center=[o.bikerLat,o.bikerLng];
+    else if(o.puLat!=null)center=[o.puLat,o.puLng];
+    trackMapInst=window.L.map("trackMapBox").setView(center,13);
+    window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(trackMapInst);
+    var puIcon=window.L.divIcon({html:'<div style="background:#16a34a;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">🏪 ဆိုင်</div>',className:"",iconSize:[60,28],iconAnchor:[30,14]});
+    var doIcon=window.L.divIcon({html:'<div style="background:#dc2626;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">📍 ပို့ရန်</div>',className:"",iconSize:[66,28],iconAnchor:[33,14]});
+    var bkIcon=window.L.divIcon({html:'<div style="background:#2563eb;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">🏍️ Biker</div>',className:"",iconSize:[70,28],iconAnchor:[35,14]});
+    if(o.puLat!=null)window.L.marker([o.puLat,o.puLng],{icon:puIcon}).addTo(trackMapInst);
+    if(o.doLat!=null)window.L.marker([o.doLat,o.doLng],{icon:doIcon}).addTo(trackMapInst);
+    if(o.puLat!=null&&o.doLat!=null){
+      trackRouteLine=window.L.polyline([[o.puLat,o.puLng],[o.doLat,o.doLng]],{color:"#2563eb",weight:4,dashArray:"6,6"}).addTo(trackMapInst);
+      fetch("https://router.project-osrm.org/route/v1/driving/"+o.puLng+","+o.puLat+";"+o.doLng+","+o.doLat+"?overview=full&geometries=geojson").then(function(r){return r.json()}).then(function(d){
+        if(d&&d.routes&&d.routes[0]&&trackRouteLine){
+          var coords=d.routes[0].geometry.coordinates.map(function(c){return[c[1],c[0]]});
+          trackRouteLine.setLatLngs(coords);
+        }
+      }).catch(function(){});
+    }
+    if(o.bikerLat!=null)trackBikerMarker=window.L.marker([o.bikerLat,o.bikerLng],{icon:bkIcon}).addTo(trackMapInst);
+    updateTrackMarker(o);
+    setTimeout(function(){if(trackMapInst)trackMapInst.invalidateSize()},200);
+  }
+  function updateTrackMarker(o){
+    var age=document.getElementById("trackLiveAge");
+    if(age)age.textContent=liveAgeText(o.bikerLocAt)||(o.bikerLat!=null?"":"Biker တည်နေရာ မရသေးပါ — Biker app ဖွင့်ထားပြီး ပို့ဆောင်နေချိန်မှ ပေါ်မည်");
+    var lbl=document.getElementById("trackLiveLabel");
+    if(lbl)lbl.textContent="Biker: "+(o.bikerName||"—")+" · "+sl(o.status);
+    if(!trackMapInst||o.bikerLat==null)return;
+    var bkIcon=window.L.divIcon({html:'<div style="background:#2563eb;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">🏍️ Biker</div>',className:"",iconSize:[70,28],iconAnchor:[35,14]});
+    if(trackBikerMarker)trackBikerMarker.setLatLng([o.bikerLat,o.bikerLng]);
+    else trackBikerMarker=window.L.marker([o.bikerLat,o.bikerLng],{icon:bkIcon}).addTo(trackMapInst);
+  }
+  function initRouteMap(){
+    var o=orders().find(function(x){return x.id===routeOrderId});
+    var box=document.getElementById("routeMapBox");
+    if(!o||!box)return;
+    if(routeMapInst&&routeMapFor===o.id)return;
+    if(routeMapInst){try{routeMapInst.remove();}catch(e){}routeMapInst=null;}
+    routeMapFor=o.id;
+    if(typeof window.L==="undefined"){box.innerHTML='<div class="map-fallback">⚠️ အင်တာနက် မရှိသဖြင့် Map မပေါ်နိုင်ပါ</div>';return;}
+    var myPos=(liveLoc&&Date.now()-liveLoc.at<600000)?{lat:liveLoc.lat,lng:liveLoc.lng}:null;
+    var center=[16.81,96.16];
+    if(myPos)center=[myPos.lat,myPos.lng];
+    else if(o.puLat!=null)center=[o.puLat,o.puLng];
+    routeMapInst=window.L.map("routeMapBox").setView(center,13);
+    window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(routeMapInst);
+    var puIcon=window.L.divIcon({html:'<div style="background:#16a34a;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">🏪 ဆိုင်</div>',className:"",iconSize:[60,28],iconAnchor:[30,14]});
+    var doIcon=window.L.divIcon({html:'<div style="background:#dc2626;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">📍 ပို့ရန်</div>',className:"",iconSize:[66,28],iconAnchor:[33,14]});
+    var meIcon=window.L.divIcon({html:'<div style="background:#2563eb;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">📍 သင်</div>',className:"",iconSize:[56,28],iconAnchor:[28,14]});
+    if(o.puLat!=null)window.L.marker([o.puLat,o.puLng],{icon:puIcon}).addTo(routeMapInst);
+    if(o.doLat!=null)window.L.marker([o.doLat,o.doLng],{icon:doIcon}).addTo(routeMapInst);
+    var target=null;
+    if(o.status==="picked_up"&&o.doLat!=null)target=[o.doLat,o.doLng];
+    else if(o.puLat!=null)target=[o.puLat,o.puLng];
+    if(myPos){
+      routeBikerMarker=window.L.marker([myPos.lat,myPos.lng],{icon:meIcon}).addTo(routeMapInst);
+      if(target){
+        routeLine2=window.L.polyline([[myPos.lat,myPos.lng],target],{color:"#2563eb",weight:4,dashArray:"6,6"}).addTo(routeMapInst);
+        fetch("https://router.project-osrm.org/route/v1/driving/"+myPos.lng+","+myPos.lat+";"+target[1]+","+target[0]+"?overview=full&geometries=geojson").then(function(r){return r.json()}).then(function(d){
+          if(d&&d.routes&&d.routes[0]&&routeLine2){
+            var coords=d.routes[0].geometry.coordinates.map(function(c){return[c[1],c[0]]});
+            routeLine2.setLatLngs(coords);
+          }
+        }).catch(function(){});
+      }
+    }else if(o.puLat!=null&&o.doLat!=null){
+      routeLine2=window.L.polyline([[o.puLat,o.puLng],[o.doLat,o.doLng]],{color:"#2563eb",weight:4,dashArray:"6,6"}).addTo(routeMapInst);
+      fetch("https://router.project-osrm.org/route/v1/driving/"+o.puLng+","+o.puLat+";"+o.doLng+","+o.doLat+"?overview=full&geometries=geojson").then(function(r){return r.json()}).then(function(d){
+        if(d&&d.routes&&d.routes[0]&&routeLine2){
+          var coords=d.routes[0].geometry.coordinates.map(function(c){return[c[1],c[0]]});
+          routeLine2.setLatLngs(coords);
+        }
+      }).catch(function(){});
+      if(navigator.geolocation){
+        navigator.geolocation.getCurrentPosition(function(pos){
+          liveLoc={lat:pos.coords.latitude,lng:pos.coords.longitude,at:Date.now()};
+          if(routeMapInst&&routeMapFor===o.id){
+            if(routeBikerMarker)routeBikerMarker.setLatLng([liveLoc.lat,liveLoc.lng]);
+            else routeBikerMarker=window.L.marker([liveLoc.lat,liveLoc.lng],{icon:meIcon}).addTo(routeMapInst);
+            routeMapInst.setView([liveLoc.lat,liveLoc.lng],14);
+          }
+        },function(){},{timeout:8000});
+      }
+    }
+    setTimeout(function(){if(routeMapInst)routeMapInst.invalidateSize()},200);
   }
 
   function rShop(u){
@@ -1520,6 +1734,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       h+='<button type="button" class="pin-btn" id="btnMyLoc" style="flex:0.7">🎯 GPS</button>';
       h+='</div>';
       h+='<div class="map-wrap"><div id="mapBox"></div></div>';
+      h+='<p id="gpsNote" style="font-size:12px;color:#6b7280;margin:2px 0 8px">'+escapeHtml(formGpsNote)+'</p>';
 
       h+='<div class="row"><div class="form-group"><label>ပစ္စည်းတန်ဖိုး (ကျပ်)</label><input id="fp" type="number" value="'+form.itemPrice+'"></div>';
       h+='<div class="form-group"><label>အကွာအဝေး (km - Auto)</label><input id="fk" type="number" step="0.1" value="'+form.distanceKm+'" style="background:#eff6ff;font-weight:700;color:#1d4ed8"></div></div>';
@@ -1552,6 +1767,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       h+='</div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span class="badge badge-'+o.status+'">'+sl(o.status)+'</span>';
       if(o.unsynced)h+='<span class="badge" style="background:#fef3c7;color:#92400e">⚠️ အွန်လိုင်းသို့ မပို့ရသေး</span>';
       if(o.status==="pending")h+='<button class="btn-sm btn-red bsc" data-id="'+o.id+'">ပယ်ဖျက်</button>';
+      if(o.status==="accepted"||o.status==="arrived_shop"||o.status==="picked_up")h+='<button class="btn-sm btn-blue bTrackLive" data-id="'+o.id+'">📍 Live ကြည့်ရန်</button>';
       h+='</div></div></div>';
     });
     h+='<div class="bottom-nav">'+
@@ -1614,6 +1830,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     }
 
     if(bikerTab==="my"){
+      var myActive=my.filter(function(o){return o.status==="accepted"||o.status==="arrived_shop"||o.status==="picked_up"});
+      if(myActive.length>0){
+        if(livePushPaused)h+='<div class="card" style="background:#fffbeb;border:1px solid #fde68a"><p style="font-size:13px">⏸️ တည်နေရာ ပို့တာ ရပ်ထားသည်</p><button class="btn-sm btn-green" id="liveToggle" style="margin-top:6px">▶️ တည်နေရာ ပြန်ပို့မည်</button></div>';
+        else h+='<div class="card" style="background:#ecfdf5;border:1px solid #a7f3d0"><p style="font-size:13px">📍 Live တည်နေရာ ပို့နေသည် — ပို့ဆောင်နေချိန်သာ</p><button class="btn-sm btn-gray" id="liveToggle" style="margin-top:6px">⏸️ တည်နေရာ ရပ်ရန်</button></div>';
+      }
       if(my.length===0)h+='<div class="card empty">အော်ဒါ မရှိပါ</div>';
       else my.forEach(function(o){
         var gmapPu=o.puLat?'https://www.google.com/maps/search/?api=1&query='+o.puLat+','+o.puLng:'';
@@ -1640,6 +1861,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         h+=renderPhotoStrip(o);
         h+='</div><span class="badge badge-'+o.status+'">'+sl(o.status)+'</span></div>';
         h+='<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">';
+        if(o.status==="accepted"||o.status==="arrived_shop"||o.status==="picked_up")h+='<button class="btn-sm btn-blue bRoute" data-id="'+o.id+'">🗺️ လမ်းကြောင်း</button>';
         if(o.status==="accepted"){
           h+='<button class="btn-sm btn-indigo bs" data-id="'+o.id+'" data-s="arrived_shop">ဆိုင်ရောက်ပြီး</button>';
           h+='<button class="btn-sm btn-gray bbc" data-id="'+o.id+'">အော်ဒါပြန်လွှတ်မည်</button>';
@@ -2272,6 +2494,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         var t1=nearestTownship(u.lat,u.lng);form.pickupTownship=t1.name;
         form.distanceKm=calcRoadKm(form.puLat,form.puLng,form.doLat,form.doLng);
       }
+      formAutoGpsDone=false;formGpsNote="";
       shopTab=shopTab==="form"?"list":"form";render();
     };
 
@@ -2408,7 +2631,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           if(nav==="home"){shopTab="list";render();}
           else if(nav==="orders"){
             if(u.isSuspended){showMsg("သင့်အကောင့်ကို ရပ်ဆိုင်းထားသဖြင့် အော်ဒါတင်၍ မရပါ",true);return;}
-            shopTab="form";render();
+            formAutoGpsDone=false;formGpsNote="";shopTab="form";render();
           }
           else if(nav==="track"){
             var box=document.getElementById("shopTrackBox");
@@ -2425,6 +2648,15 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     });
     var goSub=document.getElementById("goSub");
     if(goSub)goSub.onclick=function(){bikerTab="sub";render()};
+    // Location: shop live-tracking + biker route view + live-push toggle.
+    var ct=document.getElementById("closeTrackMap");
+    if(ct)ct.onclick=function(){if(trackMapInst){try{trackMapInst.remove();}catch(e){}trackMapInst=null;}trackBikerMarker=null;trackMapFor=null;trackOrderId=null;render();};
+    var crm=document.getElementById("closeRouteMap");
+    if(crm)crm.onclick=function(){if(routeMapInst){try{routeMapInst.remove();}catch(e){}routeMapInst=null;}routeBikerMarker=null;routeMapFor=null;routeOrderId=null;render();};
+    var lt=document.getElementById("liveToggle");
+    if(lt)lt.onclick=function(){livePushPaused=!livePushPaused;manageLivePush();render();};
+    document.querySelectorAll(".bTrackLive").forEach(function(b){b.onclick=function(){trackOrderId=b.getAttribute("data-id");render();};});
+    document.querySelectorAll(".bRoute").forEach(function(b){b.onclick=function(){routeOrderId=b.getAttribute("data-id");render();};});
 
     var submitSubReq=document.getElementById("submitSubReq");
     if(submitSubReq)submitSubReq.onclick=async function(){
