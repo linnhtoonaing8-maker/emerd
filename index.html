@@ -126,7 +126,7 @@ label{display:block;font-size:13px;font-weight:500;margin-bottom:4px;color:#3741
 .sub-exp{background:#fef2f2;color:#991b1b;border:1px solid #fecaca}
 .map-wrap{border:1px solid #d1d5db;border-radius:12px;overflow:hidden;margin-bottom:10px;background:#e5e7eb}
 #mapBox{width:100%;height:260px;z-index:1}
-#trackMapBox,#routeMapBox{width:100%;height:320px;z-index:1}
+#trackMapBox,#routeMapBox,#adminLiveMapBox{width:100%;height:320px;z-index:1}
 .hero-tl{display:flex;justify-content:space-between;padding:12px 14px 4px}
 .hero-step{flex:1;text-align:center;position:relative}
 .hero-step .dot{width:22px;height:22px;border-radius:50%;background:#e5e7eb;color:#6b7280;font-size:11px;line-height:22px;margin:0 auto;font-weight:700}
@@ -550,6 +550,21 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     }
     if(rc) saveSubReqs(rs);
   }
+  // FIXED: retry unsynced rows while the app stays open — previously the
+  // retry only ran on login/sync, so a failed push sat flagged until the
+  // next login. Now: re-push every 60s while online, and sync once
+  // immediately when the browser reports the connection back.
+  function initRetryWatch(){
+    if(window.__emerdRetryWatch) return;
+    window.__emerdRetryWatch = true;
+    setInterval(function(){
+      if(navigator.onLine === false) return;
+      retryUnsyncedOrders();
+    }, 60000);
+    window.addEventListener("online", function(){
+      syncOrdersFromSupabase();
+    });
+  }
   function mapUserRow(u){
     return {
       id: u.id, codeId: u.code_id || "", name: u.name || "", phone: u.phone || "",
@@ -656,6 +671,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           if(trackOrderId){
             var tOrd=orders().find(function(x){return x.id===trackOrderId});
             if(tOrd)updateTrackMarker(tOrd);
+          }else if(cur()&&cur().role==="admin"&&adminTab==="livemap"&&document.getElementById("adminLiveMapBox")){
+            updateAdminLiveMap(false);
           }else if(!proofModal && !viewPhotoUrl && !detailUserId && !routeOrderId) render();
         })
         .on("postgres_changes", {event:"INSERT", schema:"public", table:"notifications"}, function(payload){
@@ -750,6 +767,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   var trackOrderId=null,routeOrderId=null;
   var trackMapInst=null,trackBikerMarker=null,trackMapFor=null,trackRouteLine=null;
   var routeMapInst=null,routeBikerMarker=null,routeMapFor=null,routeLine2=null;
+  var adminLiveMapInst=null,adminLiveMarkers={};
   var liveWatchId=null,liveLoc=null,livePushTimer=null,livePushPaused=false,lastPushAt=0,lastPushLatLng=null;
   var formAutoGpsDone=false,formGpsNote="";
 
@@ -1336,6 +1354,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if(u&&u.role==="shop"&&shopTab==="form"&&!proofModal&&!viewPhotoUrl&&!detailUserId)initMap();
     if(trackOrderId)initTrackMap();
     if(routeOrderId)initRouteMap();
+    if(u&&u.role==="admin"&&adminTab==="livemap")initAdminLiveMap();
     manageLivePush();
   }
 
@@ -1707,6 +1726,59 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     var bkIcon=window.L.divIcon({html:'<div style="background:#2563eb;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">🏍️ Biker</div>',className:"",iconSize:[70,28],iconAnchor:[35,14]});
     if(trackBikerMarker)trackBikerMarker.setLatLng([o.bikerLat,o.bikerLng]);
     else trackBikerMarker=window.L.marker([o.bikerLat,o.bikerLng],{icon:bkIcon}).addTo(trackMapInst);
+  }
+  // Admin live map: every biker with an active order, plotted from the
+  // biker_lat/biker_lng the biker app pushes every ~15s. Same Leaflet/OSM
+  // stack as the shop track map.
+  function adminLiveOrders(){
+    return orders().filter(function(o){
+      return (o.status==="accepted"||o.status==="arrived_shop"||o.status==="picked_up") && o.bikerId;
+    });
+  }
+  function initAdminLiveMap(){
+    var box=document.getElementById("adminLiveMapBox");
+    if(!box)return;
+    if(typeof window.L==="undefined"){box.innerHTML='<div class="map-fallback">⚠️ အင်တာနက် မရှိသဖြင့် Map မပေါ်နိုင်ပါ</div>';return;}
+    if(adminLiveMapInst){
+      try{
+        if(!document.contains(adminLiveMapInst.getContainer())){adminLiveMapInst.remove();adminLiveMapInst=null;adminLiveMarkers={};}
+      }catch(e){adminLiveMapInst=null;adminLiveMarkers={};}
+    }
+    if(!adminLiveMapInst){
+      adminLiveMapInst=window.L.map("adminLiveMapBox");
+      window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(adminLiveMapInst);
+      adminLiveMapInst.setView([16.81,96.16],12);
+    }
+    updateAdminLiveMap(true);
+    setTimeout(function(){if(adminLiveMapInst)adminLiveMapInst.invalidateSize()},200);
+  }
+  function updateAdminLiveMap(fit){
+    var act=adminLiveOrders();
+    var list=document.getElementById("adminLiveList");
+    if(list){
+      if(act.length===0)list.innerHTML='<p style="color:#6b7280;font-size:13px">ပို့ဆောင်နေတဲ့ Biker မရှိသေးပါ</p>';
+      else list.innerHTML=act.map(function(o){
+        return '<p style="font-size:13px;margin:4px 0">🏍️ <b>'+escapeHtml(o.bikerName||"Biker")+'</b> · '+escapeHtml(o.id)+' · '+sl(o.status)+' · '+(o.bikerLat!=null?(liveAgeText(o.bikerLocAt)||"တည်နေရာ ရရှိ"):"တည်နေရာ မရသေးပါ")+'</p>';
+      }).join("");
+    }
+    if(!adminLiveMapInst)return;
+    var seen={}, pts=[], changed=false;
+    act.forEach(function(o){
+      if(o.bikerLat==null)return;
+      seen[o.id]=true;
+      pts.push([o.bikerLat,o.bikerLng]);
+      if(adminLiveMarkers[o.id]){adminLiveMarkers[o.id].setLatLng([o.bikerLat,o.bikerLng]);}
+      else{
+        var icon=window.L.divIcon({html:'<div style="background:#2563eb;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">🏍️ '+escapeHtml(o.bikerName||"Biker")+'</div>',className:"",iconSize:[110,28],iconAnchor:[55,14]});
+        adminLiveMarkers[o.id]=window.L.marker([o.bikerLat,o.bikerLng],{icon:icon}).addTo(adminLiveMapInst);
+        changed=true;
+      }
+    });
+    Object.keys(adminLiveMarkers).forEach(function(id){
+      if(!seen[id]){try{adminLiveMapInst.removeLayer(adminLiveMarkers[id]);}catch(e){}delete adminLiveMarkers[id];changed=true;}
+    });
+    if((fit||changed)&&pts.length>1)adminLiveMapInst.fitBounds(window.L.latLngBounds(pts),{padding:[30,30]});
+    else if((fit||changed)&&pts.length===1)adminLiveMapInst.setView(pts[0],14);
   }
   function initRouteMap(){
     var o=orders().find(function(x){return x.id===routeOrderId});
@@ -2125,7 +2197,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     h+='<button class="tab'+(adminTab==="shops"?" active":"")+'" data-t="shops">Shop များ ('+sh.length+')</button>';
     h+='<button class="tab'+(adminTab==="bikers"?" active":"")+'" data-t="bikers">Biker များ ('+bk.length+')</button>';
     h+='<button class="tab'+(adminTab==="subs"?" active":"")+'" data-t="subs">Subscription တောင်းဆိုမှု</button>';
-    h+='<button class="tab'+(adminTab==="track"?" active":"")+'" data-t="track">Tracking</button>';h+='<button class="tab'+(adminTab==="disp"?" active":"")+'" data-t="disp">Dispute</button></div>';
+    h+='<button class="tab'+(adminTab==="track"?" active":"")+'" data-t="track">Tracking</button>';h+='<button class="tab'+(adminTab==="livemap"?" active":"")+'" data-t="livemap">🗺️ Live Map</button>';h+='<button class="tab'+(adminTab==="disp"?" active":"")+'" data-t="disp">Dispute</button></div>';
 
     if(adminTab==="orders"){
       if(os.length===0)h+='<div class="card empty">အော်ဒါ မရှိပါ</div>';
@@ -2247,6 +2319,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       h+='<div class="form-group"><label>Customer ဖုန်း</label><input id="trackPhone" type="text" placeholder="09xxxxxxxxx"></div>';
       h+='<button class="btn btn-blue" id="doTrack">ရှာမည်</button>';
       h+='<div id="trackResult" style="margin-top:12px"></div></div>';
+    }
+    if(adminTab==="livemap"){
+      h+='<div class="card"><h3 style="font-weight:700;margin-bottom:8px">🗺️ Biker Live Map</h3>';
+      h+='<p style="font-size:12px;color:#6b7280;margin-bottom:8px">ပို့ဆောင်နေတဲ့ Biker တွေရဲ့ တိုက်ရိုက် တည်နေရာ — Biker app ဖွင့်ထားပြီး ပို့ဆောင်နေချိန်မှ ပေါ်မည် (၁၅ စက္ကန့်တခါ အသစ်ဖြစ်မည်)</p>';
+      h+='<div id="adminLiveMapBox"></div>';
+      h+='<div id="adminLiveList" style="margin-top:10px"></div></div>';
     }
 
     return h+'</div>';
@@ -3432,6 +3510,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   restoreAuthSession().then(function(){
     render();
     initRealtime();
+    initRetryWatch();
     Promise.all([syncUsersFromSupabase(), syncOrdersFromSupabase(), syncNotifsFromSupabase(), syncDisputesFromSupabase(), syncSubReqsFromSupabase()]).then(function(){
       if(!proofModal && !viewPhotoUrl && !detailUserId && !showForgotPass && !showChangePass && !recoveryMode) render();
     });
