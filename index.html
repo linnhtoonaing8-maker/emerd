@@ -884,7 +884,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     return best;
   }
 
-  function fee(km,dt){var f=2500;if(km>3)f+=Math.ceil(km-3)*500;if(dt)f+=500;return f}
+  function fee(km,dt){var f=4000;if(km>2.5)f+=Math.ceil(km-2.5)*500;return f}
   function sl(s){return{pending:"စောင့်ဆိုင်းဆဲ",accepted:"လက်ခံပြီး",arrived_shop:"ဆိုင်ရောက်",picked_up:"ပစ္စည်းယူပြီး",delivered:"ပို့ပြီး",returned:"ပစ္စည်းပြန်အမ်းပြီး",cancelled:"ပယ်ဖျက်ပြီး"}[s]||s}
   // FIXED (XSS): escape every user-controlled value before it is put into innerHTML.
   function escapeHtml(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
@@ -1839,7 +1839,6 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       h+='<div class="row"><div class="form-group"><label>Customer နာမည်</label><input id="fcn" type="text" value="'+escapeHtml(form.customerName)+'" placeholder="အမည်"></div>';
       h+='<div class="form-group"><label>Customer ဖုန်း</label><input id="fcp" type="text" value="'+escapeHtml(form.customerPhone)+'" placeholder="09xxxxxxxxx"></div></div>';
 
-      h+='<div class="check-row"><input type="checkbox" id="fdn"'+(form.isDowntown?' checked':'')+'><label for="fdn" style="margin:0">Downtown ဇုန် (+၅၀၀ ကျပ်)</label></div>';
       h+='<div class="fee-box"><div class="line"><span>ပစ္စည်းတန်ဖိုး (Biker ကြိုရှင်းမည်)</span><span id="lblItem">'+n(form.itemPrice)+' ကျပ်</span></div>';
       h+='<div class="line"><span>ပို့ခ (<span id="lblKm">'+form.distanceKm+'</span> km)</span><span id="lblFee">'+n(f)+' ကျပ်</span></div>';
       h+='<div class="total"><span>Customer ထံမှ ကောက်ခံမည့်ငွေ</span><span id="lblTotal">'+n(Number(form.itemPrice)+f)+' ကျပ်</span></div></div>';
@@ -2220,10 +2219,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   }
 
   function updateFeePreview(){
-    var fp=document.getElementById("fp"),fk=document.getElementById("fk"),fdn=document.getElementById("fdn");
-    if(!fp||!fk||!fdn)return;
-    var p=Number(fp.value)||0,k=Number(fk.value)||0,dt=fdn.checked;
-    var f=fee(k,dt);
+    var fp=document.getElementById("fp"),fk=document.getElementById("fk");
+    if(!fp||!fk)return;
+    var p=Number(fp.value)||0,k=Number(fk.value)||0;
+    var f=fee(k);
     document.getElementById("lblItem").textContent=n(p)+" ကျပ်";
     var lkm=document.getElementById("lblKm");if(lkm)lkm.textContent=k;
     document.getElementById("lblFee").textContent=n(f)+" ကျပ်";
@@ -2666,7 +2665,6 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       if(found){
         form.dropoffTownship=found.name;form.doLat=found.lat;form.doLng=found.lng;
         form.isDowntown=!!found.dt;
-        document.getElementById("fdn").checked=form.isDowntown;
         form.distanceKm=calcRoadKm(form.puLat,form.puLng,form.doLat,form.doLng);
         document.getElementById("fk").value=form.distanceKm;
         if(doMarker)doMarker.setLatLng([found.lat,found.lng]);
@@ -2682,7 +2680,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       if(u.isSuspended){showMsg("သင့်အကောင့်ကို ရပ်ဆိုင်းထားပါသည်",true);return;}
       var price=Number(document.getElementById("fp").value);
       var km=Number(document.getElementById("fk").value);
-      var dt=document.getElementById("fdn").checked;
+      var dt=false; // Downtown surcharge removed 2026-12-04
       var pu=document.getElementById("fpu").value.trim();
       var dfo=document.getElementById("fdo").value.trim();
       var cp=document.getElementById("fcp").value.trim();
