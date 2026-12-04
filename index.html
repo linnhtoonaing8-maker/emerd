@@ -676,6 +676,27 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
             }
           }
         })
+        .on("postgres_changes", {event:"*", schema:"public", table:"users"}, function(payload){
+          if(payload.new){
+            syncUsersFromSupabase().then(function(){
+              if(!proofModal && !viewPhotoUrl && !detailUserId && !routeOrderId) render();
+            }).catch(function(){});
+          }
+        })
+        .on("postgres_changes", {event:"*", schema:"public", table:"disputes"}, function(payload){
+          if(payload.new){
+            syncDisputesFromSupabase().then(function(){
+              if(!proofModal && !viewPhotoUrl && !detailUserId && !routeOrderId) render();
+            }).catch(function(){});
+          }
+        })
+        .on("postgres_changes", {event:"*", schema:"public", table:"subscription_requests"}, function(payload){
+          if(payload.new){
+            syncSubReqsFromSupabase().then(function(){
+              if(!proofModal && !viewPhotoUrl && !detailUserId && !routeOrderId) render();
+            }).catch(function(){});
+          }
+        })
         .subscribe();
     }catch(e){ console.log("Realtime subscribe error", e); }
   }
