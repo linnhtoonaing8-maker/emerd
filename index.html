@@ -1057,6 +1057,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       setCur(u);
     }
     saveOrders(os);
+    // Button fix (2026-12-04): show the new status at once from the
+    // phone's own data — do not wait for the Supabase round-trip (1-3 s
+    // on 4G), or the tap looks dead and the user taps again. The sync
+    // below still runs; its error path is unchanged.
+    render();
     if(supabase){
       try{
         if(ns==="pending"&&extra&&extra.biker_id===null){
@@ -2774,13 +2779,20 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       };
     });
 
-    document.querySelectorAll(".tab").forEach(function(b){
-      b.onclick=function(){
-        var t=b.getAttribute("data-t");
-        if(cur().role==="biker"){bikerTab=t;render()}
-        else if(cur().role==="admin"){adminTab=t;render()}
-      };
-    });
+    // Tabs: one document-level listener (attached once), so a tap is
+    // never lost when a re-render replaces the tab node mid-tap. The
+    // old per-node binding could miss exactly that tap.
+    if(!window.__emerdTabDelegated){
+      window.__emerdTabDelegated=true;
+      document.addEventListener("click",function(e){
+        var t=e.target&&e.target.closest?e.target.closest(".tab"):null;
+        if(!t)return;
+        var tt=t.getAttribute("data-t"),u2=cur();
+        if(!u2)return;
+        if(u2.role==="biker"){bikerTab=tt;render();}
+        else if(u2.role==="admin"){adminTab=tt;render();}
+      });
+    }
     document.querySelectorAll(".bottom-nav button[data-nav]").forEach(function(b){
       b.onclick=function(){
         var nav=b.getAttribute("data-nav"), u=cur();
@@ -2908,6 +2920,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
     document.querySelectorAll(".bs").forEach(function(b){
       b.onclick=withCooldown(function(){
+        b.disabled=true;b.textContent="လုပ်ဆောင်နေသည်…";
         applyOrderStatus(b.getAttribute("data-id"),b.getAttribute("data-s"),null);
       });
     });
@@ -2951,15 +2964,20 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     var confirmProof=document.getElementById("confirmProof");
     if(confirmProof)confirmProof.onclick=withCooldown(async function(){
       if(!proofModal||!proofModal.tempPhoto){showMsg("ဓာတ်ပုံ တင်ပေးပါ",true);return;}
-      var oid=proofModal.orderId,ns=proofModal.targetStatus,photo=proofModal.tempPhoto;
-      if(ns==="delivered"){
-        var pinEl=document.getElementById("proofPin");
-        var pin=(proofModal.pin||(pinEl?pinEl.value:"")||"").replace(/[^0-9]/g,"").slice(0,4);
-        var ok=await verifyDeliveryPin(oid,pin);
-        if(!ok){showMsg("PIN မကိုက်ညီပါ — Customer ကို ပြန်မေးပါ",true);return;}
+      confirmProof.disabled=true;confirmProof.textContent="စစ်ဆေးနေသည်…";
+      try{
+        var oid=proofModal.orderId,ns=proofModal.targetStatus,photo=proofModal.tempPhoto;
+        if(ns==="delivered"){
+          var pinEl=document.getElementById("proofPin");
+          var pin=(proofModal.pin||(pinEl?pinEl.value:"")||"").replace(/[^0-9]/g,"").slice(0,4);
+          var ok=await verifyDeliveryPin(oid,pin);
+          if(!ok){showMsg("PIN မကိုက်ညီပါ — Customer ကို ပြန်မေးပါ",true);return;}
+        }
+        proofModal=null;
+        applyOrderStatus(oid,ns,photo);
+      }finally{
+        confirmProof.disabled=false;confirmProof.textContent="ဓာတ်ပုံဖြင့် အတည်ပြုမည်";
       }
-      proofModal=null;
-      applyOrderStatus(oid,ns,photo);
     });
 
     document.querySelectorAll(".vphoto").forEach(function(img){
