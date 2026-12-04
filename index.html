@@ -165,6 +165,9 @@ label{display:block;font-size:13px;font-weight:500;margin-bottom:4px;color:#3741
 .filter-row{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
 .fchip{padding:5px 10px;border-radius:20px;font-size:11px;font-weight:600;background:#e5e7eb;color:#374151}
 .fchip.active{background:#111827;color:#fff}
+.pg-btn{padding:6px 11px;border-radius:8px;font-size:13px;font-weight:600;background:#e5e7eb;color:#374151;border:1px solid #d1d5db}
+.pg-btn.active{background:#1e293b;color:#fff;border-color:#1e293b}
+.pg-btn:disabled{opacity:.45}
 .detail-kv{background:#f9fafb;border-radius:12px;padding:12px;margin:10px 0;font-size:13px}
 .detail-kv p{margin-bottom:5px;line-height:1.45}
 .detail-kv p:last-child{margin-bottom:0}
@@ -759,6 +762,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
   var msg="",isErr=false,showNotif=false,authMode="login",showTerms=false,shopTab="list",bikerTab="available",adminTab="orders";
   var shopSearch="",bikerSearch="";
+  var pgOrders=1,pgShops=1,pgBikers=1;var PAGE_SIZE=10;
   var shopFilter="all",bikerFilter="all";
   var detailUserId=null;
   var pinMode="dropoff";
@@ -2184,6 +2188,42 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     return hay.indexOf(s)!==-1;
   }
 
+  // Pagination (style A, numbered pages): 10 rows per page.
+  function pgCount(total){return Math.max(1,Math.ceil(total/PAGE_SIZE));}
+  function pgPage(key,total){
+    var pages=pgCount(total),p=1;
+    if(key==="orders")p=pgOrders; else if(key==="shops")p=pgShops; else p=pgBikers;
+    p=Math.max(1,Math.min(pages,p));
+    if(key==="orders")pgOrders=p; else if(key==="shops")pgShops=p; else pgBikers=p;
+    return p;
+  }
+  function pgSlice(arr,page){return arr.slice((page-1)*PAGE_SIZE,page*PAGE_SIZE);}
+  function pgNums(page,pages){
+    var nums=[],i;
+    if(pages<=7){for(i=1;i<=pages;i++)nums.push(i);}
+    else{
+      nums.push(1);
+      var s=Math.max(2,page-1),e=Math.min(pages-1,page+1);
+      if(s>2)nums.push(0);
+      for(i=s;i<=e;i++)nums.push(i);
+      if(e<pages-1)nums.push(0);
+      nums.push(pages);
+    }
+    return nums;
+  }
+  function pagerHtml(key,page,total){
+    var pages=pgCount(total);
+    if(total<=PAGE_SIZE)return "";
+    var h='<div class="pager" style="display:flex;gap:6px;align-items:center;justify-content:center;margin:14px 0 6px;flex-wrap:wrap">';
+    h+='<button class="pg-btn" data-pg="'+key+'" data-p="'+(page-1)+'"'+(page<=1?' disabled':'')+'>« အရင်</button>';
+    pgNums(page,pages).forEach(function(n){
+      if(n===0)h+='<span style="color:#9ca3af;font-size:13px">…</span>';
+      else h+='<button class="pg-btn'+(n===page?' active':'')+'" data-pg="'+key+'" data-p="'+n+'">'+n+'</button>';
+    });
+    h+='<button class="pg-btn" data-pg="'+key+'" data-p="'+(page+1)+'"'+(page>=pages?' disabled':'')+'>နောက် »</button>';
+    h+='</div><p style="text-align:center;font-size:12px;color:#6b7280">စာမျက်နှာ '+page+' / '+pages+' · တစ်မျက်နှာ '+PAGE_SIZE+' ခု · စုစုပေါင်း '+total+' ခု</p>';
+    return h;
+  }
   function rAdmin(u){
     var us=users(),os=orders(),sh=us.filter(function(x){return x.role==="shop"}),bk=us.filter(function(x){return x.role==="biker"});
     var h='<div class="header"><div><h1><span class="id-chip">'+(u.codeId||"ADM-001")+'</span>Admin Dashboard</h1><p>ID + Search + KYC Detail + Orders</p></div><button id="bell" style="background:none;font-size:18px;position:relative">🔔<span id="bellBadge" style="position:absolute;top:-4px;right:-6px;background:#dc2626;color:#fff;font-size:10px;border-radius:10px;padding:1px 4px;display:none">0</span></button><button id="chgPw" style="color:#fff;font-size:12px;background:rgba(255,255,255,.18);font-weight:600;padding:6px 8px;border-radius:8px;margin-right:8px">စကားဝှက်</button><button id="lo" style="color:#dc2626;font-size:13px;background:none;font-weight:600">ထွက်ရန်</button></div><div class="container">';
@@ -2201,14 +2241,14 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
     if(adminTab==="orders"){
       if(os.length===0)h+='<div class="card empty">အော်ဒါ မရှိပါ</div>';
-      else os.forEach(function(o){
+      else{var op=pgPage("orders",os.length);pgSlice(os,op).forEach(function(o){
         h+='<div class="card"><div class="order-row"><div class="order-info"><p class="oid">'+o.id+' · '+(o.shopCodeId?'['+o.shopCodeId+'] ':'')+escapeHtml(o.shopName)+'</p>';
         h+='<p>Biker: <b>'+(o.bikerName?(o.bikerCodeId?'['+o.bikerCodeId+'] ':'')+escapeHtml(o.bikerName):"-")+'</b> · '+escapeHtml(o.pickupTownship)+' → '+escapeHtml(o.dropoffTownship)+' ('+o.distanceKm+' km)</p>';
         h+='<p>စုစုပေါင်း: <b>'+n(o.totalAmount)+'</b> ကျပ်</p>';
         if(orderPins[o.id])h+='<p style="color:#92400e;font-weight:700">🔑 Delivery PIN: '+escapeHtml(orderPins[o.id])+'</p>';
         h+=renderPhotoStrip(o);
         h+='</div><span class="badge badge-'+o.status+'">'+sl(o.status)+'</span></div></div>';
-      });
+      });h+=pagerHtml("orders",op,os.length);}
     }
 
     if(adminTab==="shops"){
@@ -2228,7 +2268,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       });
 
       if(filteredShops.length===0)h+='<div class="card empty">ရှာဖွေမှုနှင့် ကိုက်ညီသော Shop မရှိပါ</div>';
-      else filteredShops.forEach(function(s){
+      else{var sp=pgPage("shops",filteredShops.length);pgSlice(filteredShops,sp).forEach(function(s){
         h+='<div class="card"><div class="order-row"><div class="order-info">';
         h+='<p class="oid"><span class="id-chip">'+(s.codeId||"")+'</span>'+escapeHtml(s.shopName)+(s.isVerified?" ✅":" ⏳")+(s.isSuspended?" 🚫":"")+'</p>';
         h+='<p>'+escapeHtml(s.name)+' · '+escapeHtml(s.phone)+(s.email?' · '+escapeHtml(s.email):'')+'</p>';
@@ -2240,7 +2280,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         if(!s.isVerified)h+='<button class="btn-sm btn-blue bvs" data-id="'+s.id+'">Verify</button>';
         if(s.tier==="new")h+='<button class="btn-sm btn-green bt" data-id="'+s.id+'">Trusted</button>';
         h+='</div></div></div>';
-      });
+      });h+=pagerHtml("shops",sp,filteredShops.length);}
     }
 
     if(adminTab==="bikers"){
@@ -2260,7 +2300,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       });
 
       if(filteredBikers.length===0)h+='<div class="card empty">ရှာဖွေမှုနှင့် ကိုက်ညီသော Biker မရှိပါ</div>';
-      else filteredBikers.forEach(function(b){
+      else{var bp=pgPage("bikers",filteredBikers.length);pgSlice(filteredBikers,bp).forEach(function(b){
         var subOk=isSubActive(b);
         h+='<div class="card"><div class="order-row"><div class="order-info">';
         h+='<p class="oid"><span class="id-chip">'+(b.codeId||"")+'</span>'+escapeHtml(b.name)+(b.isVerified?" ✅":" ⏳")+(b.isSuspended?" 🚫":"")+'</p>';
@@ -2275,7 +2315,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         h+='<button class="btn-sm btn-indigo bdetail" data-id="'+b.id+'">အသေးစိတ်</button>';
         if(!b.isVerified)h+='<button class="btn-sm btn-blue bv" data-id="'+b.id+'">Verify</button>';
         h+='</div></div></div>';
-      });
+      });h+=pagerHtml("bikers",bp,filteredBikers.length);}
     }
 
     if(adminTab==="subs"){
@@ -2884,6 +2924,13 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if(!window.__emerdTabDelegated){
       window.__emerdTabDelegated=true;
       document.addEventListener("click",function(e){
+        var pg=e.target&&e.target.closest?e.target.closest(".pg-btn"):null;
+        if(pg){
+          if(pg.disabled)return;
+          var key=pg.getAttribute("data-pg"),p=parseInt(pg.getAttribute("data-p"),10)||1;
+          if(key==="orders")pgOrders=p; else if(key==="shops")pgShops=p; else if(key==="bikers")pgBikers=p;
+          render();window.scrollTo(0,0);return;
+        }
         var t=e.target&&e.target.closest?e.target.closest(".tab"):null;
         if(!t)return;
         var tt=t.getAttribute("data-t"),u2=cur();
@@ -3104,23 +3151,23 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     // Admin search & filters
     var ssi=document.getElementById("shopSearchInput");
     if(ssi)ssi.oninput=function(){
-      shopSearch=ssi.value;
+      shopSearch=ssi.value;pgShops=1;
       render();
       var el=document.getElementById("shopSearchInput");
       if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}
     };
     var bsi=document.getElementById("bikerSearchInput");
     if(bsi)bsi.oninput=function(){
-      bikerSearch=bsi.value;
+      bikerSearch=bsi.value;pgBikers=1;
       render();
       var el=document.getElementById("bikerSearchInput");
       if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}
     };
     document.querySelectorAll(".fchip[data-sf]").forEach(function(b){
-      b.onclick=function(){shopFilter=b.getAttribute("data-sf");render();};
+      b.onclick=function(){shopFilter=b.getAttribute("data-sf");pgShops=1;render();};
     });
     document.querySelectorAll(".fchip[data-bf]").forEach(function(b){
-      b.onclick=function(){bikerFilter=b.getAttribute("data-bf");render();};
+      b.onclick=function(){bikerFilter=b.getAttribute("data-bf");pgBikers=1;render();};
     });
 
     // Open Detail Modal
