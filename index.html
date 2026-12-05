@@ -760,7 +760,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     {name:"လှိုင်သာယာ",lat:16.8650,lng:96.0650}
   ];
 
-  var msg="",isErr=false,showNotif=false,authMode="login",showTerms=false,shopTab="list",bikerTab="available",adminTab="orders";
+  var msg="",isErr=false,showNotif=false,authMode="login",showTerms=false,showRateCard=false,rateCardTab="same",rateCardOrigin="လှိုင်သာယာ",shopTab="list",bikerTab="available",adminTab="orders";
   var shopSearch="",bikerSearch="";
   var pgOrders=1,pgShops=1,pgBikers=1;var PAGE_SIZE=10;
   var shopFilter="all",bikerFilter="all";
@@ -1353,7 +1353,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     else if(u.role==="biker")html=rBiker(u);
     else if(u.role==="admin")html=rAdmin(u);
     if(!u&&publicTrackId()&&publicTrackData===null&&!publicTrackFetching){publicTrackFetching=true;fetchPublicTrack();}
-    app.innerHTML=(showTerms?rTermsModal():"")+(u?rNotifPanel(u.role):"")+html+rModals();
+    app.innerHTML=(showTerms?rTermsModal():"")+(showRateCard?rRateCardModal():"")+(u?rNotifPanel(u.role):"")+html+rModals();
     bind();
     resolveKycPhotos();
     resolveProofPhotos();
@@ -1529,6 +1529,75 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     else pubTrackBikerMarker=window.L.marker([Number(o.biker_lat),Number(o.biker_lng)],{icon:bkIcon}).addTo(pubTrackMapInst);
   }
 
+
+  // Rate card (📋 ပို့ခဇယား) — modal with 2 tabs. Same-day tables use the
+  // live fee()/weightFee(); bulk fees use the band rule over TS_DATA +
+  // 4 townships whose coordinates are ESTIMATES (item #5 adds them properly).
+  var BULK_TS_EXTRA=[
+    {name:"လမ်းမတော်",lat:16.7800,lng:96.1450},
+    {name:"ရွှေပြည်သာ",lat:16.9500,lng:96.0800},
+    {name:"အရှေ့ဒဂုံ",lat:16.8700,lng:96.2500},
+    {name:"ဒဂုံဆိပ်ကမ်း",lat:16.8000,lng:96.2800}
+  ];
+  function bulkOrigins(){ return TS_DATA.concat(BULK_TS_EXTRA); }
+  function bulkFee5(o,d){
+    if(o.name===d.name)return {"လသာ":4500,"အင်းစိန်":4500,"ရွှေပြည်သာ":4500}[o.name]||4000;
+    if(d.dt)return 5000;
+    var km=calcRoadKm(o.lat,o.lng,d.lat,d.lng);
+    return km<=18?5000:(km<=22?5500:6000);
+  }
+  function rcTable(rows){
+    var h='<table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:10px">';
+    rows.forEach(function(r,i){
+      h+='<tr style="'+(i===0?'background:#eff6ff;font-weight:700;':'')+'"><td style="padding:7px 8px;border:1px solid #e5e7eb">'+r[0]+'</td><td style="padding:7px 8px;border:1px solid #e5e7eb;text-align:right">'+r[1]+'</td></tr>';
+    });
+    return h+'</table>';
+  }
+  function rcSameHtml(){
+    var kms=[2.5,3,4,5,6,7,8,9,10,12,15,18,20];
+    var rows=[["အကွာအဝေး","ပို့ခ"]];
+    kms.forEach(function(km){ rows.push([(km===2.5?"2.5 km အထိ":km+" km"),n(fee(km,false))+" ကျပ်"]); });
+    var h='<h3 style="font-weight:700;margin-bottom:6px">အကွာအဝေးအလိုက် ပို့ခ</h3>'+rcTable(rows);
+    h+='<p style="font-size:12px;color:#6b7280;margin-bottom:10px">2.5 km ကျော်ရင် 1 km တိုင်း 500 ကျပ် ထပ်ပေါင်းမယ် (km အစိတ်အပိုင်း ကျန်ရင် 1 km အပြည့် တွက်မယ်)။</p>';
+    var kgs=[4,5,6,8,10,15,18];
+    var wrows=[["အလေးချိန်","ထပ်ပေါင်း"]];
+    kgs.forEach(function(kg){ wrows.push([(kg===4?"4 kg အထိ":kg+" kg"),(weightFee(kg)===0?"—":("+"+n(weightFee(kg))+" ကျပ်"))]); });
+    h+='<h3 style="font-weight:700;margin-bottom:6px">အလေးချိန် ထပ်ပေါင်း</h3>'+rcTable(wrows);
+    h+='<p style="font-size:12px;color:#6b7280;margin-bottom:6px">4 kg ကျော်ရင် 1 kg တိုင်း 500 ကျပ် ထပ်ပေါင်းမယ် (kg အစိတ်အပိုင်း ကျန်ရင် 1 kg အပြည့် တွက်မယ်)။</p>';
+    h+='<div style="background:#eff6ff;border-radius:8px;padding:10px 12px;font-size:13px;margin-top:8px"><b>ဥပမာ:</b> 5 km + 8 kg = 5,500 + 2,000 = <b>7,500 ကျပ်</b></div>';
+    h+='<p style="font-size:12px;color:#6b7280;margin-top:10px">🔒 ပို့ခကို အော်ဒါတင်ချိန်က ဈေးအတိုင်း သော့ခတ်ထားသည် — လမ်းမှာ ဈေး မပြောင်းပါ။ မြို့ထဲ ထပ်ပေါင်း မရှိပါ။</p>';
+    return h;
+  }
+  function rcBulkHtml(){
+    var origins=bulkOrigins();
+    var o=origins.find(function(t){return t.name===rateCardOrigin})||origins[origins.length-1];
+    var h='<div class="form-group"><label>ဆိုင်ရှိရာ မြို့နယ်</label><select id="rcOrigin">'+origins.map(function(t){return '<option'+(t.name===o.name?' selected':'')+'>'+escapeHtml(t.name)+'</option>';}).join("")+'</select></div>';
+    var sp=bulkFee5(o,o);
+    h+='<p style="margin-bottom:8px"><b>ကိုယ့်မြို့နယ်ထဲကိုယ်:</b> '+n(sp)+' ကျပ် <span style="color:#6b7280;font-size:12px">(၅ ခုရော ၁၀ ခုရော အတူတူ)</span></p>';
+    var groups={5000:[],5500:[],6000:[]};
+    origins.forEach(function(d){ if(d.name!==o.name)groups[bulkFee5(o,d)].push(d.name); });
+    [5000,5500,6000].forEach(function(b){
+      h+='<p style="margin-bottom:8px"><b>'+n(b)+' ကျပ်</b> <span style="color:#6b7280;font-size:12px">(၁၀ ခု: '+n(b-500)+')</span><br><span style="font-size:13px">'+(groups[b].length?escapeHtml(groups[b].join("၊ ")):"— မရှိ")+'</span></p>';
+    });
+    h+='<div style="background:#eff6ff;border-radius:8px;padding:10px 12px;font-size:13px;margin-top:8px">ဒီနေ့ကောက် → <b>မနက်ဖန် ဒါမှမဟုတ် တဘက်ခါ ရောက်</b> · နေ့ချင်း မပါဘူး<br>Biker က ပစ္စည်းဖိုး အကုန် ကြိုရှင်းပေးမည်</div>';
+    h+='<p style="font-size:12px;color:#6b7280;margin-top:10px">⚠️ လမ်းမတော်၊ ရွှေပြည်သာ၊ အရှေ့ဒဂုံ၊ ဒဂုံဆိပ်ကမ်း coordinate တွေက ခန့်မှန်းချက် — အတိအကျ ပြန်စစ်ဖို့ လိုတယ်။</p>';
+    return h;
+  }
+  function rRateCardModal(){
+    if(!showRateCard)return "";
+    var h='<div class="modal-backdrop" id="rateCardBackdrop"><div class="modal-card" style="max-width:520px">'+
+      '<h2 style="font-weight:700;margin-bottom:10px">📋 ပို့ခဇယား</h2>'+
+      '<div class="pin-mode-bar" style="margin-bottom:12px">'+
+      '<button type="button" class="pin-btn rcTab'+(rateCardTab==="same"?" active-pu":"")+'" data-rc="same">အရေးပေါ် (ဒီနေ့ရောက်)</button>'+
+      '<button type="button" class="pin-btn rcTab'+(rateCardTab==="bulk"?" active-pu":"")+'" data-rc="bulk">အစုလိုက် (၅/၁၀ ခု)</button></div>'+
+      '<div style="font-size:13px;line-height:1.55;color:#374151;max-height:55vh;overflow-y:auto">'+
+      (rateCardTab==="same"?rcSameHtml():rcBulkHtml())+
+      '</div>'+
+      '<button class="btn btn-blue" id="closeRateCard" style="margin-top:14px">ပိတ်ရန်</button>'+
+      '</div></div>';
+    return h;
+  }
+
   function rLogin(){
     return '<div class="login-wrap glass-login"><div class="login-card">'+
       '<h1>EmerD</h1><p class="sub">Emergency Delivery · Yangon</p>'+
@@ -1542,6 +1611,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       '<div id="loginStatus" style="margin-top:8px;font-size:12px;color:#dc2626;text-align:center"></div>'+
       '<button class="btn glass-secondary" id="goReg" style="margin-top:8px">+ အကောင့်အသစ် ဖွင့်ရန် (Shop / Biker)</button>'+
       '<p style="text-align:center;margin-top:10px"><button type="button" id="openTerms" class="glass-link" style="background:none;font-size:12px;text-decoration:underline">📜 စည်းမျဉ်းစည်းကမ်းများ ဖတ်ရန်</button></p>'+
+      '<p style="text-align:center;margin-top:6px"><button type="button" class="openRateCard glass-link" style="background:none;font-size:12px;text-decoration:underline">📋 ပို့ခဇယား ကြည့်ရန်</button></p>'+
       '</div></div>';
   }
 
@@ -2020,7 +2090,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     var shopDoneCount=os.filter(function(o){return o.status==="delivered"}).length;
     h+='<div style="display:flex;gap:8px;margin-bottom:10px"><div class="stat" style="flex:1"><p class="num">'+os.length+'</p><p class="lbl">အော်ဒါစုစုပေါင်း</p></div><div class="stat" style="flex:1"><p class="num" style="color:#4f46e5">'+shopActiveCount+'</p><p class="lbl">ပို့နေဆဲ</p></div><div class="stat" style="flex:1"><p class="num" style="color:#16a34a">'+shopDoneCount+'</p><p class="lbl">ပို့ပြီး</p></div></div>';
     h+='<button class="btn btn-green" id="tf" style="margin-bottom:8px;font-size:15px;padding:13px">'+(shopTab==="form"?"✕ ပိတ်ရန်":"+ အော်ဒါအသစ် တင်ရန်")+'</button>';
-    h+='<p style="text-align:right;margin:0 2px 14px"><button id="shopTrackBtn" style="background:none;border:none;color:#2563eb;font-size:13px;font-weight:700;cursor:pointer">📦 အော်ဒါ ခြေရာခံရန် ›</button></p>';
+    h+='<p style="display:flex;justify-content:space-between;margin:0 2px 14px"><button type="button" class="openRateCard" style="background:none;border:none;color:#2563eb;font-size:13px;font-weight:700;cursor:pointer">📋 ပို့ခဇယား</button><button id="shopTrackBtn" style="background:none;border:none;color:#2563eb;font-size:13px;font-weight:700;cursor:pointer">📦 အော်ဒါ ခြေရာခံရန် ›</button></p>';
     h+='<div id="shopTrackBox" class="card" style="display:none;margin-bottom:14px">';
     h+='<h3 style="font-weight:700;margin-bottom:8px">အော်ဒါ ခြေရာခံရန်</h3>';
     h+='<div class="form-group"><label>Order ID</label><input id="trackId" type="text" placeholder="ORD123456"></div>';
@@ -2135,6 +2205,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
     h+='<div class="tabs"><button class="tab'+(bikerTab==="available"?" active":"")+'" data-t="available">ရနိုင်သော အော်ဒါ ('+av.length+')</button>';
     h+='<button class="tab'+(bikerTab==="my"?" active":"")+'" data-t="my">ကျွန်ုပ်၏ အော်ဒါ ('+my.length+')</button></div>';
+    h+='<p style="text-align:right;margin:8px 2px 0"><button type="button" class="openRateCard" style="background:none;border:none;color:#2563eb;font-size:13px;font-weight:700;cursor:pointer">📋 ပို့ခဇယား ကြည့်ရန် ›</button></p>';
 
     if(bikerTab==="available"){
       var unc=unreadCount("biker");
@@ -2331,6 +2402,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     h+='<button class="tab'+(adminTab==="bikers"?" active":"")+'" data-t="bikers">Biker များ ('+bk.length+')</button>';
     h+='<button class="tab'+(adminTab==="subs"?" active":"")+'" data-t="subs">Subscription တောင်းဆိုမှု</button>';
     h+='<button class="tab'+(adminTab==="track"?" active":"")+'" data-t="track">Tracking</button>';h+='<button class="tab'+(adminTab==="livemap"?" active":"")+'" data-t="livemap">🗺️ Live Map</button>';h+='<button class="tab'+(adminTab==="disp"?" active":"")+'" data-t="disp">Dispute</button></div>';
+    h+='<p style="text-align:right;margin:8px 2px 0"><button type="button" class="openRateCard" style="background:none;border:none;color:#2563eb;font-size:13px;font-weight:700;cursor:pointer">📋 ပို့ခဇယား ကြည့်ရန် ›</button></p>';
 
     if(adminTab==="orders"){
       if(os.length===0)h+='<div class="card empty">အော်ဒါ မရှိပါ</div>';
@@ -2655,6 +2727,18 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     document.querySelectorAll("#openTerms").forEach(function(b){
       b.onclick=function(e){e.preventDefault();showTerms=true;render();};
     });
+    document.querySelectorAll(".openRateCard").forEach(function(b){
+      b.onclick=function(e){e.preventDefault();showRateCard=true;render();};
+    });
+    var closeRateCard=document.getElementById("closeRateCard");
+    if(closeRateCard)closeRateCard.onclick=function(){showRateCard=false;render();};
+    var rcBackdrop=document.getElementById("rateCardBackdrop");
+    if(rcBackdrop)rcBackdrop.onclick=function(e){if(e.target===rcBackdrop){showRateCard=false;render();}};
+    document.querySelectorAll(".rcTab").forEach(function(b){
+      b.onclick=function(){rateCardTab=b.getAttribute("data-rc");render();};
+    });
+    var rcOrigin=document.getElementById("rcOrigin");
+    if(rcOrigin)rcOrigin.onchange=function(){rateCardOrigin=rcOrigin.value;render();};
     var closeTerms=document.getElementById("closeTerms");
     if(closeTerms)closeTerms.onclick=function(){showTerms=false;render();};
     var termsBackdrop=document.getElementById("termsBackdrop");
