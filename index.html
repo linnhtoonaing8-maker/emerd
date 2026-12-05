@@ -209,7 +209,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   var hasAuthSession = false;
   var recoveryMode = false;
   var showChangePass = false;
-  var USER_COLS = "id,code_id,name,phone,email,role,shop_name,address,tier,completed_orders,cancel_count,is_verified,is_suspended,sub_expiry,created_at,auth_user_id,nrc_photo_path,selfie_photo_path,rating,dob,nrc,vehicle,lat,lng,admin_note";
+  var USER_COLS = "id,code_id,name,phone,email,role,shop_name,address,tier,completed_orders,cancel_count,is_verified,is_suspended,sub_expiry,created_at,auth_user_id,nrc_photo_path,selfie_photo_path,nrc_back_photo_path,hold_nrc_photo_path,rating,dob,nrc,vehicle,lat,lng,admin_note";
   function authRedirectUrl(){
     return window.location.origin + window.location.pathname + window.location.search;
   }
@@ -269,6 +269,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       shop_name: u.shopName, address: u.address, tier: u.tier,
       auth_user_id: u.authUserId || null,
       nrc_photo_path: u.nrcPhotoPath || null, selfie_photo_path: u.selfiePhotoPath || null,
+      nrc_back_photo_path: u.nrcBackPhotoPath || null, hold_nrc_photo_path: u.holdNrcPhotoPath || null,
       completed_orders: u.completedOrders||0, cancel_count: u.cancelCount||0,
       is_verified: !!u.isVerified, is_suspended: !!u.isSuspended,
       sub_expiry: u.subExpiry||0,
@@ -577,8 +578,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       isVerified: !!u.is_verified, isSuspended: !!u.is_suspended,
       subExpiry: Number(u.sub_expiry) || 0,
       authUserId: u.auth_user_id || "",
-      nrcPhotoPath: u.nrc_photo_path || "", selfiePhotoPath: u.selfie_photo_path || "",
-      nrcPhoto: u.nrc_photo_path || "", selfiePhoto: u.selfie_photo_path || "",
+      nrcPhotoPath: u.nrc_photo_path || "", selfiePhotoPath: u.selfie_photo_path || "", nrcBackPhotoPath: u.nrc_back_photo_path || "", holdNrcPhotoPath: u.hold_nrc_photo_path || "",
+      nrcPhoto: u.nrc_photo_path || "", selfiePhoto: u.selfie_photo_path || "", nrcBackPhoto: u.nrc_back_photo_path || "", holdNrcPhoto: u.hold_nrc_photo_path || "",
       dob: u.dob || "", nrc: u.nrc || "", vehicle: u.vehicle || "",
       lat: (u.lat==null?null:Number(u.lat)), lng: (u.lng==null?null:Number(u.lng)),
       createdAt: u.created_at || "",
@@ -827,11 +828,17 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     address:"",
     vehicle:"ဆိုင်ကယ်",
     nrcFile:null,
+    nrcBackFile:null,
     selfieFile:null,
+    holdNrcFile:null,
     nrcPreviewUrl:null,
+    nrcBackPreviewUrl:null,
     selfiePreviewUrl:null,
+    holdNrcPreviewUrl:null,
     nrcPhotoPath:"",
+    nrcBackPhotoPath:"",
     selfiePhotoPath:"",
+    holdNrcPhotoPath:"",
     otpSent:false,
     otpEmail:"",
     otpInput:"",
@@ -1163,7 +1170,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   }
 
   function renderKycPhotos(x){
-    if(!x.nrcPhotoPath&&!x.selfiePhotoPath&&!x.nrcPhoto&&!x.selfiePhoto)return '<p style="font-size:11px;color:#9ca3af;margin-top:6px">KYC ဓာတ်ပုံ မရှိသေးပါ</p>';
+    if(!x.nrcPhotoPath&&!x.selfiePhotoPath&&!x.nrcBackPhotoPath&&!x.holdNrcPhotoPath&&!x.nrcPhoto&&!x.selfiePhoto&&!x.nrcBackPhoto&&!x.holdNrcPhoto)return '<p style="font-size:11px;color:#9ca3af;margin-top:6px">KYC ဓာတ်ပုံ မရှိသေးပါ</p>';
     // FIXED: KYC photos are Storage paths, not base64 data URLs. Signed URLs are resolved by resolveKycPhotos() after render.
     // Any old base64 value (starting with data:) is never rendered.
     var h='<div class="proof-strip">';
@@ -1171,8 +1178,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       if(!path||String(path).indexOf("data:")===0) return "";
       return '<div class="proof-item"><img class="proof-thumb vphoto kyc-photo" data-path="'+escapeHtml(path)+'" src="" alt="'+alt+'"><div>'+label+'</div></div>';
     }
-    h+=kycImg(x.nrcPhotoPath||x.nrcPhoto||"","🪪 မှတ်ပုံတင်","NRC");
+    h+=kycImg(x.nrcPhotoPath||x.nrcPhoto||"","🪪 NRC အရှေ့","NRC");
+    h+=kycImg(x.nrcBackPhotoPath||x.nrcBackPhoto||"","🪪 NRC အနောက်","NRC back");
     h+=kycImg(x.selfiePhotoPath||x.selfiePhoto||"","🤳 Selfie","Selfie");
+    h+=kycImg(x.holdNrcPhotoPath||x.holdNrcPhoto||"","🤳 NRC ကိုင်ပြီး Selfie","Hold NRC");
     if(h.indexOf("kyc-photo")===-1) return '<p style="font-size:11px;color:#9ca3af;margin-top:6px">KYC ဓာတ်ပုံကို Storage မှာ မတွေ့ပါ။ Supabase မှာ private \'kyc\' bucket ရှိမရှိ စစ်ပါ။</p>';
     return h+'</div>';
   }
@@ -1655,17 +1664,41 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         '<option'+(reg.vehicle==="ကား"?' selected':'')+'>ကား</option></select></div>';
     }
 
-    h+='<div class="kyc-upload-box"><label>🪪 မှတ်ပုံတင် (NRC) ဓာတ်ပုံ *</label>'+
-      '<input type="file" id="rNrcFile" accept="image/*" capture="environment" style="display:none">'+
-      '<button type="button" class="upload-btn" id="pickNrcBtn">📷 ဓာတ်ပုံရွေးပါ / ရိုက်ပါ</button>'+
-      '<p class="upload-hint" style="font-size:11px;margin-top:6px">'+(reg.nrcFile?'✅ ရွေးပြီးပါပြီ: '+escapeHtml(reg.nrcFile.name):'NRC အရှေ့ဘက်ခြမ်း ရိုက်ပါ · JPG / PNG')+'</p>'+
-      (reg.nrcPreviewUrl?'<img src="'+escapeHtml(reg.nrcPreviewUrl)+'" class="proof-thumb" style="margin-top:8px" alt="NRC">':'')+'</div>';
+    h+='<div class="kyc-upload-box"><label>🪪 မှတ်ပုံတင် (NRC) — အရှေ့ဘက်ခြမ်း *</label>'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">'+
+      '<label class="btn-sm btn-indigo" style="display:inline-block;cursor:pointer">📷 ကင်မရာ<input type="file" id="rNrcFileCam" accept="image/*" capture="environment" style="display:none"></label>'+
+      '<label class="btn-sm btn-gray" style="display:inline-block;cursor:pointer">📁 Gallery<input type="file" id="rNrcFileGal" accept="image/*" style="display:none"></label>'+
+      '</div>'+
+      '<p class="upload-hint" style="font-size:11px;margin-top:6px">'+
+      (reg.nrcFile ? '✅ ရွေးပြီးပါပြီ: ' + escapeHtml(reg.nrcFile.name) : 'NRC အရှေ့ဘက်ခြမ်း ရိုက်ပါ · JPG / PNG') + '</p>'+
+      (reg.nrcPreviewUrl ? '<img src="' + escapeHtml(reg.nrcPreviewUrl) + '" class="proof-thumb" style="margin-top:8px" alt="KYC">' : '') + '</div>';
+
+    h+='<div class="kyc-upload-box"><label>🪪 မှတ်ပုံတင် (NRC) — အနောက်ဘက်ခြမ်း *</label>'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">'+
+      '<label class="btn-sm btn-indigo" style="display:inline-block;cursor:pointer">📷 ကင်မရာ<input type="file" id="rNrcBackFileCam" accept="image/*" capture="environment" style="display:none"></label>'+
+      '<label class="btn-sm btn-gray" style="display:inline-block;cursor:pointer">📁 Gallery<input type="file" id="rNrcBackFileGal" accept="image/*" style="display:none"></label>'+
+      '</div>'+
+      '<p class="upload-hint" style="font-size:11px;margin-top:6px">'+
+      (reg.nrcBackFile ? '✅ ရွေးပြီးပါပြီ: ' + escapeHtml(reg.nrcBackFile.name) : 'NRC အနောက်ဘက်ခြမ်း ရိုက်ပါ · လိပ်စာ ပါတဲ့ ဘက်ခြမ်း') + '</p>'+
+      (reg.nrcBackPreviewUrl ? '<img src="' + escapeHtml(reg.nrcBackPreviewUrl) + '" class="proof-thumb" style="margin-top:8px" alt="KYC">' : '') + '</div>';
 
     h+='<div class="kyc-upload-box"><label>🤳 ရုပ်ဓာတ်ပုံ (Selfie) *</label>'+
-      '<input type="file" id="rSelfieFile" accept="image/*" capture="user" style="display:none">'+
-      '<button type="button" class="upload-btn" id="pickSelfieBtn">📷 ဓာတ်ပုံရွေးပါ / ရိုက်ပါ</button>'+
-      '<p class="upload-hint" style="font-size:11px;margin-top:6px">'+(reg.selfieFile?'✅ ရွေးပြီးပါပြီ: '+escapeHtml(reg.selfieFile.name):'မျက်နှာ ရှင်းရှင်းလင်းလင်း မြင်ရအောင် ရိုက်ပါ')+'</p>'+
-      (reg.selfiePreviewUrl?'<img src="'+escapeHtml(reg.selfiePreviewUrl)+'" class="proof-thumb" style="margin-top:8px" alt="Selfie">':'')+'</div>';
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">'+
+      '<label class="btn-sm btn-indigo" style="display:inline-block;cursor:pointer">📷 ကင်မရာ<input type="file" id="rSelfieFileCam" accept="image/*" capture="user" style="display:none"></label>'+
+      '<label class="btn-sm btn-gray" style="display:inline-block;cursor:pointer">📁 Gallery<input type="file" id="rSelfieFileGal" accept="image/*" style="display:none"></label>'+
+      '</div>'+
+      '<p class="upload-hint" style="font-size:11px;margin-top:6px">'+
+      (reg.selfieFile ? '✅ ရွေးပြီးပါပြီ: ' + escapeHtml(reg.selfieFile.name) : 'မျက်နှာ ရှင်းရှင်းလင်းလင်း မြင်ရအောင် ရိုက်ပါ') + '</p>'+
+      (reg.selfiePreviewUrl ? '<img src="' + escapeHtml(reg.selfiePreviewUrl) + '" class="proof-thumb" style="margin-top:8px" alt="KYC">' : '') + '</div>';
+
+    h+='<div class="kyc-upload-box"><label>🤳 NRC ကိုင်ပြီး Selfie *</label>'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">'+
+      '<label class="btn-sm btn-indigo" style="display:inline-block;cursor:pointer">📷 ကင်မရာ<input type="file" id="rHoldNrcFileCam" accept="image/*" capture="user" style="display:none"></label>'+
+      '<label class="btn-sm btn-gray" style="display:inline-block;cursor:pointer">📁 Gallery<input type="file" id="rHoldNrcFileGal" accept="image/*" style="display:none"></label>'+
+      '</div>'+
+      '<p class="upload-hint" style="font-size:11px;margin-top:6px">'+
+      (reg.holdNrcFile ? '✅ ရွေးပြီးပါပြီ: ' + escapeHtml(reg.holdNrcFile.name) : 'NRC ကို မျက်နှာဘေးမှာ ကိုင်ပြီး ရိုက်ပါ — NRC နဲ့ မျက်နှာ နှစ်ခုလုံး ရှင်းရှင်း မြင်ရရမယ်') + '</p>'+
+      (reg.holdNrcPreviewUrl ? '<img src="' + escapeHtml(reg.holdNrcPreviewUrl) + '" class="proof-thumb" style="margin-top:8px" alt="KYC">' : '') + '</div>';
 
     h+='<div class="form-group"><label for="rEmail">Gmail လိပ်စာ (OTP ပို့ရန်) *</label>'+
       '<input id="rEmail" type="email" value="'+escapeHtml(reg.email)+'" placeholder="name@gmail.com" autocomplete="email">'+
@@ -2755,23 +2788,26 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if(rRoleShop)rRoleShop.onclick=function(){syncRegInputs();reg.role="shop";render();};
     if(rRoleBiker)rRoleBiker.onclick=function(){syncRegInputs();reg.role="biker";render();};
 
-    var rNrcFile=document.getElementById("rNrcFile");
-    if(rNrcFile)rNrcFile.onchange=function(){
-      if(!rNrcFile.files||!rNrcFile.files[0])return;
-      syncRegInputs();
-      reg.nrcFile=rNrcFile.files[0]; if(reg.nrcPreviewUrl){try{URL.revokeObjectURL(reg.nrcPreviewUrl);}catch(e){}} reg.nrcPreviewUrl=URL.createObjectURL(reg.nrcFile); render();
-    };
-    var rSelfieFile=document.getElementById("rSelfieFile");
-    if(rSelfieFile)rSelfieFile.onchange=function(){
-      if(!rSelfieFile.files||!rSelfieFile.files[0])return;
-      syncRegInputs();
-      reg.selfieFile=rSelfieFile.files[0]; if(reg.selfiePreviewUrl){try{URL.revokeObjectURL(reg.selfiePreviewUrl);}catch(e){}} reg.selfiePreviewUrl=URL.createObjectURL(reg.selfieFile); render();
-    };
-
-    var pickNrc=document.getElementById("pickNrcBtn");
-    if(pickNrc)pickNrc.onclick=function(){var f=document.getElementById("rNrcFile");if(f)f.click();};
-    var pickSelfie=document.getElementById("pickSelfieBtn");
-    if(pickSelfie)pickSelfie.onclick=function(){var f=document.getElementById("rSelfieFile");if(f)f.click();};
+    function bindKycPhoto(inputId,field,previewField){
+      var el=document.getElementById(inputId);
+      if(!el)return;
+      el.onchange=function(){
+        if(!el.files||!el.files[0])return;
+        syncRegInputs();
+        reg[field]=el.files[0];
+        if(reg[previewField]){try{URL.revokeObjectURL(reg[previewField]);}catch(e){}}
+        reg[previewField]=URL.createObjectURL(reg[field]);
+        render();
+      };
+    }
+    bindKycPhoto("rNrcFileCam","nrcFile","nrcPreviewUrl");
+    bindKycPhoto("rNrcFileGal","nrcFile","nrcPreviewUrl");
+    bindKycPhoto("rNrcBackFileCam","nrcBackFile","nrcBackPreviewUrl");
+    bindKycPhoto("rNrcBackFileGal","nrcBackFile","nrcBackPreviewUrl");
+    bindKycPhoto("rSelfieFileCam","selfieFile","selfiePreviewUrl");
+    bindKycPhoto("rSelfieFileGal","selfieFile","selfiePreviewUrl");
+    bindKycPhoto("rHoldNrcFileCam","holdNrcFile","holdNrcPreviewUrl");
+    bindKycPhoto("rHoldNrcFileGal","holdNrcFile","holdNrcPreviewUrl");
 
     // FIXED: EmailJS removed. OTP is now sent by Supabase Auth (signInWithOtp). No third-party email key in this file.
     // (M1: otpSending / otpCooldownSec / otpCooldownTimer now live at module scope.)
@@ -2854,7 +2890,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || /\.local$/i.test(email)){alert("တကယ့် Gmail လိပ်စာ ထည့်ပါ"); showMsg("တကယ့် Gmail လိပ်စာ ထည့်ပါ", true);return;}
       if(pass.length<6){alert("စကားဝှက် အနည်းဆုံး ၆ လုံး ထားပါ"); showMsg("စကားဝှက် အနည်းဆုံး ၆ လုံး ထားပါ", true);return;}
       if(pass!==reg.password2){alert("စကားဝှက် ၂ ခု မတူပါ — ထပ်စစ်ပေးပါ"); showMsg("စကားဝှက် ၂ ခု မတူပါ — ထပ်စစ်ပေးပါ", true);return;}
-      if(!reg.nrcFile||!reg.selfieFile){alert("မှတ်ပုံတင် (NRC) ဓာတ်ပုံနှင့် Selfie ဓာတ်ပုံ နှစ်ခုလုံး တင်ပေးပါ"); showMsg("မှတ်ပုံတင် (NRC) ဓာတ်ပုံနှင့် Selfie ဓာတ်ပုံ နှစ်ခုလုံး တင်ပေးပါ", true);return;}
+      if(!reg.nrcFile||!reg.nrcBackFile||!reg.selfieFile||!reg.holdNrcFile){alert("KYC ဓာတ်ပုံ ၄ ပုံ လုံး တင်ပေးပါ — NRC အရှေ့၊ NRC အနောက်၊ Selfie၊ NRC ကိုင်ပြီး Selfie"); showMsg("KYC ဓာတ်ပုံ ၄ ပုံ လုံး တင်ပေးပါ — NRC အရှေ့၊ NRC အနောက်၊ Selfie၊ NRC ကိုင်ပြီး Selfie", true);return;}
       if(!reg.otpSent||reg.otpEmail!==email){alert("Gmail အတွက် OTP Code အရင်ပို့ပါ"); showMsg("Gmail အတွက် OTP Code အရင်ပို့ပါ", true);return;}
       if(!reg.otpInput.trim()){alert("Gmail OTP Code ထည့်ပါ"); showMsg("Gmail OTP Code ထည့်ပါ", true);return;}
       if(!supabase){alert("Supabase မချိတ်နိုင်ပါ"); showMsg("Supabase မချိတ်နိုင်ပါ", true);return;}
@@ -2896,10 +2932,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         }
         var newId=(reg.role==="shop"?"shop_":"biker_")+Date.now()+"_"+randSuffix();
         // FIXED: KYC photos are uploaded to private Supabase Storage, not stored as base64.
-        var nrcPath="", selfiePath="";
+        var nrcPath="", nrcBackPath="", selfiePath="", holdNrcPath="";
         try{
           nrcPath = await uploadKycPhoto(reg.nrcFile, newId, "nrc");
+          nrcBackPath = await uploadKycPhoto(reg.nrcBackFile, newId, "nrc_back");
           selfiePath = await uploadKycPhoto(reg.selfieFile, newId, "selfie");
+          holdNrcPath = await uploadKycPhoto(reg.holdNrcFile, newId, "hold_nrc");
         }catch(e){
           alert("KYC ဓာတ်ပုံ တင်၍ မရပါ: "+(e&&e.message?e.message:String(e))+" — Supabase မှာ private 'kyc' bucket ဖန်တီးပြီး Storage policy ထားပါ။");
           showMsg("KYC ဓာတ်ပုံ တင်၍ မရပါ", true); return;
@@ -2925,7 +2963,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
             role:"shop",dob:dob,nrc:nrc,
             address:reg.address.trim()||(tsObj.name+"၊ ရန်ကုန်"),
             lat:tsObj.lat,lng:tsObj.lng,tier:"new",completedOrders:0,isVerified:false,isSuspended:false,adminNote:"",
-            nrcPhoto:nrcPath,selfiePhoto:selfiePath,nrcPhotoPath:nrcPath,selfiePhotoPath:selfiePath
+            nrcPhoto:nrcPath,nrcBackPhoto:nrcBackPath,selfiePhoto:selfiePath,holdNrcPhoto:holdNrcPath,nrcPhotoPath:nrcPath,nrcBackPhotoPath:nrcBackPath,selfiePhotoPath:selfiePath,holdNrcPhotoPath:holdNrcPath
           };
         }else{
           newUser={
@@ -2933,7 +2971,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
             role:"biker",dob:dob,nrc:nrc,
             vehicle:reg.vehicle,createdAt:new Date().toISOString(),
             rating:5.0,isVerified:false,isSuspended:false,subExpiry:Date.now()+14*DAY,adminNote:"", // 14-day free trial from registration
-            nrcPhoto:nrcPath,selfiePhoto:selfiePath,nrcPhotoPath:nrcPath,selfiePhotoPath:selfiePath
+            nrcPhoto:nrcPath,nrcBackPhoto:nrcBackPath,selfiePhoto:selfiePath,holdNrcPhoto:holdNrcPath,nrcPhotoPath:nrcPath,nrcBackPhotoPath:nrcBackPath,selfiePhotoPath:selfiePath,holdNrcPhotoPath:holdNrcPath
           };
         }
         var authUserId = (otpRes.data && otpRes.data.user && otpRes.data.user.id) || "";
@@ -2942,7 +2980,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         us.push(newUser);saveUsers(us);
         var profileSaved=await sbSaveUser(newUser);
         if(!profileSaved){ alert("Profile သိမ်းမရပါ — ထပ်ကြိုးစားပါ"); showMsg("Profile သိမ်းမရပါ — ထပ်ကြိုးစားပါ", true); return; }
-        reg={role:"shop",shopName:"",name:"",phone:"",email:"",password:"",password2:"",dob:"",nrc:"",township:"ဗဟန်း",address:"",vehicle:"ဆိုင်ကယ်",nrcFile:null,selfieFile:null,nrcPreviewUrl:null,selfiePreviewUrl:null,nrcPhotoPath:"",selfiePhotoPath:"",otpSent:false,otpEmail:"",otpInput:"",otpVerified:false,agreed:false};
+        reg={role:"shop",shopName:"",name:"",phone:"",email:"",password:"",password2:"",dob:"",nrc:"",township:"ဗဟန်း",address:"",vehicle:"ဆိုင်ကယ်",nrcFile:null,nrcBackFile:null,selfieFile:null,holdNrcFile:null,nrcPreviewUrl:null,nrcBackPreviewUrl:null,selfiePreviewUrl:null,holdNrcPreviewUrl:null,nrcPhotoPath:"",nrcBackPhotoPath:"",selfiePhotoPath:"",holdNrcPhotoPath:"",otpSent:false,otpEmail:"",otpInput:"",otpVerified:false,agreed:false};
         if(sign.data && sign.data.session){
           hasAuthSession=true;
           authMode="login";
