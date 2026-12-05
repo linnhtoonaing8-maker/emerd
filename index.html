@@ -349,7 +349,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       pickup_photo_path:o.pickupPhotoPath||null, delivery_photo_path:o.deliveryPhotoPath||null,
       biker_lat:(o.bikerLat!=null?o.bikerLat:null), biker_lng:(o.bikerLng!=null?o.bikerLng:null),
       biker_loc_at:o.bikerLocAt||null,
-      weight_kg:(o.weightKg!=null?o.weightKg:0), size:(o.size||null), weight_surcharge:(o.weightSurcharge||0)
+      weight_kg:(o.weightKg!=null?o.weightKg:0), size:(o.size||null), weight_surcharge:(o.weightSurcharge||0),
+      batch_code:(o.batchCode||null), batch_tier:(o.batchTier||null), batch_leg_no:(o.batchLegNo||null), batch_deadline:(o.batchDeadline||null)
     };
     try{
       var res = await supabase.from("orders").upsert(row);
@@ -430,7 +431,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       pickupPhotoPath:o.pickup_photo_path||"", deliveryPhotoPath:o.delivery_photo_path||"",
       bikerLat:(o.biker_lat==null?null:Number(o.biker_lat)), bikerLng:(o.biker_lng==null?null:Number(o.biker_lng)),
       bikerLocAt:o.biker_loc_at||"",
-      weightKg:Number(o.weight_kg)||0, size:o.size||"", weightSurcharge:Number(o.weight_surcharge)||0
+      weightKg:Number(o.weight_kg)||0, size:o.size||"", weightSurcharge:Number(o.weight_surcharge)||0,
+      batchCode:o.batch_code||"", batchTier:Number(o.batch_tier)||0, batchLegNo:Number(o.batch_leg_no)||0, batchDeadline:o.batch_deadline||""
     };
   }
   // FIXED (M5): merge a remote order row over the local copy, but keep the
@@ -857,6 +859,18 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     customerName:"",customerPhone:""
   };
   var form=JSON.parse(JSON.stringify(defaultForm));
+  // Bulk tier (Part 11 / #4): shop bulk batches, 5 or 10 legs.
+  // Decided 2026-12-05: per-stop fee (#19), no PIN (#17), township
+  // only + name/phone in the form, full address on the voucher (#18),
+  // cutoff 14:00 + 2-day deadline (#12/#13), 20 kg bike cap (#16).
+  var bulkTier=5, bulkOrigin="";
+  function bulkEmptyLeg(){return {price:0,kg:0,size:"\u101e\u1031\u1038",dest:"",cn:"",cp:""};}
+  var bulkLegs=[bulkEmptyLeg(),bulkEmptyLeg(),bulkEmptyLeg(),bulkEmptyLeg(),bulkEmptyLeg()];
+  function bulkResizeLegs(){while(bulkLegs.length<bulkTier)bulkLegs.push(bulkEmptyLeg());while(bulkLegs.length>bulkTier)bulkLegs.pop();}
+  function bulkStopFee(o,d,tier){var f=bulkFee5(o,d);if(tier===10&&o.name!==d.name)f-=500;return f;}
+  function bulkTsByName(n){return TS_DATA.find(function(t){return t.name===n})||TS_DATA[0];}
+  function bulkCollectInfo(){var now=new Date();var collect=new Date(now.getFullYear(),now.getMonth(),now.getDate());if(now.getHours()>=14)collect.setDate(collect.getDate()+1);var dl=new Date(collect);dl.setDate(dl.getDate()+2);return {collect:collect,deadline:dl,today:now.getHours()<14};}
+  function bulkDateISO(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 
   function L(k,f){try{var v=getStore(k);return v?JSON.parse(v):f}catch(e){return f}}
   var __saveWarnAt=0;
@@ -2127,6 +2141,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     var shopDoneCount=os.filter(function(o){return o.status==="delivered"}).length;
     h+='<div style="display:flex;gap:8px;margin-bottom:10px"><div class="stat" style="flex:1"><p class="num">'+os.length+'</p><p class="lbl">အော်ဒါစုစုပေါင်း</p></div><div class="stat" style="flex:1"><p class="num" style="color:#4f46e5">'+shopActiveCount+'</p><p class="lbl">ပို့နေဆဲ</p></div><div class="stat" style="flex:1"><p class="num" style="color:#16a34a">'+shopDoneCount+'</p><p class="lbl">ပို့ပြီး</p></div></div>';
     h+='<button class="btn btn-green" id="tf" style="margin-bottom:8px;font-size:15px;padding:13px">'+(shopTab==="form"?"✕ ပိတ်ရန်":"+ အော်ဒါအသစ် တင်ရန်")+'</button>';
+    h+='<button class="btn btn-blue" id="tfb" style="margin-bottom:8px;font-size:15px;padding:13px">'+(shopTab==="bulk"?"✕ ပိတ်ရန်":"📦 အစုလိုက် အော်ဒါ တင်ရန် (၅/၁၀ ခု · မနက်ဖြန် ရောက်)")+'</button>';
     h+='<p style="display:flex;justify-content:space-between;margin:0 2px 14px"><button type="button" class="openRateCard" style="background:none;border:none;color:#2563eb;font-size:13px;font-weight:700;cursor:pointer">📋 ပို့ခဇယား</button><button id="shopTrackBtn" style="background:none;border:none;color:#2563eb;font-size:13px;font-weight:700;cursor:pointer">📦 အော်ဒါ ခြေရာခံရန် ›</button></p>';
     h+='<div id="shopTrackBox" class="card" style="display:none;margin-bottom:14px">';
     h+='<h3 style="font-weight:700;margin-bottom:8px">အော်ဒါ ခြေရာခံရန်</h3>';
@@ -2166,6 +2181,33 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       h+='<div class="line" id="lblWRow" style="'+(fw>0?'':'display:none')+'"><span>အလေးချိန် ထပ်ပေါင်း (<span id="lblKg">'+(form.weightKg||0)+'</span> kg)</span><span id="lblWFee">'+n(fw)+' ကျပ်</span></div>';
       h+='<div class="total"><span>Customer ထံမှ ကောက်ခံမည့်ငွေ</span><span id="lblTotal">'+n(Number(form.itemPrice)+f)+' ကျပ်</span></div></div>';
       h+='<button class="btn btn-green" id="co">အော်ဒါတင်မည်</button></div>';
+    }
+    if(shopTab==="bulk"){
+      var bOrigin=bulkTsByName(bulkOrigin||(u.lat!=null?nearestTownship(u.lat,u.lng).name:form.pickupTownship));
+      var bInfo=bulkCollectInfo();
+      h+='<div class="card"><h2 style="font-weight:700;margin-bottom:8px">📦 အစုလိုက် အော်ဒါ တင်ရန် (Bulk)</h2>';
+      h+='<p style="font-size:12px;color:#6b7280;margin-bottom:10px">ဒီနေ့ ကောက် → မနက်ဖန် ဒါမှမဟုတ် တဘက်ခါ ရောက် · နေ့ချင်း မပါဘူး · Biker က ပစ္စည်းဖိုး အကုန် ကြိုရှင်းပေးမည် · PIN မပါဘူး (ဓာတ်ပုံ သက်သေနဲ့ ပို့မည်)</p>';
+      h+='<div style="display:flex;gap:8px;margin-bottom:10px"><button type="button" class="blkTier" data-tier="5" style="flex:1;padding:12px;border-radius:10px;border:2px solid '+(bulkTier===5?'#2563eb':'#e5e7eb')+';background:'+(bulkTier===5?'#eff6ff':'#fff')+';font-weight:700;font-size:15px">၅ ခု</button><button type="button" class="blkTier" data-tier="10" style="flex:1;padding:12px;border-radius:10px;border:2px solid '+(bulkTier===10?'#2563eb':'#e5e7eb')+';background:'+(bulkTier===10?'#eff6ff':'#fff')+';font-weight:700;font-size:15px">၁၀ ခု</button></div>';
+      h+='<div class="form-group"><label>ဆိုင်ရှိရာ မြို့နယ် (ထွက်ခွာ)</label><select id="blkOrigin">'+TS_DATA.map(function(t){return '<option'+(bOrigin.name===t.name?' selected':'')+'>'+escapeHtml(t.name)+'</option>'}).join("")+'</select></div>';
+      h+='<p style="font-size:12px;color:#1d4ed8;margin-bottom:10px">📅 '+(bInfo.today?'ဒီနေ့':'မနက်ဖြန်')+' ကောက်မည် (၁၄:၀၀ နောက်ဆုံး) · ရောက်မည့်ရက်: '+fmtDate(bInfo.deadline.getTime())+' နောက်ဆုံးထား</p>';
+      for(var bi=0;bi<bulkTier;bi++){
+        var lg=bulkLegs[bi];
+        h+='<div style="border:1px solid #e5e7eb;border-radius:10px;padding:10px;margin-bottom:10px"><p style="font-weight:700;margin-bottom:8px">ပစ္စည်း '+(bi+1)+' <span id="blkFee'+bi+'" style="float:right;color:#1d4ed8"></span></p>';
+        h+='<div class="row"><div class="form-group"><label>ပစ္စည်းတန်ဖိုး (ကျပ်) *</label><input id="blk_p'+bi+'" type="number" value="'+(lg.price||"")+'" placeholder="ဥပမာ 20000"></div>';
+        h+='<div class="form-group"><label>အလေးချိန် (kg) *</label><input id="blk_kg'+bi+'" type="number" step="0.1" min="0" value="'+(lg.kg||"")+'" placeholder="ဥပမာ 2.5"></div></div>';
+        h+='<div class="row"><div class="form-group"><label>အရွယ်အစား</label><select id="blk_sz'+bi+'"><option'+(lg.size==="သေး"?' selected':'')+'>သေး</option><option'+(lg.size==="အလတ်"?' selected':'')+'>အလတ်</option><option'+(lg.size==="ကြီး"?' selected':'')+'>ကြီး</option></select></div>';
+        h+='<div class="form-group"><label>ပို့ရမည့် မြို့နယ် *</label><select id="blk_dt'+bi+'"><option value="">— ရွေးပါ —</option>'+TS_DATA.map(function(t){return '<option'+(lg.dest===t.name?' selected':'')+'>'+escapeHtml(t.name)+'</option>'}).join("")+'</select></div></div>';
+        h+='<div class="row"><div class="form-group"><label>Customer နာမည် *</label><input id="blk_cn'+bi+'" type="text" value="'+escapeHtml(lg.cn)+'" placeholder="အမည်"></div>';
+        h+='<div class="form-group"><label>Customer ဖုန်း *</label><input id="blk_cp'+bi+'" type="text" value="'+escapeHtml(lg.cp)+'" placeholder="09xxxxxxxxx"></div></div>';
+        h+='</div>';
+      }
+      h+='<div class="fee-box"><div class="line"><span>ပို့ခ စုစုပေါင်း (<span id="blkLegCount">'+bulkTier+'</span> နေရာ)</span><span id="blkFeeTotal">0 ကျပ်</span></div>';
+      h+='<div class="line"><span>ပစ္စည်းဖိုး စုစုပေါင်း (Biker ကြိုရှင်းမည်)</span><span id="blkPrepayTotal">0 ကျပ်</span></div>';
+      h+='<div class="line"><span>စုစုပေါင်း အလေးချိန်</span><span id="blkWeightTotal">0 kg</span></div>';
+      h+='<div class="line" id="blkCarRow" style="display:none"><span style="color:#dc2626;font-weight:700">🚗 ကားလိုသည်</span><span id="blkCarWhy" style="color:#dc2626;font-size:12px"></span></div>';
+      h+='<div class="total"><span>Customer များ ထံမှ ကောက်ခံမည့်ငွေ စုစုပေါင်း</span><span id="blkGrandTotal">0 ကျပ်</span></div></div>';
+      h+='<p style="font-size:11px;color:#6b7280;margin-bottom:10px">လိပ်စာ အတိအကျ ဖြည့်စရာ မလိုပါ — ပစ္စည်းပေါ်က ဘောင်ချာမှာ လိပ်စာ အပြည့်အစုံ ပါတယ်။ Biker က ဆိုင်ရောက်မှ ဘောင်ချာဖတ်ပြီး ပို့မည်။ မြို့နယ် မကိုက်ရင် အဲဒီ တစ်လက် ပဲ ပယ်မည်။</p>';
+      h+='<button class="btn btn-blue" id="cob">အစုလိုက် အော်ဒါ တင်မည် ('+bulkTier+' ခု)</button></div>';
     }
     var shopActive=os.filter(function(o){return o.status==="accepted"||o.status==="arrived_shop"||o.status==="picked_up"});
     var shopHero=os.find(function(o){return o.id===shopHeroOrderId})||shopActive[0]||os.find(function(o){return o.status==="pending"})||os[0]||null;
@@ -2602,6 +2644,31 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     var lwf=document.getElementById("lblWFee");if(lwf)lwf.textContent=n(fw)+" ကျပ်";
     document.getElementById("lblTotal").textContent=n(p+f)+" ကျပ်";
   }
+  // Bulk form live fee preview: per-stop table fee per leg, summed.
+  function updateBulkFeePreview(){
+    var oEl=document.getElementById("blkOrigin");
+    if(!oEl)return;
+    var oTs=bulkTsByName(oEl.value);
+    var totalFee=0,totalPrepay=0,totalKg=0,needCar=false,carWhy="";
+    for(var i=0;i<bulkTier;i++){
+      var pEl=document.getElementById("blk_p"+i),kgEl=document.getElementById("blk_kg"+i),szEl=document.getElementById("blk_sz"+i),dtEl=document.getElementById("blk_dt"+i);
+      var price=pEl?Number(pEl.value)||0:0,kg=kgEl?Number(kgEl.value)||0:0,sz=szEl?szEl.value:"သေး",dest=dtEl?dtEl.value:"";
+      var feeEl=document.getElementById("blkFee"+i);
+      if(feeEl){
+        if(dest){var f=bulkStopFee(oTs,bulkTsByName(dest),bulkTier);feeEl.textContent=n(f)+" ကျပ်";totalFee+=f;}
+        else feeEl.textContent="";
+      }
+      totalPrepay+=price;totalKg+=kg;
+      if(sz==="ကြီး"){needCar=true;carWhy="ကြီး ပစ္စည်း ပါတယ်";}
+    }
+    if(totalKg>20){needCar=true;carWhy="စုစုပေါင်း "+(Math.round(totalKg*10)/10)+" kg (20 kg ကျော်သည်)";}
+    var ft=document.getElementById("blkFeeTotal");if(ft)ft.textContent=n(totalFee)+" ကျပ်";
+    var pt=document.getElementById("blkPrepayTotal");if(pt)pt.textContent=n(totalPrepay)+" ကျပ်";
+    var wt=document.getElementById("blkWeightTotal");if(wt)wt.textContent=(Math.round(totalKg*10)/10)+" kg";
+    var cr=document.getElementById("blkCarRow");if(cr)cr.style.display=needCar?"":"none";
+    var cw=document.getElementById("blkCarWhy");if(cw)cw.textContent=carWhy;
+    var gt=document.getElementById("blkGrandTotal");if(gt)gt.textContent=n(totalPrepay+totalFee)+" ကျပ်";
+  }
 
   function bind(){
     var bl=document.getElementById("bl");
@@ -3025,6 +3092,30 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       shopTab=shopTab==="form"?"list":"form";render();
     };
 
+    var tfb=document.getElementById("tfb");
+    if(tfb)tfb.onclick=function(){
+      var u=cur();
+      if(u&&u.isSuspended){showMsg("သင့်အကောင့်ကို ရပ်ဆိုင်းထားသဖြင့် အော်ဒါတင်၍ မရပါ",true);return;}
+      shopTab=shopTab==="bulk"?"list":"bulk";render();
+      updateBulkFeePreview();
+    };
+    document.querySelectorAll(".blkTier").forEach(function(b){
+      b.onclick=function(){bulkTier=Number(b.getAttribute("data-tier"))||5;bulkResizeLegs();render();updateBulkFeePreview();};
+    });
+    var blkO=document.getElementById("blkOrigin");
+    if(blkO)blkO.onchange=function(){bulkOrigin=blkO.value;updateBulkFeePreview();};
+    for(var bi2=0;bi2<10;bi2++){
+      (function(idx){
+        var p=document.getElementById("blk_p"+idx),kg=document.getElementById("blk_kg"+idx),sz=document.getElementById("blk_sz"+idx),dt=document.getElementById("blk_dt"+idx),cn=document.getElementById("blk_cn"+idx),cp=document.getElementById("blk_cp"+idx);
+        if(p)p.oninput=function(){bulkLegs[idx].price=Number(p.value)||0;updateBulkFeePreview();};
+        if(kg)kg.oninput=function(){bulkLegs[idx].kg=Number(kg.value)||0;updateBulkFeePreview();};
+        if(sz)sz.onchange=function(){bulkLegs[idx].size=sz.value;updateBulkFeePreview();};
+        if(dt)dt.onchange=function(){bulkLegs[idx].dest=dt.value;updateBulkFeePreview();};
+        if(cn)cn.oninput=function(){bulkLegs[idx].cn=cn.value;};
+        if(cp)cp.oninput=function(){bulkLegs[idx].cp=cp.value;};
+      })(bi2);
+    }
+
     var btnPu=document.getElementById("btnPinPu"),btnDo=document.getElementById("btnPinDo"),btnGps=document.getElementById("btnMyLoc");
     if(btnPu)btnPu.onclick=function(){pinMode="pickup";btnPu.className="pin-btn active-pu";btnDo.className="pin-btn";};
     if(btnDo)btnDo.onclick=function(){pinMode="dropoff";btnDo.className="pin-btn active-do";btnPu.className="pin-btn";};
@@ -3125,6 +3216,67 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       var pin=genPin();
       await saveOrderPin(o.id,pin);
       shopTab="list";showMsg("အော်ဒါ "+o.id+" တင်ပြီးပါပြီ! 🔑 Delivery PIN: "+pin+" — Customer ကို ပြောထားပါ");addNotif("biker","အော်ဒါအသစ်",o.shopName+" · "+o.pickupTownship+" → "+o.dropoffTownship,o.id);addNotif("admin","အော်ဒါအသစ်",o.id+" တင်ပြီး",o.id);
+    };
+
+    var cob=document.getElementById("cob");
+    if(cob)cob.onclick=async function(){
+      var u=cur();
+      if(u.isSuspended){showMsg("သင့်အကောင့်ကို ရပ်ဆိုင်းထားပါသည်",true);return;}
+      var originEl=document.getElementById("blkOrigin");
+      var originName=originEl?originEl.value:"";
+      var oTs=bulkTsByName(originName);
+      var info=bulkCollectInfo();
+      var deadlineISO=bulkDateISO(info.deadline);
+      var legs=[];
+      for(var i=0;i<bulkTier;i++){
+        var price=Number((document.getElementById("blk_p"+i)||{}).value)||0;
+        var kg=Number((document.getElementById("blk_kg"+i)||{}).value)||0;
+        var sz=(document.getElementById("blk_sz"+i)||{}).value||"သေး";
+        var dest=(document.getElementById("blk_dt"+i)||{}).value||"";
+        var cn=((document.getElementById("blk_cn"+i)||{}).value||"").trim();
+        var cp=((document.getElementById("blk_cp"+i)||{}).value||"").trim();
+        if(price<=0||kg<=0||!dest||!cn||!cp){showMsg("ပစ္စည်း "+(i+1)+" အတွက် တန်ဖိုး၊ အလေးချိန်၊ မြို့နယ်၊ Customer နာမည်/ဖုန်း အကုန် ဖြည့်ပါ",true);return;}
+        if(u.tier==="new"&&price>30000){showMsg("ပစ္စည်း "+(i+1)+": ဆိုင်အသစ်များသည် တစ်ခု ၃၀,၀၀၀ ကျပ်အောက်သာ တင်နိုင်ပါသည်",true);return;}
+        if(u.tier==="trusted"&&price>100000){showMsg("ပစ္စည်း "+(i+1)+": Trusted ဆိုင်များသည် တစ်ခု ၁၀၀,၀၀၀ ကျပ်အောက်သာ တင်နိုင်ပါသည်",true);return;}
+        legs.push({price:price,kg:kg,size:sz,dest:dest,cn:cn,cp:cp});
+      }
+      var batchCode="BLK-"+Date.now().toString().slice(-6)+randSuffix().toUpperCase();
+      var totalFee=0,totalPrepay=0,totalKg=0,needCar=false;
+      var made=[];
+      legs.forEach(function(leg,idx){
+        var dTs=bulkTsByName(leg.dest);
+        var stopFee=bulkStopFee(oTs,dTs,bulkTier);
+        totalFee+=stopFee;totalPrepay+=leg.price;totalKg+=leg.kg;
+        if(leg.size==="ကြီး")needCar=true;
+        made.push({id:"ORD"+Date.now().toString().slice(-6)+randSuffix().toUpperCase()+idx,shopId:u.id,shopCodeId:u.codeId||"",shopName:u.shopName,shopPhone:u.phone||"",shopOwnerName:u.name||"",
+          itemPrice:leg.price,deliveryFee:stopFee,totalAmount:leg.price+stopFee,
+          pickupAddress:u.address||"",pickupTownship:oTs.name,puLat:oTs.lat,puLng:oTs.lng,
+          dropoffAddress:"",dropoffTownship:leg.dest,doLat:dTs.lat,doLng:dTs.lng,
+          customerPhone:leg.cp,customerName:leg.cn,
+          distanceKm:calcRoadKm(oTs.lat,oTs.lng,dTs.lat,dTs.lng),isDowntown:false,weightKg:leg.kg,size:leg.size,weightSurcharge:0,status:"pending",createdAt:new Date().toISOString(),
+          batchCode:batchCode,batchTier:bulkTier,batchLegNo:idx+1,batchDeadline:deadlineISO});
+      });
+      if(totalKg>20)needCar=true;
+      var os=orders();made.forEach(function(m){os.unshift(m);});saveOrders(os);
+      var savedCount=0;
+      if(supabase){
+        for(var si=0;si<made.length;si++){
+          try{ if(await sbSaveOrder(made[si]))savedCount++; }catch(e){}
+        }
+        if(savedCount<made.length){
+          made.forEach(function(m){m.unsynced=true;});saveOrders(os);
+          bulkLegs=[];bulkResizeLegs();
+          shopTab="list";
+          showMsg("အစုလိုက် "+batchCode+" ကို ဖုန်းထဲမှာ သိမ်းပြီးပါပြီ — ဒါပေမဲ့ Supabase သို့ ("+savedCount+"/"+made.length+" ခု) သာ ပို့နိုင်ခဲ့သည်။ Biker တွေ အကုန် မမြင်ရသေးပါ။ အင်တာနက် စစ်ပြီး စာမျက်နှာ ပြန်ဖွင့်ပါ။",true);
+          render();return;
+        }
+      }
+      bulkLegs=[];bulkResizeLegs();
+      shopTab="list";
+      showMsg("အစုလိုက် အော်ဒါ "+batchCode+" တင်ပြီးပါပြီ! ("+bulkTier+" ခု · ပို့ခ "+n(totalFee)+" ကျပ် · Biker ကြိုရှင်းမည် "+n(totalPrepay)+" ကျပ်)"+(needCar?" · 🚗 ကားလိုသည်":"")+" — PIN မပါဘူး, ဓာတ်ပုံ သက်သေနဲ့ ပို့မည်");
+      addNotif("biker","အစုလိုက် အော်ဒါအသစ်",u.shopName+" · "+batchCode+" ("+bulkTier+" ခု)",made[0].id);
+      addNotif("admin","အစုလိုက် အော်ဒါ အသစ်",batchCode+" တင်ပြီး",made[0].id);
+      render();
     };
 
     document.querySelectorAll(".bsc").forEach(function(b){
