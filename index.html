@@ -679,7 +679,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
             if(tOrd)updateTrackMarker(tOrd);
           }else if(cur()&&cur().role==="admin"&&adminTab==="livemap"&&document.getElementById("adminLiveMapBox")){
             updateAdminLiveMap(false);
-          }else if(!proofModal && !viewPhotoUrl && !detailUserId && !routeOrderId) render();
+          }else if(!proofModal && !viewPhotoUrl && !detailUserId && !routeOrderId && !recoveryMode && !showForgotPass && !showChangePass) render();
         })
         .on("postgres_changes", {event:"INSERT", schema:"public", table:"notifications"}, function(payload){
           if(payload.new){
@@ -702,21 +702,21 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         .on("postgres_changes", {event:"*", schema:"public", table:"users"}, function(payload){
           if(payload.new){
             syncUsersFromSupabase().then(function(){
-              if(!proofModal && !viewPhotoUrl && !detailUserId && !routeOrderId) render();
+              if(!proofModal && !viewPhotoUrl && !detailUserId && !routeOrderId && !recoveryMode && !showForgotPass && !showChangePass) render();
             }).catch(function(){});
           }
         })
         .on("postgres_changes", {event:"*", schema:"public", table:"disputes"}, function(payload){
           if(payload.new){
             syncDisputesFromSupabase().then(function(){
-              if(!proofModal && !viewPhotoUrl && !detailUserId && !routeOrderId) render();
+              if(!proofModal && !viewPhotoUrl && !detailUserId && !routeOrderId && !recoveryMode && !showForgotPass && !showChangePass) render();
             }).catch(function(){});
           }
         })
         .on("postgres_changes", {event:"*", schema:"public", table:"subscription_requests"}, function(payload){
           if(payload.new){
             syncSubReqsFromSupabase().then(function(){
-              if(!proofModal && !viewPhotoUrl && !detailUserId && !routeOrderId) render();
+              if(!proofModal && !viewPhotoUrl && !detailUserId && !routeOrderId && !recoveryMode && !showForgotPass && !showChangePass) render();
             }).catch(function(){});
           }
         })
@@ -3966,10 +3966,14 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if(rpSave)rpSave.onclick=async function(){
       var np=(document.getElementById("rpNew").value||"");
       if(np.length<6){showMsg("စကားဝှက် အနည်းဆုံး ၆ လုံး ထားပါ",true);return;}
-      rpSave.disabled=true;
-      var up=await supabase.auth.updateUser({ password: np });
-      rpSave.disabled=false;
-      if(up.error){showMsg(authErrText(up.error),true);return;}
+      rpSave.disabled=true;rpSave.textContent="\u101e\u102d\u1019\u103a\u1038\u1014\u1031\u101e\u100a\u103a...";
+      var up;
+      try{
+        up=await supabase.auth.updateUser({ password: np });
+      }finally{
+        rpSave.disabled=false;rpSave.textContent="\u101e\u1010\u103a\u1019\u103e\u1010\u103a\u1019\u100a\u103a";
+      }
+      if(up.error){alert(authErrText(up.error));showMsg(authErrText(up.error),true);return;}
       recoveryMode=false;
       try{
         if(window.history && window.history.replaceState){
