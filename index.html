@@ -1347,16 +1347,19 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     var app=document.getElementById("app");
     document.body.className = u ? ("theme-" + u.role) : "";
     var html="";
-    if(!u)html=(authMode==="register"?rRegister():rLogin());
+    if(!u&&publicTrackId())html=rPublicTrack();
+    else if(!u)html=(authMode==="register"?rRegister():rLogin());
     else if(u.role==="shop")html=rShop(u);
     else if(u.role==="biker")html=rBiker(u);
     else if(u.role==="admin")html=rAdmin(u);
+    if(!u&&publicTrackId()&&publicTrackData===null&&!publicTrackFetching){publicTrackFetching=true;fetchPublicTrack();}
     app.innerHTML=(showTerms?rTermsModal():"")+(u?rNotifPanel(u.role):"")+html+rModals();
     bind();
     resolveKycPhotos();
     resolveProofPhotos();
     if(u&&u.role==="shop"&&shopTab==="form"&&!proofModal&&!viewPhotoUrl&&!detailUserId)initMap();
     if(trackOrderId)initTrackMap();
+    if(!u&&publicTrackId()&&publicTrackData&&!publicTrackData.error&&!publicTrackData.notfound)initPublicTrackMap();
     if(routeOrderId)initRouteMap();
     if(u&&u.role==="admin"&&adminTab==="livemap")initAdminLiveMap();
     manageLivePush();
@@ -1435,6 +1438,95 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     h+='<p style="font-size:12px;color:#6b7280;margin-top:8px">လိပ်စာ: '+escapeHtml(o.dropoffTownship)+' (အသေးစိတ် မပြပါ)</p>';
     h+='</div>';
     return h;
+  }
+
+
+  // Customer tracking link (?track=ORD...): public, login-free view.
+  // Data comes ONLY from the track_order RPC (safe fields: no customer
+  // phone, no PIN, no other orders). Polls every 20s while open.
+  var publicTrackData=null, publicTrackFetching=false, publicTrackTimer=null;
+  var pubTrackMapInst=null, pubTrackMapFor=null, pubTrackMapBoxEl=null, pubTrackBikerMarker=null;
+  function publicTrackId(){ try{ var m=window.location.search.match(/[?&]track=([A-Za-z0-9]+)/); return m?m[1]:null; }catch(e){ return null; } }
+  function trackLinkFor(id){ return window.location.origin+window.location.pathname+"?track="+id; }
+  function fetchPublicTrack(){
+    var id=publicTrackId(); if(!id)return;
+    supabase.rpc("track_order",{p_order_id:id}).then(function(res){
+      if(res.error)publicTrackData={error:res.error.message||"rpc"};
+      else if(!res.data)publicTrackData={notfound:true};
+      else publicTrackData=res.data;
+      publicTrackFetching=false;
+      if(!publicTrackTimer)publicTrackTimer=setInterval(function(){ if(publicTrackId())fetchPublicTrack(); },20000);
+      render();
+    }).catch(function(){ publicTrackData={error:"net"}; publicTrackFetching=false; render(); });
+  }
+  function pubTrackMsg(s){
+    return {"pending":"Biker စောင့်နေပါတယ် — မကြာခင် လက်ခံပါလိမ့်မယ်","accepted":"Biker လက်ခံပြီးပါပြီ — ဆိုင်ကို သွားနေပါတယ်","arrived_shop":"Biker ဆိုင်ရောက်ပါပြီ — ပစ္စည်း ယူနေပါတယ်","picked_up":"ပစ္စည်း ယူပြီးပါပြီ — သင့်ဆီ လာနေပါတယ်","delivered":"ပစ္စည်း ရောက်ရှိပါပြီ — ကျေးဇူးတင်ပါတယ်","returned":"ပစ္စည်း ပြန်အမ်းပြီး — ဆိုင်ကို ဆက်သွယ်ပါ","cancelled":"ဒီအော်ဒါကို ပယ်ဖျက်လိုက်ပါပြီ"}[s]||"";
+  }
+  function rPublicTrack(){
+    var id=publicTrackId();
+    var h='<div class="login-wrap"><div class="login-card" style="max-width:460px;text-align:left">';
+    h+='<h1 style="font-size:19px;text-align:left">သင့်ပစ္စည်း ဘယ်ရောက်နေပြီလဲ?</h1>';
+    if(publicTrackData===null){
+      h+='<p style="color:#6b7280;margin-top:12px">ရှာနေသည်…</p>';
+    } else if(publicTrackData.error){
+      h+='<div class="card" style="background:#fef2f2;color:#991b1b;margin-top:12px">Tracking စနစ် မဖွင့်ရသေးပါ — ဆိုင်ကို မေးကြည့်ပါ</div>';
+    } else if(publicTrackData.notfound){
+      h+='<div class="card" style="background:#fef2f2;color:#991b1b;margin-top:12px">အော်ဒါ မတွေ့ပါ — Link စစ်ကြည့်ပါ</div>';
+    } else {
+      var o=publicTrackData;
+      h+='<p style="font-size:12px;color:#6b7280;margin-top:4px">'+escapeHtml(o.id||id)+' · '+escapeHtml(o.shop_name||"")+'</p>';
+      var active=(o.status==="pending"||o.status==="accepted"||o.status==="arrived_shop"||o.status==="picked_up");
+      h+='<div style="background:#dcfce7;border:1px solid #86efac;border-radius:10px;padding:10px 12px;margin-top:12px"><div style="font-size:14px;color:#166534;font-weight:700">'+escapeHtml(pubTrackMsg(o.status))+'</div></div>';
+      var steps=["accepted","arrived_shop","picked_up","delivered"];
+      var labels={"accepted":"လက်ခံပြီး","arrived_shop":"ဆိုင်ရောက်","picked_up":"ပစ္စည်းယူပြီး","delivered":"ပို့ပြီး"};
+      var curIdx=steps.indexOf(o.status);
+      var pct=o.status==="delivered"?100:(curIdx<0?8:[33,55,75][curIdx]);
+      h+='<div style="display:flex;justify-content:space-between;font-size:12px;color:#6b7280;margin-top:12px">';
+      steps.forEach(function(s,i){ h+='<span style="'+(i<=curIdx?"color:#16a34a;font-weight:700":"")+'">'+labels[s]+(i<=curIdx?" ✓":"")+'</span>'; });
+      h+='</div><div style="height:8px;background:#f3f4f6;border-radius:6px;margin-top:8px;overflow:hidden"><div style="width:'+pct+'%;height:100%;background:#16a34a"></div></div>';
+      h+='<div class="map-wrap" style="margin-top:12px"><div id="pubTrackMapBox" style="height:280px"></div></div>';
+      if(o.status!=="delivered"&&o.status!=="cancelled"&&o.status!=="returned"){
+        h+='<div style="background:#fef3c7;border:1px solid #fcd34d;border-radius:10px;padding:10px 12px;margin-top:12px"><div style="font-size:14px;color:#92400e"><b>ပေးရမယ့် ငွေ: '+n(Number(o.total_amount)||0)+' ကျပ်</b></div><div style="font-size:12px;color:#92400e;margin-top:3px">ပစ္စည်းဖိုး '+n(Number(o.item_price)||0)+' + ပို့ခ '+n(Number(o.delivery_fee)||0)+' — ငွေသား ပြင်ထားပေးပါ</div></div>';
+      }
+      if(o.biker_name){
+        h+='<div style="display:flex;gap:8px;margin-top:12px"><span style="flex:1;text-align:center;padding:10px 0;border-radius:9px;border:1px solid #e5e7eb;font-size:13px">Biker: '+escapeHtml(o.biker_name)+'</span>';
+        if(o.biker_phone)h+='<a href="tel:'+escapeHtml(o.biker_phone)+'" style="flex:1;text-align:center;padding:10px 0;border-radius:9px;background:#16a34a;color:#fff;font-size:13px;font-weight:700;text-decoration:none">Biker ကို ဖုန်းဆက်ရန်</a>';
+        h+='</div>';
+      }
+      if(active)h+='<div style="font-size:13px;background:#f3f4f6;border-radius:9px;padding:10px 12px;margin-top:12px">Biker ရောက်ရင် <b>ဆိုင်က ပြောတဲ့ PIN ၄ လုံး</b> ပြောပေးပါ</div>';
+      h+='<p style="font-size:12px;color:#6b7280;margin-top:12px;text-align:center">မေးစရာ ရှိရင် '+escapeHtml(o.shop_name||"ဆိုင်")+' ဆိုင်ကို ဆက်သွယ်ပါ</p>';
+    }
+    h+='<div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-blue" id="pubTrackRefresh" style="flex:1">↻ ပြန်ကြည့်ရန်</button><button class="btn glass-secondary" id="pubTrackHome" style="flex:1">← EmerD ပင်မသို့</button></div>';
+    h+='</div></div>';
+    return h;
+  }
+  function initPublicTrackMap(){
+    var o=publicTrackData; if(!o||o.error||o.notfound)return;
+    var box=document.getElementById("pubTrackMapBox"); if(!box||typeof window.L==="undefined")return;
+    if(pubTrackMapInst&&pubTrackMapFor===o.id&&pubTrackMapBoxEl===box){ updatePubTrackMarker(o); return; }
+    if(pubTrackMapInst){ try{pubTrackMapInst.remove();}catch(e){} pubTrackMapInst=null; }
+    pubTrackMapFor=o.id; pubTrackMapBoxEl=box;
+    var pts=[];
+    if(o.pu_lat!=null)pts.push([Number(o.pu_lat),Number(o.pu_lng)]);
+    if(o.do_lat!=null)pts.push([Number(o.do_lat),Number(o.do_lng)]);
+    if(o.biker_lat!=null)pts.push([Number(o.biker_lat),Number(o.biker_lng)]);
+    if(pts.length===0){ box.innerHTML='<p style="padding:20px;text-align:center;color:#6b7280">မြေပုံ မရသေးပါ</p>'; return; }
+    pubTrackMapInst=window.L.map("pubTrackMapBox");
+    if(pts.length>1)pubTrackMapInst.fitBounds(window.L.latLngBounds(pts),{padding:[30,30]});
+    else pubTrackMapInst.setView(pts[0],13);
+    window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(pubTrackMapInst);
+    var puIcon=window.L.divIcon({html:'<div style="background:#16a34a;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">ဆိုင်</div>',className:"",iconSize:[60,28],iconAnchor:[30,14]});
+    var doIcon=window.L.divIcon({html:'<div style="background:#dc2626;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">သင့် နေရာ</div>',className:"",iconSize:[66,28],iconAnchor:[33,14]});
+    if(o.pu_lat!=null)window.L.marker([Number(o.pu_lat),Number(o.pu_lng)],{icon:puIcon}).addTo(pubTrackMapInst);
+    if(o.do_lat!=null)window.L.marker([Number(o.do_lat),Number(o.do_lng)],{icon:doIcon}).addTo(pubTrackMapInst);
+    updatePubTrackMarker(o);
+    setTimeout(function(){ if(pubTrackMapInst)pubTrackMapInst.invalidateSize(); },200);
+  }
+  function updatePubTrackMarker(o){
+    if(!pubTrackMapInst||o.biker_lat==null)return;
+    var bkIcon=window.L.divIcon({html:'<div style="background:#2563eb;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">Biker</div>',className:"",iconSize:[70,28],iconAnchor:[35,14]});
+    if(pubTrackBikerMarker)pubTrackBikerMarker.setLatLng([Number(o.biker_lat),Number(o.biker_lng)]);
+    else pubTrackBikerMarker=window.L.marker([Number(o.biker_lat),Number(o.biker_lng)],{icon:bkIcon}).addTo(pubTrackMapInst);
   }
 
   function rLogin(){
@@ -1993,6 +2085,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       if(o.unsynced)h+='<span class="badge" style="background:#fef3c7;color:#92400e">⚠️ အွန်လိုင်းသို့ မပို့ရသေး</span>';
       if(o.status==="pending")h+='<button class="btn-sm btn-red bsc" data-id="'+o.id+'" style="padding:10px 12px;font-size:13px">ပယ်ဖျက်</button>';
       if(o.status==="accepted"||o.status==="arrived_shop"||o.status==="picked_up")h+='<button class="btn-sm btn-blue bTrackLive" data-id="'+o.id+'" style="padding:10px 12px;font-size:13px">📍 Live ကြည့်ရန်</button>';
+      if(o.status!=="cancelled")h+='<button class="btn-sm btn-blue bCopyTrack" data-id="'+o.id+'" style="padding:10px 12px;font-size:13px">🔗 Tracking Link ကူးယူရန်</button>';
       h+='</div></div>';
       var shopOthers=os.filter(function(x){return x.id!==shopHero.id});
       if(shopOthers.length>0){
@@ -2532,6 +2625,18 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     }
     var backFromTrack=document.getElementById("backFromTrack");
     if(backFromTrack)backFromTrack.onclick=function(){authMode="login";msg="";render();};
+    document.querySelectorAll(".bCopyTrack").forEach(function(b){
+      b.onclick=function(){
+        var url=trackLinkFor(b.getAttribute("data-id"));
+        var done=function(){ b.textContent="✅ ကူးယူပြီးပြီ"; setTimeout(function(){ render(); },1500); };
+        if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(url).then(done,function(){ window.prompt("Link ကူးယူရန်:",url); }); }
+        else window.prompt("Link ကူးယူရန်:",url);
+      };
+    });
+    var pubTrackRefresh=document.getElementById("pubTrackRefresh");
+    if(pubTrackRefresh)pubTrackRefresh.onclick=function(){ fetchPublicTrack(); };
+    var pubTrackHome=document.getElementById("pubTrackHome");
+    if(pubTrackHome)pubTrackHome.onclick=function(){ window.location.href=window.location.pathname; };
     var shopTrackBtn=document.getElementById("shopTrackBtn");
     if(shopTrackBtn)shopTrackBtn.onclick=function(){
       var box=document.getElementById("shopTrackBox");
