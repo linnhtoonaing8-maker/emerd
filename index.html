@@ -898,6 +898,20 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   }
   var shopOrderFilter="all";
   var adminExpandedBatch=null;
+  // In-app confirm (replaces native confirm()): native dialogs never
+  // surface in some browsers/automation, silently cancelling the action.
+  // This modal uses the same .modal-backdrop/.modal-card pattern as the
+  // terms modal, so it works everywhere (fix2, 2026-12-05).
+  var confirmMsg="", confirmCb=null;
+  function askConfirm(msg,cb){confirmMsg=msg;confirmCb=cb;render();}
+  function rConfirmModal(){
+    if(!confirmCb)return "";
+    return '<div class="modal-backdrop" id="confirmBackdrop" style="z-index:3000"><div class="modal-card">'+
+      '<h2 style="font-weight:700;margin-bottom:10px">အတည်ပြုပါ</h2>'+
+      '<p style="font-size:14px;line-height:1.8;color:#374151;white-space:pre-line">'+escapeHtml(confirmMsg)+'</p>'+
+      '<div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-green" id="confirmYes" style="flex:1">အတည်ပြုမည်</button><button class="btn btn-gray" id="confirmNo" style="flex:1">မလုပ်သေးဘူး</button></div>'+
+      '</div></div>';
+  }
   function bulkTotalKg(g){return g.legs.reduce(function(a,l){return a+Number(l.weightKg||0);},0);}
   function bulkCarNeeded(g){return bulkTotalKg(g)>20||g.legs.some(function(l){return l.size==="ကြီး";});}
 
@@ -1409,7 +1423,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     else if(u.role==="biker")html=rBiker(u);
     else if(u.role==="admin")html=rAdmin(u);
     if(!u&&publicTrackId()&&publicTrackData===null&&!publicTrackFetching){publicTrackFetching=true;fetchPublicTrack();}
-    app.innerHTML=(showTerms?rTermsModal():"")+(showRateCard?rRateCardModal():"")+(u?rNotifPanel(u.role):"")+html+rModals();
+    app.innerHTML=(showTerms?rTermsModal():"")+(showRateCard?rRateCardModal():"")+rConfirmModal()+(u?rNotifPanel(u.role):"")+html+rModals();
     bind();
     resolveKycPhotos();
     resolveProofPhotos();
@@ -3586,6 +3600,54 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       };
     });
 
+    async function bulkAcceptGo(code){
+      var u=cur();
+      var os=orders(),legs=os.filter(function(x){return x.batchCode===code;});
+      if(legs.length===0||legs.some(function(l){return l.status!=="pending";})){
+        showMsg("ဒီအစုလိုက်အော်ဒါကို တခြား Biker ယူသွားပါပြီ",true);
+        try{await syncOrdersFromSupabase();}catch(e){}
+        render();return;
+      }
+      var pre=legs.reduce(function(a,l){return a+Number(l.itemPrice||0);},0);
+      var claimed=true;
+      if(supabase){
+        try{
+          var rc=await supabase.rpc("claim_batch",{p_batch_code:code});
+          if(rc&&rc.error&&/PGRST202|Could not find the function/i.test(rc.error.message||"")){
+            // RPC not installed yet (Part 11 not run) — claim legs one
+            // by one via claim_order; roll back on failure so the batch
+            // is never half-claimed.
+            var done=[];
+            for(var i=0;i<legs.length;i++){
+              var r1=await supabase.rpc("claim_order",{p_order_id:legs[i].id});
+              if(r1&&r1.data===true){done.push(legs[i].id);continue;}
+              break;
+            }
+            if(done.length===legs.length)claimed=true;
+            else{
+              for(var j=0;j<done.length;j++){try{await supabase.rpc("release_order",{p_order_id:done[j]});}catch(e){}}
+              claimed=false;
+            }
+          }else if(rc&&rc.error){showMsg("အစုလိုက် အော်ဒါ လက်ခံရာတွင် အမှားရှိနေသည်",true);render();return;}
+          else claimed=rc.data===true;
+        }catch(e){showMsg("အစုလိုက် အော်ဒါ လက်ခံရာတွင် အမှားရှိနေသည်",true);render();return;}
+      }
+      if(!claimed){
+        showMsg("ဒီအစုလိုက်အော်ဒါကို တခြား Biker ယူသွားပါပြီ",true);
+        try{await syncOrdersFromSupabase();}catch(e){}
+        render();return;
+      }
+      legs.forEach(function(l){l.status="accepted";l.bikerId=u.id;l.bikerCodeId=u.codeId||"";l.bikerName=u.name;l.acceptedAt=new Date().toISOString();});
+      if(!legs[0].shopPhone){
+        var shopU=users().find(function(x){return x.id===legs[0].shopId});
+        if(shopU){legs.forEach(function(l){l.shopPhone=shopU.phone||"";l.shopOwnerName=shopU.name||"";});}
+      }
+      saveOrders(os);
+      setCur(u);bikerTab="my";showMsg("အစုလိုက် "+code+" ("+legs.length+" ခု) လက်ခံပြီးပါပြီ — ကြိုရှင်းမည် "+n(pre)+" ကျပ်");
+      addNotif("shop","Biker လက်ခံပြီး",code+" ကို "+u.name+" လက်ခံပါပြီ",legs[0].id);
+      addNotif("admin","အစုလိုက် အော်ဒါလက်ခံ",code+" လက်ခံပြီး",legs[0].id);
+      render();
+    }
     document.querySelectorAll(".bBulkAccept").forEach(function(b){
       b.onclick=async function(){
         var u=cur(),code=b.getAttribute("data-code");
@@ -3603,45 +3665,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         var fee=legs.reduce(function(a,l){return a+Number(l.deliveryFee||0);},0);
         var pre=legs.reduce(function(a,l){return a+Number(l.itemPrice||0);},0);
         var dl=legs[0].batchDeadline?fmtDate(new Date(legs[0].batchDeadline+"T00:00:00").getTime()):"-";
-        if(!confirm("အစုလိုက် "+code+" ("+legs.length+" ခု) ကို အကုန်လုံး ယူမလား?\nBiker ကြိုရှင်းမည်: "+n(pre)+" ကျပ်\nပို့ခ: "+n(fee)+" ကျပ်\nရောက်မည့်ရက်: "+dl+" နောက်ဆုံးထား")){render();return;}
-        var claimed=true;
-        if(supabase){
-          try{
-            var rc=await supabase.rpc("claim_batch",{p_batch_code:code});
-            if(rc&&rc.error&&/PGRST202|Could not find the function/i.test(rc.error.message||"")){
-              // RPC not installed yet (Part 11 not run) — claim legs one
-              // by one via claim_order; roll back on failure so the batch
-              // is never half-claimed.
-              var done=[];
-              for(var i=0;i<legs.length;i++){
-                var r1=await supabase.rpc("claim_order",{p_order_id:legs[i].id});
-                if(r1&&r1.data===true){done.push(legs[i].id);continue;}
-                break;
-              }
-              if(done.length===legs.length)claimed=true;
-              else{
-                for(var j=0;j<done.length;j++){try{await supabase.rpc("release_order",{p_order_id:done[j]});}catch(e){}}
-                claimed=false;
-              }
-            }else if(rc&&rc.error){showMsg("အစုလိုက် အော်ဒါ လက်ခံရာတွင် အမှားရှိနေသည်",true);render();return;}
-            else claimed=rc.data===true;
-          }catch(e){showMsg("အစုလိုက် အော်ဒါ လက်ခံရာတွင် အမှားရှိနေသည်",true);render();return;}
-        }
-        if(!claimed){
-          showMsg("ဒီအစုလိုက်အော်ဒါကို တခြား Biker ယူသွားပါပြီ",true);
-          try{await syncOrdersFromSupabase();}catch(e){}
-          render();return;
-        }
-        legs.forEach(function(l){l.status="accepted";l.bikerId=u.id;l.bikerCodeId=u.codeId||"";l.bikerName=u.name;l.acceptedAt=new Date().toISOString();});
-        if(!legs[0].shopPhone){
-          var shopU=users().find(function(x){return x.id===legs[0].shopId});
-          if(shopU){legs.forEach(function(l){l.shopPhone=shopU.phone||"";l.shopOwnerName=shopU.name||"";});}
-        }
-        saveOrders(os);
-        setCur(u);bikerTab="my";showMsg("အစုလိုက် "+code+" ("+legs.length+" ခု) လက်ခံပြီးပါပြီ — ကြိုရှင်းမည် "+n(pre)+" ကျပ်");
-        addNotif("shop","Biker လက်ခံပြီး",code+" ကို "+u.name+" လက်ခံပါပြီ",legs[0].id);
-        addNotif("admin","အစုလိုက် အော်ဒါလက်ခံ",code+" လက်ခံပြီး",legs[0].id);
-        render();
+        askConfirm("အစုလိုက် "+code+" ("+legs.length+" ခု) ကို အကုန်လုံး ယူမလား?\nBiker ကြိုရှင်းမည်: "+n(pre)+" ကျပ်\nပို့ခ: "+n(fee)+" ကျပ်\nရောက်မည့်ရက်: "+dl+" နောက်ဆုံးထား",function(){bulkAcceptGo(code);});
       };
     });
     document.querySelectorAll(".bBulkArrived").forEach(function(b){
@@ -3665,6 +3689,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     document.querySelectorAll(".bBulkExpand").forEach(function(el){
       el.onclick=function(){var c=el.getAttribute("data-code");adminExpandedBatch=(adminExpandedBatch===c?null:c);render();};
     });
+    var cy=document.getElementById("confirmYes");
+    if(cy)cy.onclick=function(){var cb=confirmCb;confirmCb=null;confirmMsg="";render();if(cb)cb();};
+    var cn=document.getElementById("confirmNo");
+    if(cn)cn.onclick=function(){confirmCb=null;confirmMsg="";render();};
+    var cbd=document.getElementById("confirmBackdrop");
+    if(cbd)cbd.onclick=function(e){if(e.target===cbd){confirmCb=null;confirmMsg="";render();}};
 
     document.querySelectorAll(".bs").forEach(function(b){
       b.onclick=withCooldown(function(){
@@ -3684,25 +3714,28 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     document.querySelectorAll(".shopFchip").forEach(function(el){
       el.onclick=function(){shopOrderFilter=el.getAttribute("data-f");render();};
     });
+    async function bulkCancelGo(code){
+      var os=orders(),legs=os.filter(function(x){return x.batchCode===code&&x.status==="pending";});
+      if(legs.length===0)return;
+      var olds=legs.map(function(l){return l.status;});
+      legs.forEach(function(l){l.status="cancelled";});saveOrders(os);
+      var ok=true;
+      if(supabase){
+        for(var i=0;i<legs.length;i++){
+          try{var res=await supabase.from("orders").update({status:"cancelled"}).eq("id",legs[i].id);if(res&&res.error)ok=false;}catch(e){ok=false;}
+        }
+      }
+      if(ok){showMsg("အစုလိုက် "+code+" ကို ပယ်ဖျက်ပြီးပါပြီ");render();}
+      else{legs.forEach(function(l,ix){l.status=olds[ix];});saveOrders(os);showMsg("ပယ်ဖျက်ရာတွင် အမှားရှိနေသည် — ထပ်ကြိုးစားပါ",true);render();}
+    }
     document.querySelectorAll(".bBulkCancel").forEach(function(b){
-      b.onclick=async function(){
+      b.onclick=function(){
         var code=b.getAttribute("data-code");
         var os=orders(),legs=os.filter(function(x){return x.batchCode===code&&x.status==="pending";});
         if(legs.length===0)return;
-        if(!confirm("အစုလိုက် "+code+" ("+legs.length+" ခု) ကို ပယ်ဖျက်မလား?"))return;
-        var olds=legs.map(function(l){return l.status;});
-        legs.forEach(function(l){l.status="cancelled";});saveOrders(os);
-        var ok=true;
-        if(supabase){
-          for(var i=0;i<legs.length;i++){
-            try{var res=await supabase.from("orders").update({status:"cancelled"}).eq("id",legs[i].id);if(res&&res.error)ok=false;}catch(e){ok=false;}
-          }
-        }
-        if(ok){showMsg("အစုလိုက် "+code+" ကို ပယ်ဖျက်ပြီးပါပြီ");render();}
-        else{legs.forEach(function(l,ix){l.status=olds[ix];});saveOrders(os);showMsg("ပယ်ဖျက်ရာတွင် အမှားရှိနေသည် — ထပ်ကြိုးစားပါ",true);render();}
+        askConfirm("အစုလိုက် "+code+" ("+legs.length+" ခု) ကို ပယ်ဖျက်မလား?",function(){bulkCancelGo(code);});
       };
     });
-
     document.querySelectorAll(".bproof").forEach(function(b){
       b.onclick=withCooldown(function(){
         proofModal={
