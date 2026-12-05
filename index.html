@@ -3974,11 +3974,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       rpSave.disabled=true;rpSave.textContent="\u101e\u102d\u1019\u103a\u1038\u1014\u1031\u101e\u100a\u103a...";
       var up;
       try{
-        up=await supabase.auth.updateUser({ password: np });
+        up=await Promise.race([supabase.auth.updateUser({ password: np }),new Promise(function(res){setTimeout(function(){res({error:{message:"__timeout__"}});},20000);})]);
       }finally{
         rpSave.disabled=false;rpSave.textContent="\u101e\u1010\u103a\u1019\u103e\u1010\u103a\u1019\u100a\u103a";
       }
-      if(up.error){alert(authErrText(up.error));showMsg(authErrText(up.error),true);return;}
+      if(up.error){if(up.error.message==="__timeout__"){alert("\u101c\u102d\u102f\u1004\u103a\u1038 \u1014\u103e\u1031\u1038\u1014\u1031\u101c\u102d\u102f\u1037 \u1019\u101e\u102d\u1019\u103a\u1038\u1014\u102d\u102f\u1004\u103a\u101e\u1031\u1038\u1015\u102b \u2014 WiFi/Data \u1005\u1005\u103a\u1015\u103c\u102e\u1038 \u1015\u103c\u1014\u103a\u1014\u103e\u102d\u1015\u103a\u1015\u102b");showMsg("\u101c\u102d\u102f\u1004\u103a\u1038 \u1014\u103e\u1031\u1038\u1014\u1031\u101c\u102d\u102f\u1037 \u1019\u101e\u102d\u1019\u103a\u1038\u1014\u102d\u102f\u1004\u103a\u101e\u1031\u1038\u1015\u102b \u2014 WiFi/Data \u1005\u1005\u103a\u1015\u103c\u102e\u1038 \u1015\u103c\u1014\u103a\u1014\u103e\u102d\u1015\u103a\u1015\u102b",true);return;}alert(authErrText(up.error));showMsg(authErrText(up.error),true);return;}
       recoveryMode=false;
       try{
         if(window.history && window.history.replaceState){
