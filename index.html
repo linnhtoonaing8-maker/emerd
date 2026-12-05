@@ -225,6 +225,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if(/at least 6|weak_password|weak password/i.test(m)) return "စကားဝှက် အနည်းဆုံး ၆ လုံး ထားပါ";
     if(/redirect/i.test(m)) return "Reset link ကို ဒီစာမျက်နှာကို ပြန်မပို့နိုင်ပါ။ Supabase Dashboard → Authentication → URL Configuration မှာ ဒီ site လိပ်စာကို Redirect URLs ထဲ ထည့်ပါ။";
     if(/invalid/i.test(m) && /email/i.test(m)) return "တကယ့် Gmail လိပ်စာပဲ သုံးလို့ရပါသည်";
+    if(/different from the old password/i.test(m)) return "Password \u1021\u101e\u1005\u103a\u1000 \u1021\u101f\u1031\u102c\u1004\u103a\u1038\u1014\u1032\u1037 \u1010\u1030\u1019\u1014\u1031\u101b\u1015\u102b \u2014 \u1010\u1001\u103c\u102c\u1038 password \u1011\u102c\u1038\u1015\u102b";
     return m;
   }
   try{
