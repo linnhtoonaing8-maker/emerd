@@ -758,7 +758,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     {name:"မင်္ဂလာဒုံ",lat:16.9250,lng:96.1450},
     {name:"မြောက်ဒဂုံ",lat:16.8750,lng:96.2150},
     {name:"တောင်ဒဂုံ",lat:16.8350,lng:96.2350},
-    {name:"လှိုင်သာယာ",lat:16.8650,lng:96.0650}
+    {name:"လှိုင်သာယာ",lat:16.8650,lng:96.0650},
+    {name:"လမ်းမတော်",lat:16.7780,lng:96.1440},
+    {name:"ရွှေပြည်သာ",lat:16.9700,lng:96.0850},
+    {name:"အရှေ့ဒဂုံ",lat:16.9210,lng:96.2330},
+    {name:"ဒဂုံဆိပ်ကမ်း",lat:16.8370,lng:96.2770}
   ];
 
   var msg="",isErr=false,showNotif=false,authMode="login",showTerms=false,showRateCard=false,rateCardTab="same",rateCardOrigin="လှိုင်သာယာ",shopTab="list",bikerTab="available",adminTab="orders";
@@ -1545,14 +1549,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
 
   // Rate card (📋 ပို့ခဇယား) — modal with 2 tabs. Same-day tables use the
-  // live fee()/weightFee(); bulk fees use the band rule over TS_DATA +
-  // 4 townships whose coordinates are ESTIMATES (item #5 adds them properly).
-  var BULK_TS_EXTRA=[
-    {name:"လမ်းမတော်",lat:16.7800,lng:96.1450},
-    {name:"ရွှေပြည်သာ",lat:16.9500,lng:96.0800},
-    {name:"အရှေ့ဒဂုံ",lat:16.8700,lng:96.2500},
-    {name:"ဒဂုံဆိပ်ကမ်း",lat:16.8000,lng:96.2800}
-  ];
+  // live fee()/weightFee(); bulk fees use the band rule over TS_DATA
+  // (30 townships; item #5 added the last 4 with verified coordinates).
+  var BULK_TS_EXTRA=[]; // Item #5 (2026-12-05): the 4 townships are now in TS_DATA with verified coordinates.
   function bulkOrigins(){ return TS_DATA.concat(BULK_TS_EXTRA); }
   function bulkFee5(o,d){
     if(o.name===d.name)return {"လသာ":4500,"အင်းစိန်":4500,"ရွှေပြည်သာ":4500}[o.name]||4000;
