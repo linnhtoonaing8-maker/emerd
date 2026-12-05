@@ -4213,14 +4213,22 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   }
 
   seed();
-  restoreAuthSession().then(function(){
+  // Boot must never wait forever on session restore: on a slow/flaky
+  // network getSession()/token refresh can hang, leaving the app stuck
+  // on "Loading App...". Render after 5 s at the latest; the restore
+  // still runs and the syncs re-render when they land.
+  var __booted=false;
+  function __boot(){
+    if(__booted)return;__booted=true;
     render();
     initRealtime();
     initRetryWatch();
     Promise.all([syncUsersFromSupabase(), syncOrdersFromSupabase(), syncNotifsFromSupabase(), syncDisputesFromSupabase(), syncSubReqsFromSupabase()]).then(function(){
       if(!proofModal && !viewPhotoUrl && !detailUserId && !showForgotPass && !showChangePass && !recoveryMode) render();
     });
-  });
+  }
+  restoreAuthSession().then(__boot);
+  setTimeout(__boot,5000);
 })();
 </script>
 </body>
