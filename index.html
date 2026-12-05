@@ -897,6 +897,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     return "pending";
   }
   var shopOrderFilter="all";
+  var adminExpandedBatch=null;
   function bulkTotalKg(g){return g.legs.reduce(function(a,l){return a+Number(l.weightKg||0);},0);}
   function bulkCarNeeded(g){return bulkTotalKg(g)>20||g.legs.some(function(l){return l.size==="ကြီး";});}
 
@@ -2602,15 +2603,35 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     h+='<p style="text-align:right;margin:8px 2px 0"><button type="button" class="openRateCard" style="background:none;border:none;color:#2563eb;font-size:13px;font-weight:700;cursor:pointer">📋 ပို့ခဇယား ကြည့်ရန် ›</button></p>';
 
     if(adminTab==="orders"){
-      if(os.length===0)h+='<div class="card empty">အော်ဒါ မရှိပါ</div>';
-      else{var op=pgPage("orders",os.length);pgSlice(os,op).forEach(function(o){
-        h+='<div class="card"><div class="order-row"><div class="order-info"><p class="oid">'+o.id+' · '+(o.shopCodeId?'['+o.shopCodeId+'] ':'')+escapeHtml(o.shopName)+'</p>';
-        h+='<p>Biker: <b>'+(o.bikerName?(o.bikerCodeId?'['+o.bikerCodeId+'] ':'')+escapeHtml(o.bikerName):"-")+'</b> · '+escapeHtml(o.pickupTownship)+' → '+escapeHtml(o.dropoffTownship)+' ('+o.distanceKm+' km)</p>';
-        h+='<p>စုစုပေါင်း: <b>'+n(o.totalAmount)+'</b> ကျပ်</p>';
-        if(orderPins[o.id])h+='<p style="color:#92400e;font-weight:700">🔑 Delivery PIN: '+escapeHtml(orderPins[o.id])+'</p>';
-        h+=renderPhotoStrip(o);
-        h+='</div><span class="badge badge-'+o.status+'">'+sl(o.status)+'</span></div></div>';
-      });h+=pagerHtml("orders",op,os.length);}
+      var adminGroups=shopGroups(os);
+      if(adminGroups.length===0)h+='<div class="card empty">အော်ဒါ မရှိပါ</div>';
+      else{var op=pgPage("orders",adminGroups.length);pgSlice(adminGroups,op).forEach(function(g){
+        if(g.kind==="same"){
+          var o=g.order;
+          h+='<div class="card"><div class="order-row"><div class="order-info"><p class="oid">'+o.id+' · '+(o.shopCodeId?'['+o.shopCodeId+'] ':'')+escapeHtml(o.shopName)+'</p>';
+          h+='<p>Biker: <b>'+(o.bikerName?(o.bikerCodeId?'['+o.bikerCodeId+'] ':'')+escapeHtml(o.bikerName):"-")+'</b> · '+escapeHtml(o.pickupTownship)+' → '+escapeHtml(o.dropoffTownship)+' ('+o.distanceKm+' km)</p>';
+          h+='<p>စုစုပေါင်း: <b>'+n(o.totalAmount)+'</b> ကျပ်</p>';
+          if(orderPins[o.id])h+='<p style="color:#92400e;font-weight:700">🔑 Delivery PIN: '+escapeHtml(orderPins[o.id])+'</p>';
+          h+=renderPhotoStrip(o);
+          h+='</div><span class="badge badge-'+o.status+'">'+sl(o.status)+'</span></div></div>';
+        }else{
+          var d4=bulkDoneCount(g.legs);
+          var f4=g.legs.reduce(function(a,l){return a+Number(l.deliveryFee||0);},0);
+          var p4=g.legs.reduce(function(a,l){return a+Number(l.itemPrice||0);},0);
+          var bk4=g.legs[0].bikerName||"-";
+          var expanded=adminExpandedBatch===g.code;
+          h+='<div class="card" style="border-left:4px solid #2563eb"><div class="order-row"><div class="order-info"><p class="oid">📦 '+g.code+' · BULK '+g.tier+' ခု · '+escapeHtml(g.legs[0].shopName)+'</p>';
+          h+='<p>Biker: <b>'+escapeHtml(bk4)+'</b> · ပို့နေသည် '+d4+'/'+g.legs.length+' · ရောက်မည့်ရက်: '+(g.deadline?fmtDate(new Date(g.deadline+"T00:00:00").getTime()):"-")+'</p>';
+          h+='<p>ပို့ခ: <b>'+n(f4)+'</b> ကျပ် · ပစ္စည်းဖိုး: <b>'+n(p4)+'</b> ကျပ်</p>';
+          if(expanded){
+            g.legs.forEach(function(l){
+              h+='<p style="font-size:12px">'+(l.batchLegNo||"")+'. '+l.id+' · '+escapeHtml(l.dropoffTownship)+' · '+escapeHtml(l.customerName)+' · '+n(l.deliveryFee)+' ကျပ် · <span class="badge badge-'+l.status+'">'+sl(l.status)+'</span>'+(orderPins[l.id]?' 🔑 '+escapeHtml(orderPins[l.id]):'')+'</p>';
+            });
+          }
+          h+='</div><div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end"><span class="badge badge-'+bulkGroupStatus(g)+'">'+(d4===g.legs.length?'ပို့ပြီး':('ပို့နေသည် '+d4+'/'+g.legs.length))+'</span>';
+          h+='<button class="btn-sm btn-blue bBulkExpand" data-code="'+g.code+'">'+(expanded?'▲ ပိတ်ရန်':'▼ အသေးစိတ် ('+g.legs.length+' ခု)')+'</button></div></div></div>';
+        }
+      });h+=pagerHtml("orders",op,adminGroups.length);}
     }
 
     if(adminTab==="shops"){
@@ -3640,6 +3661,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     });
     document.querySelectorAll(".bulkPick").forEach(function(el){
       el.onclick=function(){heroOrderId=el.getAttribute("data-code");render();};
+    });
+    document.querySelectorAll(".bBulkExpand").forEach(function(el){
+      el.onclick=function(){var c=el.getAttribute("data-code");adminExpandedBatch=(adminExpandedBatch===c?null:c);render();};
     });
 
     document.querySelectorAll(".bs").forEach(function(b){
