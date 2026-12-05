@@ -1504,7 +1504,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     var o=publicTrackData; if(!o||o.error||o.notfound)return;
     var box=document.getElementById("pubTrackMapBox"); if(!box||typeof window.L==="undefined")return;
     if(pubTrackMapInst&&pubTrackMapFor===o.id&&pubTrackMapBoxEl===box){ updatePubTrackMarker(o); return; }
-    if(pubTrackMapInst){ try{pubTrackMapInst.remove();}catch(e){} pubTrackMapInst=null; }
+    if(pubTrackMapInst){ try{pubTrackMapInst.remove();}catch(e){} pubTrackMapInst=null; pubTrackBikerMarker=null; }
     pubTrackMapFor=o.id; pubTrackMapBoxEl=box;
     var pts=[];
     if(o.pu_lat!=null)pts.push([Number(o.pu_lat),Number(o.pu_lng)]);
