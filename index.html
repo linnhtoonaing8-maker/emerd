@@ -4095,7 +4095,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
     document.querySelectorAll(".bbr").forEach(function(b){
       b.onclick=withCooldown(async function(){
-        var oid=b.getAttribute("data-id");
+        var u=cur(),oid=b.getAttribute("data-id");
         var os=orders(),o=os.find(function(x){return x.id===oid});
         if(!o)return;
         var retFee=Math.round(o.deliveryFee*0.5);
