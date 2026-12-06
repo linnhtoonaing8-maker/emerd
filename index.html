@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>EmerD — Emergency Delivery (Fixed)</title>
 <!-- FIXED VERSION: demo accounts removed, XSS escaping added, Supabase Auth OTP, KYC via private Storage. See README.md in this folder. Original file was not modified. -->
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" media="print" onload="this.media='all'"/>
@@ -4194,8 +4197,17 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   async function restoreAuthSession(){
     if(!supabase) return;
     try{
-      var res = await supabase.auth.getSession();
+      // FIXED (Dec 6): getSession() has no timeout -- on a flaky line the
+      // token refresh can hang and boot waits on it. Race it 4 s; on
+      // timeout return WITHOUT clearing the local user (the real
+      // session may still arrive in the background, and the 5 s boot
+      // race already renders the page).
+      var res = await Promise.race([
+        supabase.auth.getSession(),
+        new Promise(function(r){ setTimeout(function(){ r({data:{session:null}, timedOut:true}); }, 4000); })
+      ]);
       var session = res.data && res.data.session;
+      if(res.timedOut) return;
       hasAuthSession = !!(session && session.user);
       var local = cur();
       if(!session){
@@ -4220,6 +4232,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       } else if(!(local && (local.email||"").toLowerCase()===email)){
         setCur(null);
       }
+      // If boot already rendered (e.g. via the 5 s race) while this
+      // restore was slow, show the restored session now.
+      if(cur() && !proofModal && !viewPhotoUrl && !detailUserId && !showForgotPass && !showChangePass && !recoveryMode) render();
     }catch(e){ console.log("restore session", e); }
   }
 
