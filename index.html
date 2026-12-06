@@ -212,7 +212,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 (function(){
   var SUPABASE_URL = "https://ebwmktazweyxytpbbprt.supabase.co";
   var SUPABASE_KEY = "sb_publishable_Ub5LjpxtpDwFkW3m_nOo6A_Zbt2lt7I";
-  var supabase = null;
+  var sb = null;
   var hasAuthSession = false;
   var recoveryMode = false;
   var showChangePass = false;
@@ -233,10 +233,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   }
   try{
     if(window.supabase && window.supabase.createClient){
-      supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+      sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
         auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
       });
-      supabase.auth.onAuthStateChange(function(event, session){
+      sb.auth.onAuthStateChange(function(event, session){
         hasAuthSession = !!(session && session.user);
         if(event==="PASSWORD_RECOVERY"){
           recoveryMode = true;
@@ -250,8 +250,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   }catch(e){ console.log("Supabase init error", e); }
 
   async function clearStoredPassword(id){
-    if(!supabase || !id) return;
-    try{ await supabase.from("users").update({ password: null }).eq("id", id); }catch(e){}
+    if(!sb || !id) return;
+    try{ await sb.from("users").update({ password: null }).eq("id", id); }catch(e){}
     try{
       var us = users();
       var i = us.findIndex(function(x){ return x.id===id; });
@@ -261,7 +261,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
   // Supabase helpers
   async function sbUsers(){
-    var r = await supabase.from("users").select(USER_COLS);
+    var r = await sb.from("users").select(USER_COLS);
     return r.data || [];
   }
   // FIXED (C1): saves the full profile row. If the new columns do not exist
@@ -270,7 +270,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   // returns true when the row was saved, false otherwise (and shows a
   // brief message on total failure).
   async function sbSaveUser(u){
-    if(!supabase) return false;
+    if(!sb) return false;
     var row = {
       id: u.id, code_id: u.codeId, name: u.name, phone: u.phone,
       email: u.email, role: u.role,
@@ -287,7 +287,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       admin_note: u.adminNote||null
     };
     try{
-      var res = await supabase.from("users").upsert(row);
+      var res = await sb.from("users").upsert(row);
       if(res && res.error){
         var legacy = {
           id: u.id, code_id: u.codeId, name: u.name, phone: u.phone,
@@ -299,7 +299,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           is_verified: !!u.isVerified, is_suspended: !!u.isSuspended,
           sub_expiry: u.subExpiry||0
         };
-        var res2 = await supabase.from("users").upsert(legacy);
+        var res2 = await sb.from("users").upsert(legacy);
         if(res2 && res2.error){
           var safe = {
             id: u.id, code_id: u.codeId, name: u.name, phone: u.phone,
@@ -311,7 +311,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
             lat: (u.lat!=null?u.lat:null), lng: (u.lng!=null?u.lng:null),
             admin_note: u.adminNote||null
           };
-          var res3 = await supabase.from("users").upsert(safe);
+          var res3 = await sb.from("users").upsert(safe);
           if(res3 && res3.error){ showMsg("Profile သိမ်းရာတွင် အမှားရှိနေသည်", true); return false; }
           return true;
         }
@@ -321,7 +321,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     }catch(e){ showMsg("Profile သိမ်းရာတွင် အမှားရှိနေသည်", true); return false; }
   }
   async function sbOrders(){
-    var r = await supabase.from("orders").select("*").order("created_at",{ascending:false});
+    var r = await sb.from("orders").select("*").order("created_at",{ascending:false});
     return (r.data||[]).map(function(o){
       return {
         id:o.id, shopId:o.shop_id, shopName:o.shop_name, bikerId:o.biker_id,
@@ -339,7 +339,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   // run), retry with the old column set. Returns true only if the row
   // actually reached Supabase.
   async function sbSaveOrder(o){
-    if(!supabase) return false;
+    if(!sb) return false;
     var row = {
       id:o.id, shop_id:o.shopId, shop_code_id:o.shopCodeId||null, shop_name:o.shopName,
       biker_id:o.bikerId||null, biker_code_id:o.bikerCodeId||null, biker_name:o.bikerName||null,
@@ -361,7 +361,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       batch_code:(o.batchCode||null), batch_tier:(o.batchTier||null), batch_leg_no:(o.batchLegNo||null), batch_deadline:(o.batchDeadline||null)
     };
     try{
-      var res = await supabase.from("orders").upsert(row);
+      var res = await sb.from("orders").upsert(row);
       if(res && res.error){
         var legacy = {
           id:o.id, shop_id:o.shopId, shop_name:o.shopName, biker_id:o.bikerId||null,
@@ -371,7 +371,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           dropoff_address:o.dropoffAddress, customer_name:o.customerName,
           customer_phone:o.customerPhone
         };
-        var res2 = await supabase.from("orders").upsert(legacy);
+        var res2 = await sb.from("orders").upsert(legacy);
         if(res2 && res2.error) return false;
       }
       return true;
@@ -392,9 +392,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     };
   }
   async function sbSaveDispute(d){
-    if(!supabase) return false;
+    if(!sb) return false;
     try{
-      var res = await supabase.from("disputes").upsert({
+      var res = await sb.from("disputes").upsert({
         id:d.id, order_id:d.orderId||null, by_id:d.byId||null, by_name:d.byName||null,
         by_role:d.byRole||null, message:d.message||"", status:d.status||"open"
       });
@@ -410,9 +410,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     };
   }
   async function sbSaveSubReq(r){
-    if(!supabase) return false;
+    if(!sb) return false;
     try{
-      var res = await supabase.from("subscription_requests").upsert({
+      var res = await sb.from("subscription_requests").upsert({
         id:r.id, biker_id:r.bikerId||null, biker_name:r.bikerName||null,
         code_id:r.codeId||null, amount:r.amount||0, last4:r.last4||"",
         days:r.days||0, status:r.status||"pending"
@@ -470,9 +470,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     return m;
   }
   async function syncOrdersFromSupabase(){
-    if(!supabase)return;
+    if(!sb)return;
     try{
-      var r = await supabase.from("orders").select("*").order("created_at",{ascending:false});
+      var r = await sb.from("orders").select("*").order("created_at",{ascending:false});
       if(!r.error && Array.isArray(r.data)){
         var mapped = r.data.map(mapOrderRow);
         var local = orders();
@@ -496,9 +496,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   // pattern as syncOrdersFromSupabase). Local-only rows are kept, and a
   // row that reached Supabase clears any unsynced flag.
   async function syncDisputesFromSupabase(){
-    if(!supabase)return;
+    if(!sb)return;
     try{
-      var r = await supabase.from("disputes").select("*").order("created_at",{ascending:false});
+      var r = await sb.from("disputes").select("*").order("created_at",{ascending:false});
       if(!r.error && Array.isArray(r.data)){
         var mapped = r.data.map(mapDisputeRow);
         var local = disputes();
@@ -517,9 +517,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     }catch(e){ console.log("Sync disputes err", e); }
   }
   async function syncSubReqsFromSupabase(){
-    if(!supabase)return;
+    if(!sb)return;
     try{
-      var r = await supabase.from("subscription_requests").select("*").order("created_at",{ascending:false});
+      var r = await sb.from("subscription_requests").select("*").order("created_at",{ascending:false});
       if(!r.error && Array.isArray(r.data)){
         var mapped = r.data.map(mapSubReqRow);
         var local = subReqs();
@@ -544,7 +544,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   // and once after login. A retry that still fails stays flagged and
   // silent — no error spam.
   async function retryUnsyncedOrders(){
-    if(!supabase) return;
+    if(!sb) return;
     var os=orders(), changed=false;
     for(var i=0;i<os.length;i++){
       if(!os[i].unsynced) continue;
@@ -612,14 +612,14 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   }
   async function findProfileByEmail(email){
     var want = (email||"").trim().toLowerCase();
-    if(!want || !supabase) return [];
-    var r = await supabase.from("users").select(USER_COLS);
+    if(!want || !sb) return [];
+    var r = await sb.from("users").select(USER_COLS);
     return (r.data||[]).filter(function(x){ return (x.email||"").trim().toLowerCase()===want; });
   }
   async function syncUsersFromSupabase(){
-    if(!supabase)return;
+    if(!sb)return;
     try{
-      var r = await supabase.from("users").select(USER_COLS);
+      var r = await sb.from("users").select(USER_COLS);
       if(!r.error && Array.isArray(r.data)){
         var local = users();
         var mapped = r.data.map(function(row){
@@ -652,9 +652,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     }catch(e){ console.log("Sync users err", e); }
   }
   async function syncNotifsFromSupabase(){
-    if(!supabase)return;
+    if(!sb)return;
     try{
-      var r = await supabase.from("notifications").select("*").order("created_at",{ascending:false}).limit(50);
+      var r = await sb.from("notifications").select("*").order("created_at",{ascending:false}).limit(50);
       if(!r.error && Array.isArray(r.data)){
         var mapped = r.data.map(function(n){
           return {
@@ -667,9 +667,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     }catch(e){ console.log("Sync notifs err", e); }
   }
   function initRealtime(){
-    if(!supabase || rtChannel)return;
+    if(!sb || rtChannel)return;
     try{
-      rtChannel = supabase.channel("emerd-live-channel")
+      rtChannel = sb.channel("emerd-live-channel")
         .on("postgres_changes", {event:"*", schema:"public", table:"orders"}, function(payload){
           if(payload.eventType==="DELETE" && payload.old){
             var os = orders().filter(function(x){return x.id!==payload.old.id});
@@ -943,11 +943,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     ns.unshift({id:nid,role:role,title:title,body:body,orderId:orderId||"",read:false,createdAt:new Date().toISOString()});
     if(ns.length>50)ns=ns.slice(0,50);
     saveNotifs(ns);
-    if(supabase){
+    if(sb){
       // FIXED (M7): a failed notification push used to vanish silently. It
       // is still a non-critical side effect (no user-facing alert), but the
       // failure is now logged instead of swallowed.
-      supabase.from("notifications").insert({
+      sb.from("notifications").insert({
         id:nid, role:role, title:title, body:body, order_id:orderId||"", read:false
       }).then(function(res){ if(res&&res.error)console.log("Notif push failed:",res.error); }).catch(function(e){ console.log("Notif push failed:",e); });
     }
@@ -1012,16 +1012,16 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   // FIXED (KYC): upload a KYC photo to the private 'kyc' Storage bucket and return only the storage path.
   // Never store a base64 data URL in localStorage or in the users table.
   async function uploadKycPhoto(file, userId, kind){
-    if(!file||!supabase) throw new Error("KYC Storage မချိတ်ရသေးပါ");
+    if(!file||!sb) throw new Error("KYC Storage မချိတ်ရသေးပါ");
     var ext=(file.name&&file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
     var path=userId+"/"+kind+"-"+Date.now()+"."+ext;
-    var up=await supabase.storage.from("kyc").upload(path, file, {cacheControl:"3600", upsert:false, contentType:file.type||"image/jpeg"});
+    var up=await sb.storage.from("kyc").upload(path, file, {cacheControl:"3600", upsert:false, contentType:file.type||"image/jpeg"});
     if(up.error) throw new Error(up.error.message||"KYC upload မအောင်မြင်ပါ");
     return path;
   }
   // FIXED (KYC): resolve storage paths to short-lived signed URLs after render.
   async function resolveKycPhotos(){
-    if(!supabase) return;
+    if(!sb) return;
     var imgs=document.querySelectorAll("img.kyc-photo[data-path]");
     for(var i=0;i<imgs.length;i++){
       (function(img){
@@ -1029,7 +1029,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         if(!path) return;
         var cached=cachedSignedUrl(path);
         if(cached){ img.src=cached; img.setAttribute("data-src",cached); return; }
-        supabase.storage.from("kyc").createSignedUrl(path, 3600).then(function(res){
+        sb.storage.from("kyc").createSignedUrl(path, 3600).then(function(res){
           if(res.data&&res.data.signedUrl){ storeSignedUrl(path,res.data.signedUrl); img.src=res.data.signedUrl; img.setAttribute("data-src",res.data.signedUrl); }
         }).catch(function(){});
       })(imgs[i]);
@@ -1048,12 +1048,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     return new Blob([arr],{type:mime});
   }
   async function uploadProofPhoto(blob, orderId, kind){
-    if(!supabase) throw new Error("Storage မချိတ်ရသေးပါ");
+    if(!sb) throw new Error("Storage မချိတ်ရသေးပါ");
     var ext="jpg";
     var m=blob&&blob.type?/^image\/([a-z0-9]+)/i.exec(blob.type):null;
     if(m)ext=(m[1].toLowerCase().replace(/[^a-z0-9]/g,""))||"jpg";
     var path="proofs/"+orderId+"/"+kind+"-"+Date.now()+"."+ext;
-    var up=await supabase.storage.from("kyc").upload(path, blob, {cacheControl:"3600", upsert:false, contentType:(blob&&blob.type)||"image/jpeg"});
+    var up=await sb.storage.from("kyc").upload(path, blob, {cacheControl:"3600", upsert:false, contentType:(blob&&blob.type)||"image/jpeg"});
     if(up.error) throw new Error(up.error.message||"Proof upload မအောင်မြင်ပါ");
     return path;
   }
@@ -1064,12 +1064,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   async function storeProofPhoto(o, kind, photoDataUrl){
     if(!photoDataUrl) return {path:null};
     if(String(photoDataUrl).indexOf("data:")!==0) return {path:null, url:photoDataUrl, alreadyUrl:true};
-    if(!supabase) return {path:null};
+    if(!sb) return {path:null};
     try{
       var path=await uploadProofPhoto(dataUrlToBlob(photoDataUrl), o.id, kind);
       var url=null;
       try{
-        var s=await supabase.storage.from("kyc").createSignedUrl(path, 3600);
+        var s=await sb.storage.from("kyc").createSignedUrl(path, 3600);
         if(s.data&&s.data.signedUrl)url=s.data.signedUrl;
       }catch(e){}
       return {path:path, url:url};
@@ -1077,7 +1077,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   }
   // FIXED (M8): mirror of resolveKycPhotos() for proof photos.
   async function resolveProofPhotos(){
-    if(!supabase) return;
+    if(!sb) return;
     var imgs=document.querySelectorAll("img.proof-photo[data-path]");
     for(var i=0;i<imgs.length;i++){
       (function(img){
@@ -1085,7 +1085,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         if(!path) return;
         var cached=cachedSignedUrl(path);
         if(cached){ img.src=cached; img.setAttribute("data-src",cached); return; }
-        supabase.storage.from("kyc").createSignedUrl(path, 3600).then(function(res){
+        sb.storage.from("kyc").createSignedUrl(path, 3600).then(function(res){
           if(res.data&&res.data.signedUrl){ storeSignedUrl(path,res.data.signedUrl); img.src=res.data.signedUrl; img.setAttribute("data-src",res.data.signedUrl); }
         }).catch(function(){});
       })(imgs[i]);
@@ -1181,16 +1181,16 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     // on 4G), or the tap looks dead and the user taps again. The sync
     // below still runs; its error path is unchanged.
     render();
-    if(supabase){
+    if(sb){
       try{
         if(ns==="pending"&&extra&&extra.biker_id===null){
           // FIXED (C2): a release must clear biker_id too, but RLS forbids a biker
           // clearing their own biker_id, so it goes via the release_order RPC.
-          var rr=await supabase.rpc("release_order",{p_order_id:o.id});
+          var rr=await sb.rpc("release_order",{p_order_id:o.id});
           if(rr&&rr.error){
             if(/PGRST202|Could not find the function/i.test(rr.error.message||"")){
               // RPC not installed yet (SQL not run) — fall back to a plain status push.
-              var fb=await supabase.from("orders").update({status:ns}).eq("id",o.id);
+              var fb=await sb.from("orders").update({status:ns}).eq("id",o.id);
               if(fb&&fb.error){ showMsg("Order ပြန်လွှတ်ရာတွင် အမှားရှိနေသည်",true); return false; }
             }else{ showMsg("Order ပြန်လွှတ်ရာတွင် အမှားရှိနေသည်",true); return false; }
           }else if(!rr||rr.data!==true){ showMsg("Order ပြန်လွှတ်ရာတွင် အမှားရှိနေသည်",true); return false; }
@@ -1201,17 +1201,17 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           // exist yet (SQL not run), retry with the status only.
           if(ns==="picked_up"){ if(o.pickedUpAt)upd.picked_up_at=o.pickedUpAt; if(o.pickupPhotoPath)upd.pickup_photo_path=o.pickupPhotoPath; }
           if(ns==="delivered"){ if(o.deliveredAt)upd.delivered_at=o.deliveredAt; if(o.deliveryPhotoPath)upd.delivery_photo_path=o.deliveryPhotoPath; }
-          var res=await supabase.from("orders").update(upd).eq("id",o.id);
+          var res=await sb.from("orders").update(upd).eq("id",o.id);
           if(res&&res.error&&/PGRST204|does not exist/i.test(res.error.message||"")){
             var upd2={status:ns}; if(extra){for(var k in extra)upd2[k]=extra[k];}
-            res=await supabase.from("orders").update(upd2).eq("id",o.id);
+            res=await sb.from("orders").update(upd2).eq("id",o.id);
           }
           if(res&&res.error){ showMsg("Order အခြေအနေ သိမ်းရာတွင် အမှားရှိနေသည်",true); return false; }
         }
         if(ns==="delivered"){
           // FIXED (C1): bump the shop's completed-orders/tier via RPC (see above).
           // A missing RPC (SQL not run yet) is ignored — the local state is still right.
-          try{ await supabase.rpc("bump_shop_completed",{p_shop_id:o.shopId}); }catch(e){}
+          try{ await sb.rpc("bump_shop_completed",{p_shop_id:o.shopId}); }catch(e){}
         }
       }catch(e){ showMsg("Order အခြေအနေ သိမ်းရာတွင် အမှားရှိနေသည်",true); return false; }
     }
@@ -1533,7 +1533,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   function trackLinkFor(id){ return window.location.origin+window.location.pathname+"?track="+id; }
   function fetchPublicTrack(){
     var id=publicTrackId(); if(!id)return;
-    supabase.rpc("track_order",{p_order_id:id}).then(function(res){
+    sb.rpc("track_order",{p_order_id:id}).then(function(res){
       if(res.error)publicTrackData={error:res.error.message||"rpc"};
       else if(!res.data)publicTrackData={notfound:true};
       else publicTrackData=res.data;
@@ -1922,9 +1922,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     lastPushAt=Date.now();lastPushLatLng={lat:liveLoc.lat,lng:liveLoc.lng};
     act.forEach(function(o){
       o.bikerLat=liveLoc.lat;o.bikerLng=liveLoc.lng;o.bikerLocAt=now;
-      if(supabase){
+      if(sb){
         try{
-          supabase.from("orders").update({biker_lat:liveLoc.lat,biker_lng:liveLoc.lng,biker_loc_at:now}).eq("id",o.id).then(function(){},function(){});
+          sb.from("orders").update({biker_lat:liveLoc.lat,biker_lng:liveLoc.lng,biker_loc_at:now}).eq("id",o.id).then(function(){},function(){});
         }catch(e){}
       }
     });
@@ -2129,22 +2129,22 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   }
   async function saveOrderPin(orderId,pin){
     orderPins[orderId]=pin;
-    if(!supabase)return;
-    try{await supabase.from("order_pins").insert({order_id:orderId,pin:pin});}catch(e){}
+    if(!sb)return;
+    try{await sb.from("order_pins").insert({order_id:orderId,pin:pin});}catch(e){}
   }
   async function syncOrderPins(){
-    if(!supabase)return;
+    if(!sb)return;
     try{
-      var r=await supabase.from("order_pins").select("order_id,pin");
+      var r=await sb.from("order_pins").select("order_id,pin");
       if(!r.error&&Array.isArray(r.data)){
         r.data.forEach(function(x){if(x.order_id&&x.pin)orderPins[x.order_id]=String(x.pin);});
       }
     }catch(e){}
   }
   async function verifyDeliveryPin(oid,pin){
-    if(!supabase)return true;
+    if(!sb)return true;
     try{
-      var r=await supabase.rpc("verify_delivery_pin",{p_order_id:oid,p_pin:pin||""});
+      var r=await sb.rpc("verify_delivery_pin",{p_order_id:oid,p_pin:pin||""});
       if(r&&r.error){
         if(/PGRST202|Could not find the function/i.test(r.error.message||""))return true;
         return false;
@@ -2860,7 +2860,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     bindPwToggle("toggleRPass2","rPass2");
     if(bl)bl.onclick=async function(){
       var p=document.getElementById("lp").value.trim(),w=document.getElementById("lw").value;
-      if(!supabase){
+      if(!sb){
         alert("Supabase library မတင်နိုင်ပါ");
         return;
       }
@@ -2873,11 +2873,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         // fall back to the direct select if the RPC is not installed yet.
         var row=null;
         try{
-          var rpcRes = await supabase.rpc("profile_for_phone", {p_phone: p});
+          var rpcRes = await sb.rpc("profile_for_phone", {p_phone: p});
           if(!rpcRes.error && rpcRes.data){ row = rpcRes.data; }
         }catch(e){}
         if(!row){
-          var r = await supabase.from("users").select(USER_COLS).eq("phone", p);
+          var r = await sb.from("users").select(USER_COLS).eq("phone", p);
           if(r.error){ alert("Supabase error: "+r.error.message); return; }
           var rows=r.data||[];
           if(rows.length===0){ alert("User မတွေ့ပါ (phone: "+p+")"); return; }
@@ -2888,7 +2888,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           alert("ဒီအကောင့်မှာ တကယ့် Gmail မရှိသေးပါ။ Supabase Auth ကို .local စမ်းသပ်အီးမေးလ်နဲ့ သုံးလို့မရပါ။");
           return;
         }
-        var sign = await supabase.auth.signInWithPassword({ email: email, password: w });
+        var sign = await sb.auth.signInWithPassword({ email: email, password: w });
         if(!sign.error && sign.data && sign.data.session){
           hasAuthSession=true;
           await clearStoredPassword(row.id);
@@ -3088,14 +3088,14 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           showMsg("မှန်ကန်သော Gmail လိပ်စာ ထည့်ပေးပါ",true);
           return;
         }
-        if(!supabase){ showMsg("Supabase မချိတ်နိုင်ပါ",true); return; }
+        if(!sb){ showMsg("Supabase မချိတ်နိုင်ပါ",true); return; }
         otpSending = true;
         sendOtpBtn.disabled = true;
         sendOtpBtn.style.opacity = "0.65";
         sendOtpBtn.textContent = "ပို့နေသည်...";
         try{
           // FIXED: OTP is generated and sent server-side by Supabase Auth. No code is created in this file.
-          var res = await supabase.auth.signInWithOtp({email: em});
+          var res = await sb.auth.signInWithOtp({email: em});
           otpSending = false;
           if(res.error){ showMsg(authErrText(res.error)+" — Supabase Dashboard → Authentication → Providers → Email → Enable Email OTP ကို ဖွင့်ထားဖို့ လိုသည်။",true); render(); return; }
           reg.otpSent = true;
@@ -3126,9 +3126,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       if(!reg.nrcFile||!reg.nrcBackFile||!reg.selfieFile||!reg.holdNrcFile){alert("KYC ဓာတ်ပုံ ၄ ပုံ လုံး တင်ပေးပါ — NRC အရှေ့၊ NRC အနောက်၊ Selfie၊ NRC ကိုင်ပြီး Selfie"); showMsg("KYC ဓာတ်ပုံ ၄ ပုံ လုံး တင်ပေးပါ — NRC အရှေ့၊ NRC အနောက်၊ Selfie၊ NRC ကိုင်ပြီး Selfie", true);return;}
       if(!reg.otpSent||reg.otpEmail!==email){alert("Gmail အတွက် OTP Code အရင်ပို့ပါ"); showMsg("Gmail အတွက် OTP Code အရင်ပို့ပါ", true);return;}
       if(!reg.otpInput.trim()){alert("Gmail OTP Code ထည့်ပါ"); showMsg("Gmail OTP Code ထည့်ပါ", true);return;}
-      if(!supabase){alert("Supabase မချိတ်နိုင်ပါ"); showMsg("Supabase မချိတ်နိုင်ပါ", true);return;}
+      if(!sb){alert("Supabase မချိတ်နိုင်ပါ"); showMsg("Supabase မချိတ်နိုင်ပါ", true);return;}
       // FIXED: OTP is verified server-side by Supabase Auth. The code is never generated or compared in this file.
-      var otpRes = await supabase.auth.verifyOtp({email: email, token: reg.otpInput.trim(), type: "email"});
+      var otpRes = await sb.auth.verifyOtp({email: email, token: reg.otpInput.trim(), type: "email"});
       if(otpRes.error){alert("Gmail OTP Code မှားနေပါသည်"); showMsg("Gmail OTP Code မှားနေပါသည်", true);return;}
       reg.otpVerified = true;
       hasAuthSession = !!(otpRes.data && otpRes.data.session);
@@ -3136,7 +3136,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       if(us.some(function(x){return x.phone===phone})){alert("ဤဖုန်းနံပါတ်ဖြင့် အကောင့်ရှိပြီးသား ဖြစ်ပါသည်"); showMsg("ဤဖုန်းနံပါတ်ဖြင့် အကောင့်ရှိပြီးသား ဖြစ်ပါသည်", true);return;}
       submitReg.disabled=true;
       try{
-        var remotePhone = await supabase.from("users").select("id").eq("phone", phone);
+        var remotePhone = await sb.from("users").select("id").eq("phone", phone);
         if(remotePhone.data && remotePhone.data.length){alert("ဤဖုန်းနံပါတ်ဖြင့် အကောင့်ရှိပြီးသား ဖြစ်ပါသည်"); showMsg("ဤဖုန်းနံပါတ်ဖြင့် အကောင့်ရှိပြီးသား ဖြစ်ပါသည်", true);return;}
         var sameEmail = await findProfileByEmail(email);
         if(sameEmail.length){alert("ဒီ Gmail နဲ့ အကောင့်ရှိပြီးသား ဖြစ်ပါသည်။ Gmail တစ်ခုကို အကောင့်တစ်ခုပဲ သုံးပါ။"); showMsg("ဒီ Gmail နဲ့ အကောင့်ရှိပြီးသား ဖြစ်ပါသည်။ Gmail တစ်ခုကို အကောင့်တစ်ခုပဲ သုံးပါ။", true);return;}
@@ -3147,7 +3147,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         // issue the same code. Residual risk: two registrations at the exact
         // same moment can still collide; only a DB unique constraint on
         // code_id would close that last gap.
-        if(supabase){ try{ await syncUsersFromSupabase(); us=users(); }catch(e){} }
+        if(sb){ try{ await syncUsersFromSupabase(); us=users(); }catch(e){} }
         var codeId=nextCodeId(reg.role,us);
         // FIXED (Batch D, item 4): if the computed code is somehow already
         // taken in the fresh list, bump the number until it is free. (The
@@ -3179,11 +3179,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         // Set the password on that Auth user instead.
         var sign = {data: otpRes.data, error: null};
         if(hasAuthSession){
-          var pwRes = await supabase.auth.updateUser({password: pass});
+          var pwRes = await sb.auth.updateUser({password: pass});
           if(pwRes.error){alert(authErrText(pwRes.error)); showMsg(authErrText(pwRes.error), true);return;}
         } else {
           // Fallback only if Email OTP returned no session (sign-in-only OTP setup).
-          var su = await supabase.auth.signUp({email: email, password: pass, options:{data:{profile_id:newId, phone:phone, role:reg.role, name:name}}});
+          var su = await sb.auth.signUp({email: email, password: pass, options:{data:{profile_id:newId, phone:phone, role:reg.role, name:name}}});
           if(su.error){alert(authErrText(su.error)); showMsg(authErrText(su.error), true);return;}
           sign = su;
         }
@@ -3208,7 +3208,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           };
         }
         var authUserId = (otpRes.data && otpRes.data.user && otpRes.data.user.id) || "";
-        if(!authUserId && supabase){ try{ var gu = await supabase.auth.getUser(); if(gu.data && gu.data.user) authUserId = gu.data.user.id; }catch(e){} }
+        if(!authUserId && sb){ try{ var gu = await sb.auth.getUser(); if(gu.data && gu.data.user) authUserId = gu.data.user.id; }catch(e){} }
         newUser.authUserId = authUserId;
         us.push(newUser);saveUsers(us);
         var profileSaved=await sbSaveUser(newUser);
@@ -3271,7 +3271,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     // FIXED: Quick demo login removed. Login is only through Supabase Auth.
     var lo=document.getElementById("lo");
     if(lo)lo.onclick=async function(){
-      try{ if(supabase) await supabase.auth.signOut(); }catch(e){}
+      try{ if(sb) await sb.auth.signOut(); }catch(e){}
       hasAuthSession=false;
       setCur(null);
       render();
@@ -3399,7 +3399,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       // error. If it fails, the order stays local-only and is marked
       // unsynced — the shop is told bikers cannot see it yet, instead of
       // a false "တင်ပြီးပါပြီ!".
-      if(supabase){
+      if(sb){
         var orderSaved=false;
         try{ orderSaved=await sbSaveOrder(o); }catch(e){ orderSaved=false; }
         if(!orderSaved){
@@ -3415,9 +3415,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       // (create_order_pin) so the browser never chooses the secret.
       // Falls back to the local crypto PIN if Part 12 is not run yet.
       var pin="";
-      if(supabase){
+      if(sb){
         try{
-          var pr=await supabase.rpc("create_order_pin",{p_order_id:o.id});
+          var pr=await sb.rpc("create_order_pin",{p_order_id:o.id});
           if(pr && !pr.error && pr.data) pin=String(pr.data);
         }catch(e){}
       }
@@ -3467,7 +3467,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       if(totalKg>20)needCar=true;
       var os=orders();made.forEach(function(m){os.unshift(m);});saveOrders(os);
       var savedCount=0;
-      if(supabase){
+      if(sb){
         for(var si=0;si<made.length;si++){
           try{ if(await sbSaveOrder(made[si]))savedCount++; }catch(e){}
         }
@@ -3497,9 +3497,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         if(o&&o.status==="pending"){
           var oldStatus=o.status;o.status="cancelled";saveOrders(os);
           var ok=true;
-          if(supabase){
+          if(sb){
             try{
-              var res=await supabase.from("orders").update({status:"cancelled"}).eq("id",o.id);
+              var res=await sb.from("orders").update({status:"cancelled"}).eq("id",o.id);
               if(res&&res.error)ok=false;
             }catch(e){ok=false;}
           }
@@ -3616,7 +3616,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         // (it only reads this device's copy) and both see success. If the
         // claim returns 0 rows, another biker took it first — do NOT mark it
         // accepted locally, just re-sync and tell the user.
-        if(supabase){
+        if(sb){
           try{
             // FIXED (Part 5): claim via the security-definer claim_order
             // RPC. A direct conditional UPDATE can never succeed: the
@@ -3627,11 +3627,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
             // "another biker took it". If the RPC is not installed yet
             // (SQL not run), fall back to the direct update.
             var claimed=false;
-            var rc=await supabase.rpc("claim_order",{p_order_id:o.id});
+            var rc=await sb.rpc("claim_order",{p_order_id:o.id});
             if(rc&&rc.error&&/PGRST202|Could not find the function/i.test(rc.error.message||"")){
-              var claim=await supabase.from("orders").update({status:"accepted",biker_id:u.id,accepted_at:new Date().toISOString()}).eq("id",o.id).eq("status","pending").select("id");
+              var claim=await sb.from("orders").update({status:"accepted",biker_id:u.id,accepted_at:new Date().toISOString()}).eq("id",o.id).eq("status","pending").select("id");
               if(claim.error&&/PGRST204|does not exist/i.test(claim.error.message||"")){
-                claim=await supabase.from("orders").update({status:"accepted",biker_id:u.id}).eq("id",o.id).eq("status","pending").select("id");
+                claim=await sb.from("orders").update({status:"accepted",biker_id:u.id}).eq("id",o.id).eq("status","pending").select("id");
               }
               if(claim.error){ showMsg("အော်ဒါ လက်ခံရာတွင် အမှားရှိနေသည်",true); render(); return; }
               claimed=!!(claim.data&&claim.data.length>0);
@@ -3665,22 +3665,22 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       }
       var pre=legs.reduce(function(a,l){return a+Number(l.itemPrice||0);},0);
       var claimed=true;
-      if(supabase){
+      if(sb){
         try{
-          var rc=await supabase.rpc("claim_batch",{p_batch_code:code});
+          var rc=await sb.rpc("claim_batch",{p_batch_code:code});
           if(rc&&rc.error&&/PGRST202|Could not find the function/i.test(rc.error.message||"")){
             // RPC not installed yet (Part 11 not run) — claim legs one
             // by one via claim_order; roll back on failure so the batch
             // is never half-claimed.
             var done=[];
             for(var i=0;i<legs.length;i++){
-              var r1=await supabase.rpc("claim_order",{p_order_id:legs[i].id});
+              var r1=await sb.rpc("claim_order",{p_order_id:legs[i].id});
               if(r1&&r1.data===true){done.push(legs[i].id);continue;}
               break;
             }
             if(done.length===legs.length)claimed=true;
             else{
-              for(var j=0;j<done.length;j++){try{await supabase.rpc("release_order",{p_order_id:done[j]});}catch(e){}}
+              for(var j=0;j<done.length;j++){try{await sb.rpc("release_order",{p_order_id:done[j]});}catch(e){}}
               claimed=false;
             }
           }else if(rc&&rc.error){showMsg("အစုလိုက် အော်ဒါ လက်ခံရာတွင် အမှားရှိနေသည်",true);render();return;}
@@ -3730,9 +3730,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         var os=orders(),legs=os.filter(function(x){return x.batchCode===code&&x.status==="accepted";});
         if(legs.length===0)return;
         legs.forEach(function(l){l.status="arrived_shop";});saveOrders(os);render();
-        if(supabase){
+        if(sb){
           for(var i=0;i<legs.length;i++){
-            try{var res=await supabase.from("orders").update({status:"arrived_shop"}).eq("id",legs[i].id);if(res&&res.error)showMsg("Order အခြေအနေ သိမ်းရာတွင် အမှားရှိနေသည်",true);}catch(e){showMsg("Order အခြေအနေ သိမ်းရာတွင် အမှားရှိနေသည်",true);}
+            try{var res=await sb.from("orders").update({status:"arrived_shop"}).eq("id",legs[i].id);if(res&&res.error)showMsg("Order အခြေအနေ သိမ်းရာတွင် အမှားရှိနေသည်",true);}catch(e){showMsg("Order အခြေအနေ သိမ်းရာတွင် အမှားရှိနေသည်",true);}
           }
         }
         showMsg("ဆိုင်ရောက်ပြီး — "+legs.length+" ခု");
@@ -3775,9 +3775,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       var olds=legs.map(function(l){return l.status;});
       legs.forEach(function(l){l.status="cancelled";});saveOrders(os);
       var ok=true;
-      if(supabase){
+      if(sb){
         for(var i=0;i<legs.length;i++){
-          try{var res=await supabase.from("orders").update({status:"cancelled"}).eq("id",legs[i].id);if(res&&res.error)ok=false;}catch(e){ok=false;}
+          try{var res=await sb.from("orders").update({status:"cancelled"}).eq("id",legs[i].id);if(res&&res.error)ok=false;}catch(e){ok=false;}
         }
       }
       if(ok){showMsg("အစုလိုက် "+code+" ကို ပယ်ဖျက်ပြီးပါပြီ");render();}
@@ -3852,8 +3852,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         // URL not ready yet (signed URL still being fetched): fetch it now
         // and open the viewer as soon as it arrives, instead of opening
         // nothing and blanking the thumbnails with a re-render.
-        if(path&&supabase){
-          supabase.storage.from("kyc").createSignedUrl(path, 3600).then(function(res){
+        if(path&&sb){
+          sb.storage.from("kyc").createSignedUrl(path, 3600).then(function(res){
             if(res.data&&res.data.signedUrl){storeSignedUrl(path,res.data.signedUrl);viewPhotoUrl=res.data.signedUrl;render();}
           }).catch(function(){});
         }
@@ -3903,9 +3903,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     var resetDPass=document.getElementById("resetDPass");
     if(resetDPass)resetDPass.onclick=async function(){
       var em=(resetDPass.getAttribute("data-email")||"").trim().toLowerCase();
-      if(!em || !supabase){showMsg("Gmail မရှိပါ",true);return;}
+      if(!em || !sb){showMsg("Gmail မရှိပါ",true);return;}
       resetDPass.disabled=true;
-      var res=await supabase.auth.resetPasswordForEmail(em, { redirectTo: authRedirectUrl() });
+      var res=await sb.auth.resetPasswordForEmail(em, { redirectTo: authRedirectUrl() });
       resetDPass.disabled=false;
       if(res.error){showMsg(authErrText(res.error),true);return;}
       showMsg(em+" သို့ စကားဝှက် reset link ပို့ပြီးပါပြီ");
@@ -3949,7 +3949,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         render();
         return;
       }
-      if(!supabase){ alert("Supabase မချိတ်နိုင်ပါ"); return; }
+      if(!sb){ alert("Supabase မချိတ်နိုင်ပါ"); return; }
       forgotOtpStatus="sending";
       forgotOtpSentTo=em;
       render();
@@ -3960,7 +3960,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       // select if the RPC is not installed yet (SQL not run).
       var profiles=[];
       try{
-        var rpcRes=await supabase.rpc("profile_for_email",{p_email:em});
+        var rpcRes=await sb.rpc("profile_for_email",{p_email:em});
         if(!rpcRes.error && rpcRes.data){ profiles=[rpcRes.data]; }
       }catch(e){}
       if(profiles.length===0){ profiles=await findProfileByEmail(em); }
@@ -3971,7 +3971,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         alert("ဖုန်းနံပါတ်နှင့် Gmail ကိုက်ညီသော အကောင့် မတွေ့ပါ");
         return;
       }
-      var res=await supabase.auth.resetPasswordForEmail(em, { redirectTo: authRedirectUrl() });
+      var res=await sb.auth.resetPasswordForEmail(em, { redirectTo: authRedirectUrl() });
       if(res.error){
         forgotOtpStatus="error";
         render();
@@ -4002,13 +4002,13 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       var oldp=(document.getElementById("cpOld").value||"");
       var newp=(document.getElementById("cpNew").value||"");
       if(newp.length<6){showMsg("စကားဝှက်အသစ် အနည်းဆုံး ၆ လုံး ထားပါ",true);return;}
-      var sessionRes=await supabase.auth.getSession();
+      var sessionRes=await sb.auth.getSession();
       var email=sessionRes.data && sessionRes.data.session && sessionRes.data.session.user && sessionRes.data.session.user.email;
       if(!email){showMsg("Session မရှိတော့ပါ။ ပြန်ဝင်ပါ။",true);return;}
       cpSave.disabled=true;
-      var re=await supabase.auth.signInWithPassword({ email: email, password: oldp });
+      var re=await sb.auth.signInWithPassword({ email: email, password: oldp });
       if(re.error){ cpSave.disabled=false; showMsg("စကားဝှက်အဟောင်း မှားနေပါသည်",true); return; }
-      var up=await supabase.auth.updateUser({ password: newp });
+      var up=await sb.auth.updateUser({ password: newp });
       cpSave.disabled=false;
       if(up.error){ showMsg(authErrText(up.error),true); return; }
       var me=cur();
@@ -4024,7 +4024,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       rpSave.disabled=true;rpSave.textContent="\u101e\u102d\u1019\u103a\u1038\u1014\u1031\u101e\u100a\u103a...";
       var up;
       try{
-        up=await Promise.race([supabase.auth.updateUser({ password: np }),new Promise(function(res){setTimeout(function(){res({error:{message:"__timeout__"}});},20000);})]);
+        up=await Promise.race([sb.auth.updateUser({ password: np }),new Promise(function(res){setTimeout(function(){res({error:{message:"__timeout__"}});},20000);})]);
       }finally{
         rpSave.disabled=false;rpSave.textContent="\u101e\u1010\u103a\u1019\u103e\u1010\u103a\u1019\u100a\u103a";
       }
@@ -4038,7 +4038,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       hasAuthSession=true;
       showMsg("စကားဝှက် အသစ် သတ်မှတ်ပြီးပါပြီ။");
       try{
-      var sessionRes=await supabase.auth.getSession();
+      var sessionRes=await sb.auth.getSession();
       var email=sessionRes.data && sessionRes.data.session && sessionRes.data.session.user && sessionRes.data.session.user.email;
       var profiles=email ? await findProfileByEmail(email) : [];
       if(profiles.length===1){
@@ -4242,7 +4242,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   }
 
   async function restoreAuthSession(){
-    if(!supabase) return;
+    if(!sb) return;
     try{
       // FIXED (Dec 6): getSession() has no timeout -- on a flaky line the
       // token refresh can hang and boot waits on it. Race it 4 s; on
@@ -4250,7 +4250,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       // session may still arrive in the background, and the 5 s boot
       // race already renders the page).
       var res = await Promise.race([
-        supabase.auth.getSession(),
+        sb.auth.getSession(),
         new Promise(function(r){ setTimeout(function(){ r({data:{session:null}, timedOut:true}); }, 4000); })
       ]);
       var session = res.data && res.data.session;
