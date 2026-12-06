@@ -3206,7 +3206,38 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         newUser.authUserId = authUserId;
         us.push(newUser);saveUsers(us);
         var profileSaved=await sbSaveUser(newUser);
-        if(!profileSaved){ alert("Profile သိမ်းမရပါ — ထပ်ကြိုးစားပါ"); showMsg("Profile သိမ်းမရပါ — ထပ်ကြိုးစားပါ", true); return; }
+        if(!profileSaved){
+          // FIXED (Dec 6, scale prep): two devices registering at the
+          // same moment can pick the same SHP-/BKR- code; the DB
+          // users_code_id_unique constraint rejects the second save.
+          // Retry ONCE automatically with a fresh code from a fresh
+          // server list instead of making the user start over.
+          // (Safe: sbSaveUser upserts by id, so a retry never
+          // duplicates the row.)
+          try{ await syncUsersFromSupabase(); us=users(); }catch(e){}
+          var retryCode=nextCodeId(reg.role,us),cg2=0;
+          while(us.some(function(x){return x.codeId===retryCode}) && cg2<100){
+            cg2++;
+            var cm2=/^(SHP-|BKR-)(\d+)$/.exec(retryCode);
+            if(!cm2) break;
+            retryCode=cm2[1]+String(Number(cm2[2])+1).padStart(3,"0");
+          }
+          if(retryCode!==codeId){
+            codeId=retryCode; newUser.codeId=retryCode;
+            var li2=us.findIndex(function(x){return x.id===newUser.id});
+            if(li2>=0) us[li2].codeId=retryCode;
+            saveUsers(us);
+            profileSaved=await sbSaveUser(newUser);
+          }
+        }
+        if(!profileSaved){
+          // Remove the phantom local row so the admin list never shows
+          // a shop/biker that was never saved on the server.
+          var li3=us.findIndex(function(x){return x.id===newUser.id});
+          if(li3>=0){ us.splice(li3,1); saveUsers(us); }
+          alert("Profile သိမ်းမရပါ — ID တူနေလို့ ဖြစ်နိုင်ပါတယ်။ ထပ်ကြိုးစားပါ");
+          showMsg("Profile သိမ်းမရပါ — ထပ်ကြိုးစားပါ", true); return;
+        }
         reg={role:"shop",shopName:"",name:"",phone:"",email:"",password:"",password2:"",dob:"",nrc:"",township:"ဗဟန်း",address:"",vehicle:"ဆိုင်ကယ်",nrcFile:null,nrcBackFile:null,selfieFile:null,holdNrcFile:null,nrcPreviewUrl:null,nrcBackPreviewUrl:null,selfiePreviewUrl:null,holdNrcPreviewUrl:null,nrcPhotoPath:"",nrcBackPhotoPath:"",selfiePhotoPath:"",holdNrcPhotoPath:"",otpSent:false,otpEmail:"",otpInput:"",otpVerified:false,agreed:false};
         if(sign.data && sign.data.session){
           hasAuthSession=true;
