@@ -2120,7 +2120,13 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   // not sitting in the biker's local data. Orders created before PINs
   // have no pin row and the RPC lets them through (legacy).
   var orderPins={};
-  function genPin(){return String(Math.floor(1000+Math.random()*9000));}
+  function genPin(){
+    try{
+      var a=new Uint32Array(1);
+      crypto.getRandomValues(a);
+      return String(1000+(a[0]%9000));
+    }catch(e){ return String(Math.floor(1000+Math.random()*9000)); }
+  }
   async function saveOrderPin(orderId,pin){
     orderPins[orderId]=pin;
     if(!supabase)return;
@@ -3405,8 +3411,18 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         }
       }
       form=JSON.parse(JSON.stringify(defaultForm));
-      var pin=genPin();
-      await saveOrderPin(o.id,pin);
+      // FIXED (Dec 6, Part 12): prefer DB-side PIN generation
+      // (create_order_pin) so the browser never chooses the secret.
+      // Falls back to the local crypto PIN if Part 12 is not run yet.
+      var pin="";
+      if(supabase){
+        try{
+          var pr=await supabase.rpc("create_order_pin",{p_order_id:o.id});
+          if(pr && !pr.error && pr.data) pin=String(pr.data);
+        }catch(e){}
+      }
+      if(pin){ orderPins[o.id]=pin; }
+      else { pin=genPin(); await saveOrderPin(o.id,pin); }
       shopTab="list";showMsg("အော်ဒါ "+o.id+" တင်ပြီးပါပြီ! 🔑 Delivery PIN: "+pin+" — Customer ကို ပြောထားပါ");addNotif("biker","အော်ဒါအသစ်",o.shopName+" · "+o.pickupTownship+" → "+o.dropoffTownship,o.id);addNotif("admin","အော်ဒါအသစ်",o.id+" တင်ပြီး",o.id);
     };
 
