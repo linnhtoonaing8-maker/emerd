@@ -3986,6 +3986,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         }
       }catch(e){}
       hasAuthSession=true;
+      showMsg("စကားဝှက် အသစ် သတ်မှတ်ပြီးပါပြီ။");
+      try{
       var sessionRes=await supabase.auth.getSession();
       var email=sessionRes.data && sessionRes.data.session && sessionRes.data.session.user && sessionRes.data.session.user.email;
       var profiles=email ? await findProfileByEmail(email) : [];
@@ -3993,7 +3995,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         await clearStoredPassword(profiles[0].id);
         adoptRow(profiles[0]);
       }
-      showMsg("စကားဝှက် အသစ် သတ်မှတ်ပြီးပါပြီ။");
+      }catch(e){}
     };
 
     var dVerify=document.querySelector(".dVerify");
