@@ -665,7 +665,7 @@ function syncRegInputs(){
   el=document.getElementById("agreeTerms");if(el)reg.agreed=el.checked;
 }
 
-function updateFeePreview(){
+export function updateFeePreview(){
   var fp=document.getElementById("fp"),fk=document.getElementById("fk"),fkg=document.getElementById("fkg");
   if(!fp||!fk)return;
   var p=Number(fp.value)||0,k=Number(fk.value)||0,kg=fkg?Number(fkg.value)||0:0;

@@ -1,17 +1,35 @@
 // EmerD Leaflet views — the order-form view, the shop live
 // tracking view, the delivery-partner route view and the public
-// tracking view. Step 5, extraction 9. Loaded after admin.js
-// and before app.js. Nothing runs at load; everything runs
-// when called.
+// tracking view. Step 5, extraction 9;
+// Vite Step 3h: ES module. Nothing runs at load; everything
+// runs when called.
 
-var mapInst=null,puMarker=null,doMarker=null,routeLine=null;
+import { calcRoadKm, nearestTownship } from './pricing.js';
+import { sl } from './utils.js';
+import { cur, orders } from './db.js';
+import { form, formAutoGpsDone, formGpsNote, setFormAutoGpsDone, setFormGpsNote } from './shop.js';
+import { liveAgeText, liveLoc, pinMode, setLiveLoc } from './biker.js';
+import { updateFeePreview } from './main.js';
+
+export var mapInst=null,puMarker=null,doMarker=null,routeLine=null;
 export var trackOrderId=null;
+export function setTrackOrderId(v){ trackOrderId = v; }
 export var routeOrderId=null;
-var trackMapInst=null,trackBikerMarker=null,trackMapFor=null,trackRouteLine=null;
-var routeMapInst=null,routeBikerMarker=null,routeMapFor=null,routeLine2=null;
-var publicTrackData=null, publicTrackFetching=false, publicTrackTimer=null;
-var pubTrackMapInst=null, pubTrackMapFor=null, pubTrackMapBoxEl=null, pubTrackBikerMarker=null;
-function initPublicTrackMap(){
+export function setRouteOrderId(v){ routeOrderId = v; }
+export var trackMapInst=null,trackBikerMarker=null,trackMapFor=null,trackRouteLine=null;
+export function setTrackMapInst(v){ trackMapInst = v; }
+export function setTrackBikerMarker(v){ trackBikerMarker = v; }
+export function setTrackMapFor(v){ trackMapFor = v; }
+export var routeMapInst=null,routeBikerMarker=null,routeMapFor=null,routeLine2=null;
+export function setRouteMapInst(v){ routeMapInst = v; }
+export function setRouteBikerMarker(v){ routeBikerMarker = v; }
+export function setRouteMapFor(v){ routeMapFor = v; }
+export var publicTrackData=null, publicTrackFetching=false, publicTrackTimer=null;
+export function setPublicTrackData(v){ publicTrackData = v; }
+export function setPublicTrackFetching(v){ publicTrackFetching = v; }
+export function setPublicTrackTimer(v){ publicTrackTimer = v; }
+export var pubTrackMapInst=null, pubTrackMapFor=null, pubTrackMapBoxEl=null, pubTrackBikerMarker=null;
+export function initPublicTrackMap(){
   var o=publicTrackData; if(!o||o.error||o.notfound)return;
   var box=document.getElementById("pubTrackMapBox"); if(!box||typeof window.L==="undefined")return;
   if(pubTrackMapInst&&pubTrackMapFor===o.id&&pubTrackMapBoxEl===box){ updatePubTrackMarker(o); return; }
@@ -33,7 +51,7 @@ function initPublicTrackMap(){
   updatePubTrackMarker(o);
   setTimeout(function(){ if(pubTrackMapInst)pubTrackMapInst.invalidateSize(); },200);
 }
-function updatePubTrackMarker(o){
+export function updatePubTrackMarker(o){
   if(!pubTrackMapInst||o.biker_lat==null)return;
   var bkIcon=window.L.divIcon({html:'<div style="background:#2563eb;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">Biker</div>',className:"",iconSize:[70,28],iconAnchor:[35,14]});
   if(pubTrackBikerMarker)pubTrackBikerMarker.setLatLng([Number(o.biker_lat),Number(o.biker_lng)]);
@@ -44,7 +62,7 @@ function updatePubTrackMarker(o){
 // Rate card (📋 ပို့ခဇယား) — modal with 2 tabs. Same-day tables use the
 // live fee()/weightFee(); bulk fees use the band rule over TS_DATA
 // (30 townships; item #5 added the last 4 with verified coordinates).
-function initMap(){
+export function initMap(){
   var box=document.getElementById("mapBox");
   if(!box)return;
   if(typeof window.L==="undefined"){
@@ -126,7 +144,7 @@ function initMap(){
   // the shop, keep the saved pin and show a note — the pickup must stay
   // at the shop, not wherever the owner happens to be.
   if(!formAutoGpsDone){
-    formAutoGpsDone=true;
+    setFormAutoGpsDone(true);
     try{
       var su=cur();
       if(navigator.geolocation&&su&&su.lat&&su.lng){
@@ -138,7 +156,7 @@ function initMap(){
             if(mapInst)mapInst.setView([lat,lng],14);
             syncFromPins("pickup");
           }else{
-            formGpsNote="📍 သင် အခု ဆိုင်နဲ့ "+calcRoadKm(lat,lng,su.lat,su.lng)+" km ကွာနေတယ် — Pickup pin ကို ဆိုင်နေရာအတိုင်း ထားထားပါတယ်။";
+            setFormGpsNote("📍 သင် အခု ဆိုင်နဲ့ "+calcRoadKm(lat,lng,su.lat,su.lng)+" km ကွာနေတယ် — Pickup pin ကို ဆိုင်နေရာအတိုင်း ထားထားပါတယ်။");
             var gn=document.getElementById("gpsNote");
             if(gn)gn.textContent=formGpsNote;
           }
@@ -154,7 +172,7 @@ function initMap(){
 // their position while an order is active). The push only runs while
 // the app is open and an order is active — a plain web page cannot
 // track in the background, and nothing is sent when idle.
-function initTrackMap(){
+export function initTrackMap(){
   var o=orders().find(function(x){return x.id===trackOrderId});
   var box=document.getElementById("trackMapBox");
   if(!o||!box)return;
@@ -204,7 +222,7 @@ export function updateTrackMarker(o){
 // Admin live map: every biker with an active order, plotted from the
 // biker_lat/biker_lng the biker app pushes every ~15s. Same Leaflet/OSM
 // stack as the shop track map.
-function initRouteMap(){
+export function initRouteMap(){
   var o=orders().find(function(x){return x.id===routeOrderId});
   var box=document.getElementById("routeMapBox");
   if(!o||!box)return;
@@ -253,7 +271,7 @@ function initRouteMap(){
     }).catch(function(){});
     if(navigator.geolocation){
       navigator.geolocation.getCurrentPosition(function(pos){
-        liveLoc={lat:pos.coords.latitude,lng:pos.coords.longitude,at:Date.now()};
+        setLiveLoc({lat:pos.coords.latitude,lng:pos.coords.longitude,at:Date.now()});
         if(routeMapInst&&routeMapFor===o.id){
           if(routeBikerMarker)routeBikerMarker.setLatLng([liveLoc.lat,liveLoc.lng]);
           else routeBikerMarker=window.L.marker([liveLoc.lat,liveLoc.lng],{icon:meIcon}).addTo(routeMapInst);
