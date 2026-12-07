@@ -3,7 +3,8 @@
 // hero helpers. Step 5, extraction 7. Loaded after shop.js and
 // before app.js. Nothing runs at load; everything runs when called.
 
-var pinMode="dropoff";
+export var pinMode="dropoff";
+export function setPinMode(v){ pinMode = v; }
 var liveWatchId=null,liveLoc=null,livePushTimer=null,livePushPaused=false,lastPushAt=0,lastPushLatLng=null;
 function cancelRate(u){
   var total=(u.completedOrders||0)+(u.cancelCount||0);
@@ -77,7 +78,7 @@ function manageLivePush(){
     if(livePushTimer){clearInterval(livePushTimer);livePushTimer=null;}
   }
 }
-var orderPins={};
+export var orderPins={};
 function genPin(){
   try{
     var a=new Uint32Array(1);
@@ -112,7 +113,7 @@ async function verifyDeliveryPin(oid,pin){
 }
 // Hero-card helpers (biker design 1 / shop design A): 4-step timeline.
 var HERO_STEP_LABELS=["လက်ခံပြီး","ဆိုင်ရောက်","ပစ္စည်းယူပြီး","ပို့ပြီး"];
-function heroTimeline(o){
+export function heroTimeline(o){
   var idx=HERO_STEPS.indexOf(o.status);
   if(idx<0)return "";
   var h='<div class="hero-tl">';
@@ -122,14 +123,14 @@ function heroTimeline(o){
   });
   return h+'</div>';
 }
-function heroAmounts(o){
+export function heroAmounts(o){
   return '<div class="hero-amt"><div><div class="l">ပစ္စည်းဖိုး</div><div class="v">'+n(o.itemPrice)+'</div></div><div><div class="l">ပို့ခ</div><div class="v">'+n(o.deliveryFee)+'</div></div><div><div class="l">ကောက်ရန်</div><div class="v big">'+n(o.totalAmount)+' ကျပ်</div></div></div><div style="text-align:center;font-size:11px;color:#065f46;background:#ecfdf5;padding:5px 0;border-top:1px solid #d1fae5">🔒 ပို့ခ သော့ခတ်ပြီး — တင်ချိန်က ဈေးအတိုင်း</div>';
 }
 // Weight surcharge (decided 2026-12-04): up to 4 kg free, then +500
 // per kg over 4 kg (partial kg counts as a full kg, same ceil rule
 // as the distance fee). The shop declares the kg; the biker verifies
 // it at pickup (anti-lying rule A).
-function kgSizeLine(o){
+export function kgSizeLine(o){
   var kg=(o.weightKg!=null?Number(o.weightKg):0);
   var s=o.size||"";
   if(!kg&&!s)return "";

@@ -1,28 +1,41 @@
 // EmerD shop — shop dashboard render plus the bulk-batch
-// helpers and state. Step 5, extraction 6. Loaded after
-// auth.js and before app.js. Only the bulk-legs list and the
+// helpers and state. Step 5, extraction 6;
+// Vite Step 3e: ES module. Only the bulk-legs list and the
 // order-state copy run at load; everything else runs when called.
 
-var defaultForm={
+import { TS_DATA } from './config.js';
+import { bulkTsByName, fee, nearestTownship, weightFee } from './pricing.js';
+import { escapeHtml, fmtDate, n, renderPhotoStrip, sl } from './utils.js';
+import { orders } from './db.js';
+import { heroAmounts, heroTimeline, kgSizeLine, orderPins, pinMode } from './biker.js';
+import { msg, isErr, shopTab } from './main.js';
+
+export var defaultForm={
   itemPrice:20000,distanceKm:2.2,isDowntown:false,weightKg:0,size:"သေး",
   pickupAddress:"",pickupTownship:"ဗဟန်း",puLat:16.8170,puLng:96.1560,
   dropoffAddress:"",dropoffTownship:"တာမွေ",doLat:16.8110,doLng:96.1740,
   customerName:"",customerPhone:""
 };
-var form=JSON.parse(JSON.stringify(defaultForm));
+export var form=JSON.parse(JSON.stringify(defaultForm));
+export function setForm(v){ form = v; }
 // Location (live tracking + route view + shop auto-GPS).
-var formAutoGpsDone=false,formGpsNote="";
+export var formAutoGpsDone=false,formGpsNote="";
+export function setFormAutoGpsDone(v){ formAutoGpsDone = v; }
+export function setFormGpsNote(v){ formGpsNote = v; }
 // Bulk tier (Part 11 / #4): shop bulk batches, 5 or 10 legs.
 // Decided 2026-12-05: per-stop fee (#19), no PIN (#17), township
 // only + name/phone in the form, full address on the voucher (#18),
 // cutoff 14:00 + 2-day deadline (#12/#13), 20 kg bike cap (#16).
-var bulkTier=5, bulkOrigin="";
-function bulkEmptyLeg(){return {price:0,kg:0,size:"\u101e\u1031\u1038",dest:"",cn:"",cp:""};}
-var bulkLegs=[bulkEmptyLeg(),bulkEmptyLeg(),bulkEmptyLeg(),bulkEmptyLeg(),bulkEmptyLeg()];
-function bulkResizeLegs(){while(bulkLegs.length<bulkTier)bulkLegs.push(bulkEmptyLeg());while(bulkLegs.length>bulkTier)bulkLegs.pop();}
-function bulkCollectInfo(){var now=new Date();var collect=new Date(now.getFullYear(),now.getMonth(),now.getDate());if(now.getHours()>=14)collect.setDate(collect.getDate()+1);var dl=new Date(collect);dl.setDate(dl.getDate()+2);return {collect:collect,deadline:dl,today:now.getHours()<14};}
-function bulkDateISO(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
-function shopGroups(list){
+export var bulkTier=5, bulkOrigin="";
+export function setBulkTier(v){ bulkTier = v; }
+export function setBulkOrigin(v){ bulkOrigin = v; }
+export function bulkEmptyLeg(){return {price:0,kg:0,size:"\u101e\u1031\u1038",dest:"",cn:"",cp:""};}
+export var bulkLegs=[bulkEmptyLeg(),bulkEmptyLeg(),bulkEmptyLeg(),bulkEmptyLeg(),bulkEmptyLeg()];
+export function setBulkLegs(v){ bulkLegs = v; }
+export function bulkResizeLegs(){while(bulkLegs.length<bulkTier)bulkLegs.push(bulkEmptyLeg());while(bulkLegs.length>bulkTier)bulkLegs.pop();}
+export function bulkCollectInfo(){var now=new Date();var collect=new Date(now.getFullYear(),now.getMonth(),now.getDate());if(now.getHours()>=14)collect.setDate(collect.getDate()+1);var dl=new Date(collect);dl.setDate(dl.getDate()+2);return {collect:collect,deadline:dl,today:now.getHours()<14};}
+export function bulkDateISO(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+export function shopGroups(list){
   var groups=[],byCode={};
   list.forEach(function(o){
     if(o.batchCode){
@@ -36,9 +49,9 @@ function shopGroups(list){
   groups.forEach(function(g){if(g.kind==="bulk")g.legs.sort(function(a,b){return (a.batchLegNo||0)-(b.batchLegNo||0);});});
   return groups;
 }
-function bulkDoneCount(legs){return legs.filter(function(l){return l.status==="delivered";}).length;}
-function bulkGroupActive(g){return g.kind==="bulk"&&g.legs.some(function(l){return l.status==="accepted"||l.status==="arrived_shop"||l.status==="picked_up";});}
-function bulkGroupStatus(g){
+export function bulkDoneCount(legs){return legs.filter(function(l){return l.status==="delivered";}).length;}
+export function bulkGroupActive(g){return g.kind==="bulk"&&g.legs.some(function(l){return l.status==="accepted"||l.status==="arrived_shop"||l.status==="picked_up";});}
+export function bulkGroupStatus(g){
   if(g.kind!=="bulk")return "";
   var d=bulkDoneCount(g.legs);
   if(d===g.legs.length)return "delivered";
@@ -46,12 +59,15 @@ function bulkGroupStatus(g){
   if(g.legs.every(function(l){return l.status==="cancelled";}))return "cancelled";
   return "pending";
 }
-var shopOrderFilter="all";
-function bulkTotalKg(g){return g.legs.reduce(function(a,l){return a+Number(l.weightKg||0);},0);}
-function bulkCarNeeded(g){return bulkTotalKg(g)>20||g.legs.some(function(l){return l.size==="ကြီး";});}
-var HERO_STEPS=["accepted","arrived_shop","picked_up","delivered"];
-var heroOrderId=null,shopHeroOrderId=null;
-function rShop(u){
+export var shopOrderFilter="all";
+export function setShopOrderFilter(v){ shopOrderFilter = v; }
+export function bulkTotalKg(g){return g.legs.reduce(function(a,l){return a+Number(l.weightKg||0);},0);}
+export function bulkCarNeeded(g){return bulkTotalKg(g)>20||g.legs.some(function(l){return l.size==="ကြီး";});}
+export var HERO_STEPS=["accepted","arrived_shop","picked_up","delivered"];
+export var heroOrderId=null,shopHeroOrderId=null;
+export function setHeroOrderId(v){ heroOrderId = v; }
+export function setShopHeroOrderId(v){ shopHeroOrderId = v; }
+export function rShop(u){
   var os=orders().filter(function(o){return o.shopId===u.id});
   var fd=fee(form.distanceKm,form.isDowntown);var fw=weightFee(form.weightKg);var f=fd+fw;
   var h='<div class="header"><div><h1><span class="id-chip">'+(u.codeId||"")+'</span>'+escapeHtml(u.shopName)+'</h1><p>'+(u.isVerified?"✅ Verified":"⏳ Pending KYC")+' · '+(u.tier==="trusted"?"Trusted":"New")+' · ပြီးမြောက် '+(u.completedOrders||0)+' ကြောင်း</p></div><button id="bell" style="background:none;font-size:18px;position:relative">🔔<span id="bellBadge" style="position:absolute;top:-4px;right:-6px;background:#dc2626;color:#fff;font-size:10px;border-radius:10px;padding:1px 4px;display:none">0</span></button><button id="chgPw" style="color:#fff;font-size:12px;background:rgba(255,255,255,.18);font-weight:600;padding:6px 8px;border-radius:8px;margin-right:8px">စကားဝှက်</button><button id="lo" style="color:#dc2626;font-size:13px;background:none;font-weight:600">ထွက်ရန်</button></div><div class="container">';
