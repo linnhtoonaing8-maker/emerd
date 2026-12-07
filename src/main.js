@@ -16,9 +16,9 @@ export var bikerTab="available";
 var showNotif=false,showTerms=false,showRateCard=false,rateCardTab="same",rateCardOrigin="လှိုင်သာယာ";
 export var adminTab="orders";
 var authMode="login";
-var shopSearch="",bikerSearch="";
+export var shopSearch="", bikerSearch="";
 var pgOrders=1,pgShops=1,pgBikers=1;
-var shopFilter="all",bikerFilter="all";
+export var shopFilter="all", bikerFilter="all";
 export var detailUserId=null;
 
 
@@ -613,14 +613,14 @@ function rRateCardModal(){
 
 // Pagination (style A, numbered pages): 10 rows per page.
 function pgCount(total){return Math.max(1,Math.ceil(total/PAGE_SIZE));}
-function pgPage(key,total){
+export function pgPage(key,total){
   var pages=pgCount(total),p=1;
   if(key==="orders")p=pgOrders; else if(key==="shops")p=pgShops; else p=pgBikers;
   p=Math.max(1,Math.min(pages,p));
   if(key==="orders")pgOrders=p; else if(key==="shops")pgShops=p; else pgBikers=p;
   return p;
 }
-function pgSlice(arr,page){return arr.slice((page-1)*PAGE_SIZE,page*PAGE_SIZE);}
+export function pgSlice(arr,page){return arr.slice((page-1)*PAGE_SIZE,page*PAGE_SIZE);}
 function pgNums(page,pages){
   var nums=[],i;
   if(pages<=7){for(i=1;i<=pages;i++)nums.push(i);}
@@ -634,7 +634,7 @@ function pgNums(page,pages){
   }
   return nums;
 }
-function pagerHtml(key,page,total){
+export function pagerHtml(key,page,total){
   var pages=pgCount(total);
   if(total<=PAGE_SIZE)return "";
   var h='<div class="pager" style="display:flex;gap:6px;align-items:center;justify-content:center;margin:14px 0 6px;flex-wrap:wrap">';

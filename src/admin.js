@@ -1,16 +1,22 @@
 // EmerD admin side — dashboard render and the live map of
-// active orders. Step 5, extraction 8. Loaded after biker.js
-// and before app.js. Nothing runs at load; everything runs
-// when called.
+// active orders. Step 5, extraction 8;
+// Vite Step 3g: ES module. Nothing runs at load; everything
+// runs when called.
 
-var adminLiveMapInst=null,adminLiveMarkers={};
-var adminExpandedBatch=null;
-function adminLiveOrders(){
+import { escapeHtml, fmtDate, matchSearch, n, renderPhotoStrip, sl } from './utils.js';
+import { disputes, orders, subReqs, users } from './db.js';
+import { bulkDoneCount, bulkGroupStatus, shopGroups } from './shop.js';
+import { cancelRate, isSubActive, liveAgeText, orderPins, subLabel } from './biker.js';
+import { adminTab, bikerFilter, bikerSearch, isErr, msg, pagerHtml, pgPage, pgSlice, shopFilter, shopSearch } from './main.js';
+
+export var adminLiveMapInst=null,adminLiveMarkers={};
+export var adminExpandedBatch=null;
+export function adminLiveOrders(){
   return orders().filter(function(o){
     return (o.status==="accepted"||o.status==="arrived_shop"||o.status==="picked_up") && o.bikerId;
   });
 }
-function initAdminLiveMap(){
+export function initAdminLiveMap(){
   var box=document.getElementById("adminLiveMapBox");
   if(!box)return;
   if(typeof window.L==="undefined"){box.innerHTML='<div class="map-fallback">⚠️ အင်တာနက် မရှိသဖြင့် Map မပေါ်နိုင်ပါ</div>';return;}
@@ -55,7 +61,7 @@ export function updateAdminLiveMap(fit){
   if((fit||changed)&&pts.length>1)adminLiveMapInst.fitBounds(window.L.latLngBounds(pts),{padding:[30,30]});
   else if((fit||changed)&&pts.length===1)adminLiveMapInst.setView(pts[0],14);
 }
-function rAdmin(u){
+export function rAdmin(u){
   var us=users(),os=orders(),sh=us.filter(function(x){return x.role==="shop"}),bk=us.filter(function(x){return x.role==="biker"});
   var h='<div class="header"><div><h1><span class="id-chip">'+(u.codeId||"ADM-001")+'</span>Admin Dashboard</h1><p>ID + Search + KYC Detail + Orders</p></div><button id="bell" style="background:none;font-size:18px;position:relative">🔔<span id="bellBadge" style="position:absolute;top:-4px;right:-6px;background:#dc2626;color:#fff;font-size:10px;border-radius:10px;padding:1px 4px;display:none">0</span></button><button id="chgPw" style="color:#fff;font-size:12px;background:rgba(255,255,255,.18);font-weight:600;padding:6px 8px;border-radius:8px;margin-right:8px">စကားဝှက်</button><button id="lo" style="color:#dc2626;font-size:13px;background:none;font-weight:600">ထွက်ရန်</button></div><div class="container">';
   if(msg)h+='<div class="msg'+(isErr?" msg-err":"")+'">'+escapeHtml(msg)+'</div>';
