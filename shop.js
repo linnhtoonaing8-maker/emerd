@@ -10,6 +10,8 @@ var defaultForm={
   customerName:"",customerPhone:""
 };
 var form=JSON.parse(JSON.stringify(defaultForm));
+// Location (live tracking + route view + shop auto-GPS).
+var formAutoGpsDone=false,formGpsNote="";
 // Bulk tier (Part 11 / #4): shop bulk batches, 5 or 10 legs.
 // Decided 2026-12-05: per-stop fee (#19), no PIN (#17), township
 // only + name/phone in the form, full address on the voucher (#18),
@@ -20,7 +22,6 @@ var bulkLegs=[bulkEmptyLeg(),bulkEmptyLeg(),bulkEmptyLeg(),bulkEmptyLeg(),bulkEm
 function bulkResizeLegs(){while(bulkLegs.length<bulkTier)bulkLegs.push(bulkEmptyLeg());while(bulkLegs.length>bulkTier)bulkLegs.pop();}
 function bulkCollectInfo(){var now=new Date();var collect=new Date(now.getFullYear(),now.getMonth(),now.getDate());if(now.getHours()>=14)collect.setDate(collect.getDate()+1);var dl=new Date(collect);dl.setDate(dl.getDate()+2);return {collect:collect,deadline:dl,today:now.getHours()<14};}
 function bulkDateISO(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
-function isBulkLeg(o){return !!o.batchCode;}
 function shopGroups(list){
   var groups=[],byCode={};
   list.forEach(function(o){
