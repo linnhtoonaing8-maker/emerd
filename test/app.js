@@ -628,8 +628,6 @@
   function bulkEmptyLeg(){return {price:0,kg:0,size:"\u101e\u1031\u1038",dest:"",cn:"",cp:""};}
   var bulkLegs=[bulkEmptyLeg(),bulkEmptyLeg(),bulkEmptyLeg(),bulkEmptyLeg(),bulkEmptyLeg()];
   function bulkResizeLegs(){while(bulkLegs.length<bulkTier)bulkLegs.push(bulkEmptyLeg());while(bulkLegs.length>bulkTier)bulkLegs.pop();}
-  function bulkStopFee(o,d,tier){var f=bulkFee5(o,d);if(tier===10&&o.name!==d.name)f-=500;return f;}
-  function bulkTsByName(n){return TS_DATA.find(function(t){return t.name===n})||TS_DATA[0];}
   function bulkCollectInfo(){var now=new Date();var collect=new Date(now.getFullYear(),now.getMonth(),now.getDate());if(now.getHours()>=14)collect.setDate(collect.getDate()+1);var dl=new Date(collect);dl.setDate(dl.getDate()+2);return {collect:collect,deadline:dl,today:now.getHours()<14};}
   function bulkDateISO(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
   function isBulkLeg(o){return !!o.batchCode;}
@@ -741,24 +739,8 @@
   // can otherwise be shorter than 4 chars.
   function randSuffix(){ return (Math.random().toString(36)+"0000").slice(2,6); }
 
-  function calcRoadKm(lat1,lon1,lat2,lon2){
-    var R=6371,dLat=(lat2-lat1)*Math.PI/180,dLon=(lon2-lon1)*Math.PI/180;
-    var a=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)*Math.sin(dLon/2);
-    var c=2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
-    var straight=R*c;
-    return Math.max(0.5,Math.round(straight*1.25*10)/10);
-  }
 
-  function nearestTownship(lat,lng){
-    var best=TS_DATA[0],minD=999999;
-    TS_DATA.forEach(function(t){
-      var d=(t.lat-lat)*(t.lat-lat)+(t.lng-lng)*(t.lng-lng);
-      if(d<minD){minD=d;best=t;}
-    });
-    return best;
-  }
 
-  function fee(km,dt){var f=4000;if(km>2.5)f+=Math.ceil(km-2.5)*500;return f}
   function sl(s){return{pending:"စောင့်ဆိုင်းဆဲ",accepted:"လက်ခံပြီး",arrived_shop:"ဆိုင်ရောက်",picked_up:"ပစ္စည်းယူပြီး",delivered:"ပို့ပြီး",returned:"ပစ္စည်းပြန်အမ်းပြီး",cancelled:"ပယ်ဖျက်ပြီး"}[s]||s}
   // FIXED (XSS): escape every user-controlled value before it is put into innerHTML.
   function escapeHtml(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
@@ -1369,14 +1351,6 @@
   // Rate card (📋 ပို့ခဇယား) — modal with 2 tabs. Same-day tables use the
   // live fee()/weightFee(); bulk fees use the band rule over TS_DATA
   // (30 townships; item #5 added the last 4 with verified coordinates).
-  var BULK_TS_EXTRA=[]; // Item #5 (2026-12-05): the 4 townships are now in TS_DATA with verified coordinates.
-  function bulkOrigins(){ return TS_DATA.concat(BULK_TS_EXTRA); }
-  function bulkFee5(o,d){
-    if(o.name===d.name)return {"လသာ":4500,"အင်းစိန်":4500,"ရွှေပြည်သာ":4500}[o.name]||4000;
-    if(d.dt)return 5000;
-    var km=calcRoadKm(o.lat,o.lng,d.lat,d.lng);
-    return km<=18?5000:(km<=22?5500:6000);
-  }
   function rcTable(rows){
     var h='<table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:10px">';
     rows.forEach(function(r,i){
@@ -1925,7 +1899,6 @@
   // per kg over 4 kg (partial kg counts as a full kg, same ceil rule
   // as the distance fee). The shop declares the kg; the biker verifies
   // it at pickup (anti-lying rule A).
-  function weightFee(kg){kg=Number(kg)||0;if(kg<=4)return 0;return Math.ceil(kg-4)*500;}
   function kgSizeLine(o){
     var kg=(o.weightKg!=null?Number(o.weightKg):0);
     var s=o.size||"";
