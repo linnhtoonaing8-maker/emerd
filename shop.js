@@ -137,12 +137,12 @@ function rShop(u){
   }
   if(os.length>0)h+='<div style="display:flex;gap:6px;margin-bottom:10px"><button type="button" class="fchip'+(shopOrderFilter==="all"?" active":"")+'" data-f="all">အားလုံး</button><button type="button" class="fchip'+(shopOrderFilter==="same"?" active":"")+'" data-f="same">အရေးပေါ်</button><button type="button" class="fchip'+(shopOrderFilter==="bulk"?" active":"")+'" data-f="bulk">အစုလိုက်</button></div>';
   var shopGroupsAll=shopGroups(os);
-  var shopGroups=shopGroupsAll.filter(function(g){return shopOrderFilter==="all"||(shopOrderFilter==="same"&&g.kind==="same")||(shopOrderFilter==="bulk"&&g.kind==="bulk");});
-  var heroGroup=shopGroups.find(function(g){return (g.kind==="same"&&g.order.id===shopHeroOrderId)||(g.kind==="bulk"&&g.code===shopHeroOrderId);})
-    ||shopGroups.find(function(g){return g.kind==="bulk"?bulkGroupActive(g):(g.order.status==="accepted"||g.order.status==="arrived_shop"||g.order.status==="picked_up");})
-    ||shopGroups.find(function(g){return g.kind==="bulk"?g.legs.every(function(l){return l.status==="pending";}):g.order.status==="pending";})
-    ||shopGroups[0]||null;
-  if(shopGroups.length===0){
+  var sgList=shopGroupsAll.filter(function(g){return shopOrderFilter==="all"||(shopOrderFilter==="same"&&g.kind==="same")||(shopOrderFilter==="bulk"&&g.kind==="bulk");});
+  var heroGroup=sgList.find(function(g){return (g.kind==="same"&&g.order.id===shopHeroOrderId)||(g.kind==="bulk"&&g.code===shopHeroOrderId);})
+    ||sgList.find(function(g){return g.kind==="bulk"?bulkGroupActive(g):(g.order.status==="accepted"||g.order.status==="arrived_shop"||g.order.status==="picked_up");})
+    ||sgList.find(function(g){return g.kind==="bulk"?g.legs.every(function(l){return l.status==="pending";}):g.order.status==="pending";})
+    ||sgList[0]||null;
+  if(sgList.length===0){
     h+='<div class="card empty">'+(os.length===0?'အော်ဒါ မရှိသေးပါ':'ဒီအမျိုးအစား အော်ဒါ မရှိသေးပါ')+'</div>';
   }else if(heroGroup){
     if(heroGroup.kind==="bulk"){
@@ -188,9 +188,9 @@ function rShop(u){
     if(o.status!=="cancelled")h+='<button class="btn-sm btn-blue bCopyTrack" data-id="'+o.id+'" style="padding:10px 12px;font-size:13px">🔗 Tracking Link ကူးယူရန်</button>';
     h+='</div></div>';
     } // end same-day hero else
-    var shopOtherGroups=shopGroups.filter(function(g){return g!==heroGroup;});
+    var shopOtherGroups=sgList.filter(function(g){return g!==heroGroup;});
     if(shopOtherGroups.length>0){
-      h+='<h2 style="font-weight:700;font-size:16px;margin:14px 0 10px">အော်ဒါမှတ်တမ်း ('+shopGroups.length+')</h2>';
+      h+='<h2 style="font-weight:700;font-size:16px;margin:14px 0 10px">အော်ဒါမှတ်တမ်း ('+sgList.length+')</h2>';
       shopOtherGroups.forEach(function(g){
         if(g.kind==="bulk"){
           var d2=bulkDoneCount(g.legs);
