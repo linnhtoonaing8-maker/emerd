@@ -6,13 +6,12 @@
 
 
 
-var msg="",isErr=false,showNotif=false,authMode="login",showTerms=false,showRateCard=false,rateCardTab="same",rateCardOrigin="လှိုင်သာယာ",shopTab="list",bikerTab="available",adminTab="orders";
+var msg="",isErr=false,showNotif=false,showTerms=false,showRateCard=false,rateCardTab="same",rateCardOrigin="လှိုင်သာယာ",shopTab="list",bikerTab="available",adminTab="orders";
+var authMode="login";
 var shopSearch="",bikerSearch="";
 var pgOrders=1,pgShops=1,pgBikers=1;
 var shopFilter="all",bikerFilter="all";
 var detailUserId=null;
-// Location (live tracking + route view + shop auto-GPS).
-var formAutoGpsDone=false,formGpsNote="";
 
 
 // FIXED (M1): OTP resend-cooldown state must live at module scope. It used

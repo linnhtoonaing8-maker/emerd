@@ -5,7 +5,7 @@
 var SUPABASE_URL = "https://ebwmktazweyxytpbbprt.supabase.co";
 var SUPABASE_KEY = "sb_publishable_Ub5LjpxtpDwFkW3m_nOo6A_Zbt2lt7I";
 var USER_COLS = "id,code_id,name,phone,email,role,shop_name,address,tier,completed_orders,cancel_count,is_verified,is_suspended,sub_expiry,created_at,auth_user_id,nrc_photo_path,selfie_photo_path,nrc_back_photo_path,hold_nrc_photo_path,rating,dob,nrc,vehicle,lat,lng,admin_note";
-var NOW=Date.now(),DAY=86400000;
+var DAY=86400000;
 var SEED=[];
 var TS_DATA=[
   {name:"ဗဟန်း",lat:16.8170,lng:96.1560},
