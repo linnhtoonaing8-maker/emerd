@@ -1,13 +1,18 @@
 // EmerD auth — auth helpers, auth state, auth screen renders and
-// the boot session restore. Step 5, extraction 5. Loaded after
-// db.js and before app.js. Nothing runs at load except the plain
+// the boot session restore. Step 5, extraction 5;
+// Vite Step 3d: ES module. Nothing runs at load except the plain
 // registration-form object literal; the auth actions live inside bind() in
-// app.js for now (see the script header).
+// main.js for now (see the script header).
 
-function authRedirectUrl(){
+import { TS_DATA } from './config.js';
+import { escapeHtml } from './utils.js';
+import { sb, users, saveUsers, cur, setCur, findProfileByEmail, mapUserRow, recoveryMode, showChangePass, setHasAuthSession } from './db.js';
+import { render, msg, isErr, proofModal, viewPhotoUrl, detailUserId } from './main.js';
+
+export function authRedirectUrl(){
   return window.location.origin + window.location.pathname + window.location.search;
 }
-function authErrText(err){
+export function authErrText(err){
   var m = (err && (err.message || err.msg)) || "မအောင်မြင်ပါ";
   if(/invalid login credentials/i.test(m)) return "စကားဝှက် မှားနေပါသည်";
   if(/email not confirmed/i.test(m)) return "Gmail ထဲက Confirm link ကို အရင်နှိပ်ပါ။ Inbox နဲ့ Spam ကို စစ်ပါ။";
@@ -18,7 +23,7 @@ function authErrText(err){
   if(/different from the old password/i.test(m)) return "Password \u1021\u101e\u1005\u103a\u1000 \u1021\u101f\u1031\u102c\u1004\u103a\u1038\u1014\u1032\u1037 \u1010\u1030\u1019\u1014\u1031\u101b\u1015\u102b \u2014 \u1010\u1001\u103c\u102c\u1038 password \u1011\u102c\u1038\u1015\u102b";
   return m;
 }
-async function clearStoredPassword(id){
+export async function clearStoredPassword(id){
   if(!sb || !id) return;
   try{ await sb.from("users").update({ password: null }).eq("id", id); }catch(e){}
   try{
@@ -27,17 +32,27 @@ async function clearStoredPassword(id){
     if(i>=0 && us[i].password){ delete us[i].password; saveUsers(us); }
   }catch(e){}
 }
-var otpSending=false, otpCooldownSec=0, otpCooldownTimer=null;
+export var otpSending=false, otpCooldownSec=0, otpCooldownTimer=null;
+export function setOtpSending(v){ otpSending = v; }
+export function setOtpCooldownSec(v){ otpCooldownSec = v; }
+export function setOtpCooldownTimer(v){ otpCooldownTimer = v; }
 export var showForgotPass=false;
 export function setShowForgotPass(v){ showForgotPass = v; }
-var forgotOtpSent="";
-var forgotPhone="";
-var forgotEmail="";
-var forgotOtpInput="";
-var forgotNewPass="";
-var forgotOtpStatus="";
-var forgotOtpSentTo="";
-var reg={
+export var forgotOtpSent="";
+export var forgotPhone="";
+export var forgotEmail="";
+export var forgotOtpInput="";
+export var forgotNewPass="";
+export var forgotOtpStatus="";
+export var forgotOtpSentTo="";
+export function setForgotOtpSent(v){ forgotOtpSent = v; }
+export function setForgotPhone(v){ forgotPhone = v; }
+export function setForgotEmail(v){ forgotEmail = v; }
+export function setForgotOtpInput(v){ forgotOtpInput = v; }
+export function setForgotNewPass(v){ forgotNewPass = v; }
+export function setForgotOtpStatus(v){ forgotOtpStatus = v; }
+export function setForgotOtpSentTo(v){ forgotOtpSentTo = v; }
+export var reg={
   role:"shop",
   shopName:"",
   name:"",
@@ -68,7 +83,8 @@ var reg={
   otpVerified:false,
   agreed:false
 };
-function rForgotModal(){
+export function setReg(v){ reg = v; }
+export function rForgotModal(){
   if(!showForgotPass)return "";
   var statusBanner="";
   if(forgotOtpStatus==="sending"){
@@ -89,7 +105,7 @@ function rForgotModal(){
     '<button class="btn btn-green" id="fpSendReset">'+(forgotOtpStatus==="sending"?"ပို့နေသည်...":"Reset link ပို့မည်")+'</button>'+
     '</div></div>';
 }
-function rChangePassModal(){
+export function rChangePassModal(){
   if(!showChangePass)return "";
   return '<div class="modal-backdrop" id="changePassBackdrop"><div class="modal-card">'+
     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">'+
@@ -101,7 +117,7 @@ function rChangePassModal(){
     '<button class="btn btn-green" id="cpSave">သိမ်းမည်</button>'+
     '</div></div>';
 }
-function rRecoveryModal(){
+export function rRecoveryModal(){
   if(!recoveryMode)return "";
   return '<div class="modal-backdrop" id="recoveryBackdrop"><div class="modal-card">'+
     '<h3 style="font-weight:700;font-size:16px;margin-bottom:8px">စကားဝှက် အသစ်ထားရန်</h3>'+
@@ -110,7 +126,7 @@ function rRecoveryModal(){
     '<button class="btn btn-green" id="rpSave">သတ်မှတ်မည်</button>'+
     '</div></div>';
 }
-function rLogin(){
+export function rLogin(){
   return '<div class="login-wrap glass-login"><div class="login-card">'+
     '<h1>EmerD</h1><p class="sub">Emergency Delivery · Yangon</p>'+
     '<h2 style="text-align:center;font-size:18px;font-weight:700;margin-bottom:16px">အကောင့်ဝင်ရန်</h2>'+
@@ -126,7 +142,7 @@ function rLogin(){
     '<p style="text-align:center;margin-top:6px"><button type="button" class="openRateCard glass-link" style="background:none;font-size:12px;text-decoration:underline">📋 ပို့ခဇယား ကြည့်ရန်</button></p>'+
     '</div></div>';
 }
-function rRegister(){
+export function rRegister(){
   var isShop=reg.role==="shop";
   var h='<div class="login-wrap glass-login"><div class="login-card" style="max-width:460px">'+
     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">'+
@@ -222,7 +238,7 @@ function rRegister(){
     '</div></div>';
   return h;
 }
-async function restoreAuthSession(){
+export async function restoreAuthSession(){
   if(!sb) return;
   try{
     // FIXED (Dec 6): getSession() has no timeout -- on a flaky line the
@@ -236,7 +252,7 @@ async function restoreAuthSession(){
     ]);
     var session = res.data && res.data.session;
     if(res.timedOut) return;
-    hasAuthSession = !!(session && session.user);
+    setHasAuthSession(!!(session && session.user));
     var local = cur();
     if(!session){
       if(local) setCur(null);
@@ -266,7 +282,6 @@ async function restoreAuthSession(){
   }catch(e){ console.log("restore session", e); }
 }
 
-seed();
 // Boot must never wait forever on session restore: on a slow/flaky
 // network getSession()/token refresh can hang, leaving the app stuck
 // on "Loading App...". Render after 5 s at the latest; the restore
