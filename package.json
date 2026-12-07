@@ -8,7 +8,8 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "vite build"
+    "build": "vite build",
+    "build:test": "vite build --base=/emerd/test/ --outDir=../dist-test"
   },
   "repository": {
     "type": "git",

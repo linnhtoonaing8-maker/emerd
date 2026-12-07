@@ -9,6 +9,7 @@
 // EmerD main — render, bind() event handlers, modals, rate card,
 // pagination, public tracking and boot. Step 5, extraction 10;
 // Vite Step 3i: ES module (entry point).
+import './style.css';
 import { DAY, PAGE_SIZE, TS_DATA, USER_COLS } from './config.js';
 import { bulkFee5, bulkOrigins, bulkStopFee, bulkTsByName, calcRoadKm, fee, nearestTownship, weightFee } from './pricing.js';
 import { sl, escapeHtml, n, fmtDate, compressImage } from './utils.js';
