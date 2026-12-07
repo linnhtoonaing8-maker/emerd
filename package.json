@@ -1,0 +1,31 @@
+{
+  "name": "emerd-repo",
+  "version": "1.0.0",
+  "description": "ဒီဖိုဒါထဲမှာ မူရင်း `emerd456_0_sheo.html` ကို မထိဘဲ၊ အရေးကြီးဆုံး ပြဿနာ ၃ ခုကို ပြင်ထားတဲ့ version ပါတယ်။",
+  "main": "main.js",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/linnhtoonaing8-maker/emerd.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/linnhtoonaing8-maker/emerd/issues"
+  },
+  "homepage": "https://github.com/linnhtoonaing8-maker/emerd#readme",
+  "devDependencies": {
+    "vite": "^8.4.1"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "leaflet": "^1.9.4"
+  }
+}
