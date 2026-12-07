@@ -3,6 +3,7 @@
 // Vite Step 3g: ES module. Nothing runs at load; everything
 // runs when called.
 
+import L from 'leaflet';
 import { escapeHtml, fmtDate, matchSearch, n, renderPhotoStrip, sl } from './utils.js';
 import { disputes, orders, subReqs, users } from './db.js';
 import { bulkDoneCount, bulkGroupStatus, shopGroups } from './shop.js';
@@ -20,15 +21,14 @@ export function adminLiveOrders(){
 export function initAdminLiveMap(){
   var box=document.getElementById("adminLiveMapBox");
   if(!box)return;
-  if(typeof window.L==="undefined"){box.innerHTML='<div class="map-fallback">⚠️ အင်တာနက် မရှိသဖြင့် Map မပေါ်နိုင်ပါ</div>';return;}
   if(adminLiveMapInst){
     try{
       if(!document.contains(adminLiveMapInst.getContainer())){adminLiveMapInst.remove();adminLiveMapInst=null;adminLiveMarkers={};}
     }catch(e){adminLiveMapInst=null;adminLiveMarkers={};}
   }
   if(!adminLiveMapInst){
-    adminLiveMapInst=window.L.map("adminLiveMapBox");
-    window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(adminLiveMapInst);
+    adminLiveMapInst=L.map("adminLiveMapBox");
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(adminLiveMapInst);
     adminLiveMapInst.setView([16.81,96.16],12);
   }
   updateAdminLiveMap(true);
@@ -51,15 +51,15 @@ export function updateAdminLiveMap(fit){
     pts.push([o.bikerLat,o.bikerLng]);
     if(adminLiveMarkers[o.id]){adminLiveMarkers[o.id].setLatLng([o.bikerLat,o.bikerLng]);}
     else{
-      var icon=window.L.divIcon({html:'<div style="background:#2563eb;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">🏍️ '+escapeHtml(o.bikerName||"Biker")+'</div>',className:"",iconSize:[110,28],iconAnchor:[55,14]});
-      adminLiveMarkers[o.id]=window.L.marker([o.bikerLat,o.bikerLng],{icon:icon}).addTo(adminLiveMapInst);
+      var icon=L.divIcon({html:'<div style="background:#2563eb;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">🏍️ '+escapeHtml(o.bikerName||"Biker")+'</div>',className:"",iconSize:[110,28],iconAnchor:[55,14]});
+      adminLiveMarkers[o.id]=L.marker([o.bikerLat,o.bikerLng],{icon:icon}).addTo(adminLiveMapInst);
       changed=true;
     }
   });
   Object.keys(adminLiveMarkers).forEach(function(id){
     if(!seen[id]){try{adminLiveMapInst.removeLayer(adminLiveMarkers[id]);}catch(e){}delete adminLiveMarkers[id];changed=true;}
   });
-  if((fit||changed)&&pts.length>1)adminLiveMapInst.fitBounds(window.L.latLngBounds(pts),{padding:[30,30]});
+  if((fit||changed)&&pts.length>1)adminLiveMapInst.fitBounds(L.latLngBounds(pts),{padding:[30,30]});
   else if((fit||changed)&&pts.length===1)adminLiveMapInst.setView(pts[0],14);
 }
 export function rAdmin(u){

@@ -4,6 +4,8 @@
 // Vite Step 3h: ES module. Nothing runs at load; everything
 // runs when called.
 
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import { calcRoadKm, nearestTownship } from './pricing.js';
 import { sl } from './utils.js';
 import { cur, orders } from './db.js';
@@ -31,7 +33,7 @@ export function setPublicTrackTimer(v){ publicTrackTimer = v; }
 export var pubTrackMapInst=null, pubTrackMapFor=null, pubTrackMapBoxEl=null, pubTrackBikerMarker=null;
 export function initPublicTrackMap(){
   var o=publicTrackData; if(!o||o.error||o.notfound)return;
-  var box=document.getElementById("pubTrackMapBox"); if(!box||typeof window.L==="undefined")return;
+  var box=document.getElementById("pubTrackMapBox"); if(!box)return;
   if(pubTrackMapInst&&pubTrackMapFor===o.id&&pubTrackMapBoxEl===box){ updatePubTrackMarker(o); return; }
   if(pubTrackMapInst){ try{pubTrackMapInst.remove();}catch(e){} pubTrackMapInst=null; pubTrackBikerMarker=null; }
   pubTrackMapFor=o.id; pubTrackMapBoxEl=box;
@@ -40,22 +42,22 @@ export function initPublicTrackMap(){
   if(o.do_lat!=null)pts.push([Number(o.do_lat),Number(o.do_lng)]);
   if(o.biker_lat!=null)pts.push([Number(o.biker_lat),Number(o.biker_lng)]);
   if(pts.length===0){ box.innerHTML='<p style="padding:20px;text-align:center;color:#6b7280">မြေပုံ မရသေးပါ</p>'; return; }
-  pubTrackMapInst=window.L.map("pubTrackMapBox");
-  if(pts.length>1)pubTrackMapInst.fitBounds(window.L.latLngBounds(pts),{padding:[30,30]});
+  pubTrackMapInst=L.map("pubTrackMapBox");
+  if(pts.length>1)pubTrackMapInst.fitBounds(L.latLngBounds(pts),{padding:[30,30]});
   else pubTrackMapInst.setView(pts[0],13);
-  window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(pubTrackMapInst);
-  var puIcon=window.L.divIcon({html:'<div style="background:#16a34a;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">ဆိုင်</div>',className:"",iconSize:[60,28],iconAnchor:[30,14]});
-  var doIcon=window.L.divIcon({html:'<div style="background:#dc2626;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">သင့် နေရာ</div>',className:"",iconSize:[66,28],iconAnchor:[33,14]});
-  if(o.pu_lat!=null)window.L.marker([Number(o.pu_lat),Number(o.pu_lng)],{icon:puIcon}).addTo(pubTrackMapInst);
-  if(o.do_lat!=null)window.L.marker([Number(o.do_lat),Number(o.do_lng)],{icon:doIcon}).addTo(pubTrackMapInst);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(pubTrackMapInst);
+  var puIcon=L.divIcon({html:'<div style="background:#16a34a;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">ဆိုင်</div>',className:"",iconSize:[60,28],iconAnchor:[30,14]});
+  var doIcon=L.divIcon({html:'<div style="background:#dc2626;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">သင့် နေရာ</div>',className:"",iconSize:[66,28],iconAnchor:[33,14]});
+  if(o.pu_lat!=null)L.marker([Number(o.pu_lat),Number(o.pu_lng)],{icon:puIcon}).addTo(pubTrackMapInst);
+  if(o.do_lat!=null)L.marker([Number(o.do_lat),Number(o.do_lng)],{icon:doIcon}).addTo(pubTrackMapInst);
   updatePubTrackMarker(o);
   setTimeout(function(){ if(pubTrackMapInst)pubTrackMapInst.invalidateSize(); },200);
 }
 export function updatePubTrackMarker(o){
   if(!pubTrackMapInst||o.biker_lat==null)return;
-  var bkIcon=window.L.divIcon({html:'<div style="background:#2563eb;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">Biker</div>',className:"",iconSize:[70,28],iconAnchor:[35,14]});
+  var bkIcon=L.divIcon({html:'<div style="background:#2563eb;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">Biker</div>',className:"",iconSize:[70,28],iconAnchor:[35,14]});
   if(pubTrackBikerMarker)pubTrackBikerMarker.setLatLng([Number(o.biker_lat),Number(o.biker_lng)]);
-  else pubTrackBikerMarker=window.L.marker([Number(o.biker_lat),Number(o.biker_lng)],{icon:bkIcon}).addTo(pubTrackMapInst);
+  else pubTrackBikerMarker=L.marker([Number(o.biker_lat),Number(o.biker_lng)],{icon:bkIcon}).addTo(pubTrackMapInst);
 }
 
 
@@ -65,28 +67,24 @@ export function updatePubTrackMarker(o){
 export function initMap(){
   var box=document.getElementById("mapBox");
   if(!box)return;
-  if(typeof window.L==="undefined"){
-    box.innerHTML='<div class="map-fallback">⚠️ အင်တာနက် မရှိသဖြင့် Map ပုံရိပ် မပေါ်နိုင်ပါ။<br>မြို့နယ် ရွေးချယ်ရုံဖြင့် အကွာအဝေးကို အလိုအလျောက် တွက်ချက်ပေးပါမည်။</div>';
-    return;
-  }
   if(mapInst){try{mapInst.remove();}catch(e){}mapInst=null;}
-  mapInst=window.L.map("mapBox").setView([form.doLat,form.doLng],13);
-  window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+  mapInst=L.map("mapBox").setView([form.doLat,form.doLng],13);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
     maxZoom:19,attribution:"© OpenStreetMap"
   }).addTo(mapInst);
 
-  var puIcon=window.L.divIcon({
+  var puIcon=L.divIcon({
     html:'<div style="background:#16a34a;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">🏪 ဆိုင်</div>',
     className:"",iconSize:[60,28],iconAnchor:[30,14]
   });
-  var doIcon=window.L.divIcon({
+  var doIcon=L.divIcon({
     html:'<div style="background:#dc2626;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">📍 ပို့ရန်</div>',
     className:"",iconSize:[66,28],iconAnchor:[33,14]
   });
 
-  puMarker=window.L.marker([form.puLat,form.puLng],{icon:puIcon,draggable:true}).addTo(mapInst);
-  doMarker=window.L.marker([form.doLat,form.doLng],{icon:doIcon,draggable:true}).addTo(mapInst);
-  routeLine=window.L.polyline([[form.puLat,form.puLng],[form.doLat,form.doLng]],{color:"#2563eb",weight:4,dashArray:"6,6"}).addTo(mapInst);
+  puMarker=L.marker([form.puLat,form.puLng],{icon:puIcon,draggable:true}).addTo(mapInst);
+  doMarker=L.marker([form.doLat,form.doLng],{icon:doIcon,draggable:true}).addTo(mapInst);
+  routeLine=L.polyline([[form.puLat,form.puLng],[form.doLat,form.doLng]],{color:"#2563eb",weight:4,dashArray:"6,6"}).addTo(mapInst);
 
   function syncFromPins(movedWhich){
     var p1=puMarker.getLatLng(),p2=doMarker.getLatLng();
@@ -179,25 +177,24 @@ export function initTrackMap(){
   if(trackMapInst&&trackMapFor===o.id)return;
   if(trackMapInst){try{trackMapInst.remove();}catch(e){}trackMapInst=null;}
   trackMapFor=o.id;
-  if(typeof window.L==="undefined"){box.innerHTML='<div class="map-fallback">⚠️ အင်တာနက် မရှိသဖြင့် Map မပေါ်နိုင်ပါ</div>';return;}
   var center=[16.81,96.16];
   if(o.bikerLat!=null)center=[o.bikerLat,o.bikerLng];
   else if(o.puLat!=null)center=[o.puLat,o.puLng];
-  trackMapInst=window.L.map("trackMapBox");
+  trackMapInst=L.map("trackMapBox");
   var tPts=[];
   if(o.puLat!=null)tPts.push([o.puLat,o.puLng]);
   if(o.doLat!=null)tPts.push([o.doLat,o.doLng]);
   if(o.bikerLat!=null)tPts.push([o.bikerLat,o.bikerLng]);
-  if(tPts.length>1)trackMapInst.fitBounds(window.L.latLngBounds(tPts),{padding:[30,30]});
+  if(tPts.length>1)trackMapInst.fitBounds(L.latLngBounds(tPts),{padding:[30,30]});
   else trackMapInst.setView(center,13);
-  window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(trackMapInst);
-  var puIcon=window.L.divIcon({html:'<div style="background:#16a34a;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">🏪 ဆိုင်</div>',className:"",iconSize:[60,28],iconAnchor:[30,14]});
-  var doIcon=window.L.divIcon({html:'<div style="background:#dc2626;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">📍 ပို့ရန်</div>',className:"",iconSize:[66,28],iconAnchor:[33,14]});
-  var bkIcon=window.L.divIcon({html:'<div style="background:#2563eb;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">🏍️ Biker</div>',className:"",iconSize:[70,28],iconAnchor:[35,14]});
-  if(o.puLat!=null)window.L.marker([o.puLat,o.puLng],{icon:puIcon}).addTo(trackMapInst);
-  if(o.doLat!=null)window.L.marker([o.doLat,o.doLng],{icon:doIcon}).addTo(trackMapInst);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(trackMapInst);
+  var puIcon=L.divIcon({html:'<div style="background:#16a34a;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">🏪 ဆိုင်</div>',className:"",iconSize:[60,28],iconAnchor:[30,14]});
+  var doIcon=L.divIcon({html:'<div style="background:#dc2626;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">📍 ပို့ရန်</div>',className:"",iconSize:[66,28],iconAnchor:[33,14]});
+  var bkIcon=L.divIcon({html:'<div style="background:#2563eb;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">🏍️ Biker</div>',className:"",iconSize:[70,28],iconAnchor:[35,14]});
+  if(o.puLat!=null)L.marker([o.puLat,o.puLng],{icon:puIcon}).addTo(trackMapInst);
+  if(o.doLat!=null)L.marker([o.doLat,o.doLng],{icon:doIcon}).addTo(trackMapInst);
   if(o.puLat!=null&&o.doLat!=null){
-    trackRouteLine=window.L.polyline([[o.puLat,o.puLng],[o.doLat,o.doLng]],{color:"#2563eb",weight:4,dashArray:"6,6"}).addTo(trackMapInst);
+    trackRouteLine=L.polyline([[o.puLat,o.puLng],[o.doLat,o.doLng]],{color:"#2563eb",weight:4,dashArray:"6,6"}).addTo(trackMapInst);
     fetch("https://router.project-osrm.org/route/v1/driving/"+o.puLng+","+o.puLat+";"+o.doLng+","+o.doLat+"?overview=full&geometries=geojson").then(function(r){return r.json()}).then(function(d){
       if(d&&d.routes&&d.routes[0]&&trackRouteLine){
         var coords=d.routes[0].geometry.coordinates.map(function(c){return[c[1],c[0]]});
@@ -205,7 +202,7 @@ export function initTrackMap(){
       }
     }).catch(function(){});
   }
-  if(o.bikerLat!=null)trackBikerMarker=window.L.marker([o.bikerLat,o.bikerLng],{icon:bkIcon}).addTo(trackMapInst);
+  if(o.bikerLat!=null)trackBikerMarker=L.marker([o.bikerLat,o.bikerLng],{icon:bkIcon}).addTo(trackMapInst);
   updateTrackMarker(o);
   setTimeout(function(){if(trackMapInst)trackMapInst.invalidateSize()},200);
 }
@@ -215,9 +212,9 @@ export function updateTrackMarker(o){
   var lbl=document.getElementById("trackLiveLabel");
   if(lbl)lbl.textContent="Biker: "+(o.bikerName||"—")+" · "+sl(o.status);
   if(!trackMapInst||o.bikerLat==null)return;
-  var bkIcon=window.L.divIcon({html:'<div style="background:#2563eb;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">🏍️ Biker</div>',className:"",iconSize:[70,28],iconAnchor:[35,14]});
+  var bkIcon=L.divIcon({html:'<div style="background:#2563eb;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">🏍️ Biker</div>',className:"",iconSize:[70,28],iconAnchor:[35,14]});
   if(trackBikerMarker)trackBikerMarker.setLatLng([o.bikerLat,o.bikerLng]);
-  else trackBikerMarker=window.L.marker([o.bikerLat,o.bikerLng],{icon:bkIcon}).addTo(trackMapInst);
+  else trackBikerMarker=L.marker([o.bikerLat,o.bikerLng],{icon:bkIcon}).addTo(trackMapInst);
 }
 // Admin live map: every biker with an active order, plotted from the
 // biker_lat/biker_lng the biker app pushes every ~15s. Same Leaflet/OSM
@@ -229,31 +226,30 @@ export function initRouteMap(){
   if(routeMapInst&&routeMapFor===o.id)return;
   if(routeMapInst){try{routeMapInst.remove();}catch(e){}routeMapInst=null;}
   routeMapFor=o.id;
-  if(typeof window.L==="undefined"){box.innerHTML='<div class="map-fallback">⚠️ အင်တာနက် မရှိသဖြင့် Map မပေါ်နိုင်ပါ</div>';return;}
   var myPos=(liveLoc&&Date.now()-liveLoc.at<600000)?{lat:liveLoc.lat,lng:liveLoc.lng}:null;
   var center=[16.81,96.16];
   if(myPos)center=[myPos.lat,myPos.lng];
   else if(o.puLat!=null)center=[o.puLat,o.puLng];
-  routeMapInst=window.L.map("routeMapBox");
+  routeMapInst=L.map("routeMapBox");
   var rPts=[];
   if(myPos)rPts.push([myPos.lat,myPos.lng]);
   if(o.puLat!=null)rPts.push([o.puLat,o.puLng]);
   if(o.doLat!=null)rPts.push([o.doLat,o.doLng]);
-  if(rPts.length>1)routeMapInst.fitBounds(window.L.latLngBounds(rPts),{padding:[30,30]});
+  if(rPts.length>1)routeMapInst.fitBounds(L.latLngBounds(rPts),{padding:[30,30]});
   else routeMapInst.setView(center,13);
-  window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(routeMapInst);
-  var puIcon=window.L.divIcon({html:'<div style="background:#16a34a;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">🏪 ဆိုင်</div>',className:"",iconSize:[60,28],iconAnchor:[30,14]});
-  var doIcon=window.L.divIcon({html:'<div style="background:#dc2626;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">📍 ပို့ရန်</div>',className:"",iconSize:[66,28],iconAnchor:[33,14]});
-  var meIcon=window.L.divIcon({html:'<div style="background:#2563eb;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">📍 သင်</div>',className:"",iconSize:[56,28],iconAnchor:[28,14]});
-  if(o.puLat!=null)window.L.marker([o.puLat,o.puLng],{icon:puIcon}).addTo(routeMapInst);
-  if(o.doLat!=null)window.L.marker([o.doLat,o.doLng],{icon:doIcon}).addTo(routeMapInst);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(routeMapInst);
+  var puIcon=L.divIcon({html:'<div style="background:#16a34a;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">🏪 ဆိုင်</div>',className:"",iconSize:[60,28],iconAnchor:[30,14]});
+  var doIcon=L.divIcon({html:'<div style="background:#dc2626;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">📍 ပို့ရန်</div>',className:"",iconSize:[66,28],iconAnchor:[33,14]});
+  var meIcon=L.divIcon({html:'<div style="background:#2563eb;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">📍 သင်</div>',className:"",iconSize:[56,28],iconAnchor:[28,14]});
+  if(o.puLat!=null)L.marker([o.puLat,o.puLng],{icon:puIcon}).addTo(routeMapInst);
+  if(o.doLat!=null)L.marker([o.doLat,o.doLng],{icon:doIcon}).addTo(routeMapInst);
   var target=null;
   if(o.status==="picked_up"&&o.doLat!=null)target=[o.doLat,o.doLng];
   else if(o.puLat!=null)target=[o.puLat,o.puLng];
   if(myPos){
-    routeBikerMarker=window.L.marker([myPos.lat,myPos.lng],{icon:meIcon}).addTo(routeMapInst);
+    routeBikerMarker=L.marker([myPos.lat,myPos.lng],{icon:meIcon}).addTo(routeMapInst);
     if(target){
-      routeLine2=window.L.polyline([[myPos.lat,myPos.lng],target],{color:"#2563eb",weight:4,dashArray:"6,6"}).addTo(routeMapInst);
+      routeLine2=L.polyline([[myPos.lat,myPos.lng],target],{color:"#2563eb",weight:4,dashArray:"6,6"}).addTo(routeMapInst);
       fetch("https://router.project-osrm.org/route/v1/driving/"+myPos.lng+","+myPos.lat+";"+target[1]+","+target[0]+"?overview=full&geometries=geojson").then(function(r){return r.json()}).then(function(d){
         if(d&&d.routes&&d.routes[0]&&routeLine2){
           var coords=d.routes[0].geometry.coordinates.map(function(c){return[c[1],c[0]]});
@@ -262,7 +258,7 @@ export function initRouteMap(){
       }).catch(function(){});
     }
   }else if(o.puLat!=null&&o.doLat!=null){
-    routeLine2=window.L.polyline([[o.puLat,o.puLng],[o.doLat,o.doLng]],{color:"#2563eb",weight:4,dashArray:"6,6"}).addTo(routeMapInst);
+    routeLine2=L.polyline([[o.puLat,o.puLng],[o.doLat,o.doLng]],{color:"#2563eb",weight:4,dashArray:"6,6"}).addTo(routeMapInst);
     fetch("https://router.project-osrm.org/route/v1/driving/"+o.puLng+","+o.puLat+";"+o.doLng+","+o.doLat+"?overview=full&geometries=geojson").then(function(r){return r.json()}).then(function(d){
       if(d&&d.routes&&d.routes[0]&&routeLine2){
         var coords=d.routes[0].geometry.coordinates.map(function(c){return[c[1],c[0]]});
@@ -274,11 +270,11 @@ export function initRouteMap(){
         setLiveLoc({lat:pos.coords.latitude,lng:pos.coords.longitude,at:Date.now()});
         if(routeMapInst&&routeMapFor===o.id){
           if(routeBikerMarker)routeBikerMarker.setLatLng([liveLoc.lat,liveLoc.lng]);
-          else routeBikerMarker=window.L.marker([liveLoc.lat,liveLoc.lng],{icon:meIcon}).addTo(routeMapInst);
+          else routeBikerMarker=L.marker([liveLoc.lat,liveLoc.lng],{icon:meIcon}).addTo(routeMapInst);
           var rPts2=[[liveLoc.lat,liveLoc.lng]];
           if(o.puLat!=null)rPts2.push([o.puLat,o.puLng]);
           if(o.doLat!=null)rPts2.push([o.doLat,o.doLng]);
-          if(rPts2.length>1)routeMapInst.fitBounds(window.L.latLngBounds(rPts2),{padding:[30,30]});
+          if(rPts2.length>1)routeMapInst.fitBounds(L.latLngBounds(rPts2),{padding:[30,30]});
         }
       },function(){},{timeout:8000});
     }

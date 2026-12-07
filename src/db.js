@@ -3,6 +3,7 @@
 // Vite Step 3c: ES module. Only the client init runs at load;
 // everything else runs when called.
 
+import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, SUPABASE_KEY, USER_COLS, SEED } from './config.js';
 import { render, showMsg, adminTab, detailUserId, proofModal, viewPhotoUrl } from './main.js';
 import { showForgotPass, setShowForgotPass } from './auth.js';
@@ -17,8 +18,7 @@ export function setHasAuthSession(v){ hasAuthSession = v; }
 export function setRecoveryMode(v){ recoveryMode = v; }
 export function setShowChangePass(v){ showChangePass = v; }
 try{
-  if(window.supabase && window.supabase.createClient){
-    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+  sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
     });
     sb.auth.onAuthStateChange(function(event, session){
@@ -31,7 +31,6 @@ try{
       }
       if(event==="SIGNED_OUT") hasAuthSession = false;
     });
-  }
 }catch(e){ console.log("Supabase init error", e); }
 // Supabase helpers
 export async function sbUsers(){
