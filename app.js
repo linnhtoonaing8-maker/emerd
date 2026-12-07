@@ -1,12 +1,9 @@
 
 (function(){
-  var SUPABASE_URL = "https://ebwmktazweyxytpbbprt.supabase.co";
-  var SUPABASE_KEY = "sb_publishable_Ub5LjpxtpDwFkW3m_nOo6A_Zbt2lt7I";
   var sb = null;
   var hasAuthSession = false;
   var recoveryMode = false;
   var showChangePass = false;
-  var USER_COLS = "id,code_id,name,phone,email,role,shop_name,address,tier,completed_orders,cancel_count,is_verified,is_suspended,sub_expiry,created_at,auth_user_id,nrc_photo_path,selfie_photo_path,nrc_back_photo_path,hold_nrc_photo_path,rating,dob,nrc,vehicle,lat,lng,admin_note";
   function authRedirectUrl(){
     return window.location.origin + window.location.pathname + window.location.search;
   }
@@ -527,47 +524,13 @@
   function setStore(k,v){MEM[k]=v;try{window.localStorage.setItem(k,v);}catch(e){}}
   function delStore(k){delete MEM[k];try{window.localStorage.removeItem(k);}catch(e){}}
 
-  var NOW=Date.now(),DAY=86400000;
   // FIXED: Demo/seed accounts removed. No plain-text demo users, passwords, NRC or phones in this file.
   // Real users are created only through Supabase Auth. seed() below seeds empty arrays.
-  var SEED=[];
 
-  var TS_DATA=[
-    {name:"ဗဟန်း",lat:16.8170,lng:96.1560},
-    {name:"တာမွေ",lat:16.8110,lng:96.1740},
-    {name:"စမ်းချောင်း",lat:16.8050,lng:96.1310},
-    {name:"ကမာရွတ်",lat:16.8240,lng:96.1310},
-    {name:"လှိုင်",lat:16.8450,lng:96.1250},
-    {name:"မရမ်းကုန်း",lat:16.8660,lng:96.1380},
-    {name:"အလုံ",lat:16.7890,lng:96.1260},
-    {name:"ကြည့်မြင်တိုင်",lat:16.8040,lng:96.1190},
-    {name:"ရန်ကင်း",lat:16.8350,lng:96.1680},
-    {name:"တောင်ဥက္ကလာပ",lat:16.8480,lng:96.1850},
-    {name:"မြောက်ဥက္ကလာပ",lat:16.8950,lng:96.1650},
-    {name:"သင်္ဃန်းကျွန်း",lat:16.8280,lng:96.1980},
-    {name:"ဒေါပုံ",lat:16.7930,lng:96.1860},
-    {name:"သာကေတ",lat:16.7910,lng:96.2050},
-    {name:"ပုဇွန်တောင်",lat:16.7790,lng:96.1750,dt:true},
-    {name:"ဗိုလ်တထောင်",lat:16.7730,lng:96.1680,dt:true},
-    {name:"လသာ",lat:16.7740,lng:96.1480,dt:true},
-    {name:"ပန်းဘဲတန်း",lat:16.7750,lng:96.1550,dt:true},
-    {name:"ကျောက်တံတား",lat:16.7740,lng:96.1610,dt:true},
-    {name:"မင်္ဂလာတောင်ညွန့်",lat:16.7880,lng:96.1660},
-    {name:"ဒဂုံ",lat:16.7890,lng:96.1480,dt:true},
-    {name:"အင်းစိန်",lat:16.8980,lng:96.1050},
-    {name:"မင်္ဂလာဒုံ",lat:16.9250,lng:96.1450},
-    {name:"မြောက်ဒဂုံ",lat:16.8750,lng:96.2150},
-    {name:"တောင်ဒဂုံ",lat:16.8350,lng:96.2350},
-    {name:"လှိုင်သာယာ",lat:16.8650,lng:96.0650},
-    {name:"လမ်းမတော်",lat:16.7780,lng:96.1440},
-    {name:"ရွှေပြည်သာ",lat:16.9700,lng:96.0850},
-    {name:"အရှေ့ဒဂုံ",lat:16.9210,lng:96.2330},
-    {name:"ဒဂုံဆိပ်ကမ်း",lat:16.8370,lng:96.2770}
-  ];
 
   var msg="",isErr=false,showNotif=false,authMode="login",showTerms=false,showRateCard=false,rateCardTab="same",rateCardOrigin="လှိုင်သာယာ",shopTab="list",bikerTab="available",adminTab="orders";
   var shopSearch="",bikerSearch="";
-  var pgOrders=1,pgShops=1,pgBikers=1;var PAGE_SIZE=10;
+  var pgOrders=1,pgShops=1,pgBikers=1;
   var shopFilter="all",bikerFilter="all";
   var detailUserId=null;
   var pinMode="dropoff";
