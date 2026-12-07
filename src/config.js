@@ -39,3 +39,7 @@ export const TS_DATA=[
   {name:"ဒဂုံဆိပ်ကမ်း",lat:16.8370,lng:96.2770}
 ];
 export const PAGE_SIZE=10;
+// Push Step 2: VAPID PUBLIC key for Web Push subscriptions.
+// Public by design — safe to ship in the app. The matching PRIVATE key
+// is held outside the repo (goal hidden_files) for the Step 3 sender.
+export const VAPID_PUBLIC_KEY="BAWG49g83knkUpS9so4cyNkjnwnVfupWReZQLL3P9aWSjipUckD4x9TvGPG5d7Xb3A5GrsnoiluHSnvLYRIPRHU";
