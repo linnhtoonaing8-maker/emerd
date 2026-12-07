@@ -12,7 +12,8 @@ export function showMsg(m,err){msg=m;isErr=!!err;window.__lastEmerdMsg=msg;windo
 
 export var msg="", isErr=false;
 export var shopTab="list";
-var showNotif=false,showTerms=false,showRateCard=false,rateCardTab="same",rateCardOrigin="လှိုင်သာယာ",bikerTab="available";
+export var bikerTab="available";
+var showNotif=false,showTerms=false,showRateCard=false,rateCardTab="same",rateCardOrigin="လှိုင်သာယာ";
 export var adminTab="orders";
 var authMode="login";
 var shopSearch="",bikerSearch="";

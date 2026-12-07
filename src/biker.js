@@ -1,17 +1,27 @@
 // EmerD delivery-partner side — dashboard render, accept and
 // subscription rules, live location, the delivery PIN and the
-// hero helpers. Step 5, extraction 7. Loaded after shop.js and
-// before app.js. Nothing runs at load; everything runs when called.
+// hero helpers. Step 5, extraction 7;
+// Vite Step 3f: ES module. Nothing runs at load; everything
+// runs when called.
+
+import { DAY } from './config.js';
+import { calcRoadKm } from './pricing.js';
+import { escapeHtml, fmtDate, n, renderPhotoStrip, sl } from './utils.js';
+import { cur, orders, saveOrders, sb, subReqs, unreadCount } from './db.js';
+import { HERO_STEPS, bulkCarNeeded, bulkDoneCount, bulkGroupActive, bulkGroupStatus, bulkTotalKg, heroOrderId, shopGroups } from './shop.js';
+import { bikerTab, isErr, msg } from './main.js';
 
 export var pinMode="dropoff";
 export function setPinMode(v){ pinMode = v; }
-var liveWatchId=null,liveLoc=null,livePushTimer=null,livePushPaused=false,lastPushAt=0,lastPushLatLng=null;
-function cancelRate(u){
+export var liveWatchId=null,liveLoc=null,livePushTimer=null,livePushPaused=false,lastPushAt=0,lastPushLatLng=null;
+export function setLiveLoc(v){ liveLoc = v; }
+export function setLivePushPaused(v){ livePushPaused = v; }
+export function cancelRate(u){
   var total=(u.completedOrders||0)+(u.cancelCount||0);
   if(total===0)return 0;
   return Math.round(((u.cancelCount||0)/total)*100);
 }
-function canAcceptOrder(u){
+export function canAcceptOrder(u){
   return cancelRate(u)<20;
 }
 // Trial + plans: every biker gets 14 days free from account creation.
@@ -20,30 +30,30 @@ function canAcceptOrder(u){
 // created_at. A paid subscription (subExpiry beyond the trial) is
 // never shortened by the trial. Plans: 7 days = 5,000 kyat,
 // 30 days = 15,000 kyat.
-function trialUntil(u){return (u.createdAt?new Date(u.createdAt).getTime():0)+14*DAY;}
-function subEndTs(u){return Math.max(u.subExpiry||0,trialUntil(u));}
-function isSubActive(u){return subEndTs(u)>Date.now()}
-function onTrial(u){return isSubActive(u)&&(u.subExpiry||0)<=trialUntil(u)+DAY;}
-function trialDaysLeft(u){return Math.max(0,Math.ceil((subEndTs(u)-Date.now())/DAY));}
-function subLabel(u){
+export function trialUntil(u){return (u.createdAt?new Date(u.createdAt).getTime():0)+14*DAY;}
+export function subEndTs(u){return Math.max(u.subExpiry||0,trialUntil(u));}
+export function isSubActive(u){return subEndTs(u)>Date.now()}
+export function onTrial(u){return isSubActive(u)&&(u.subExpiry||0)<=trialUntil(u)+DAY;}
+export function trialDaysLeft(u){return Math.max(0,Math.ceil((subEndTs(u)-Date.now())/DAY));}
+export function subLabel(u){
   if(!isSubActive(u))return "\u26a0\ufe0f Expired";
   if(onTrial(u))return "\ud83c\udf81 \u1021\u1001\u1019\u1005\u1039\u1000\u103a \u1005\u1005\u1039\u1019\u1030\u1038\u101e\u100a\u103a\u100a\u1031\u1014\u100a\u103a\u1015\u1039\u100a\u103a — "+trialDaysLeft(u)+" \u101b\u1000\u103a \u1000\u103b\u1014\u103a\u1015\u102b\u1006\u103a\u1015\u102b ("+fmtDate(subEndTs(u))+")";
   return "\u2705 Active ("+fmtDate(subEndTs(u))+")";
 }
-function activeBikerOrders(){
+export function activeBikerOrders(){
   var u=cur();
   if(!u||u.role!=="biker")return [];
   return orders().filter(function(o){
     return o.bikerId===u.id&&(o.status==="accepted"||o.status==="arrived_shop"||o.status==="picked_up");
   });
 }
-function liveAgeText(ts){
+export function liveAgeText(ts){
   if(!ts)return "";
   var s=Math.max(0,Math.round((Date.now()-new Date(ts).getTime())/1000));
   if(s<60)return "⏱️ Biker တည်နေရာ: "+s+" စက္ကန့်အကြာက";
   return "⏱️ Biker တည်နေရာ: "+Math.floor(s/60)+" မိနစ်အကြာက";
 }
-function pushLiveLoc(){
+export function pushLiveLoc(){
   var u=cur();
   if(!u||u.role!=="biker"||!liveLoc||livePushPaused)return;
   var act=activeBikerOrders();
@@ -60,7 +70,7 @@ function pushLiveLoc(){
   });
   saveOrders(orders());
 }
-function manageLivePush(){
+export function manageLivePush(){
   var u=cur();
   var need=!!(u&&u.role==="biker"&&!livePushPaused&&activeBikerOrders().length>0);
   if(need&&liveWatchId==null&&navigator.geolocation){
@@ -79,19 +89,19 @@ function manageLivePush(){
   }
 }
 export var orderPins={};
-function genPin(){
+export function genPin(){
   try{
     var a=new Uint32Array(1);
     crypto.getRandomValues(a);
     return String(1000+(a[0]%9000));
   }catch(e){ return String(Math.floor(1000+Math.random()*9000)); }
 }
-async function saveOrderPin(orderId,pin){
+export async function saveOrderPin(orderId,pin){
   orderPins[orderId]=pin;
   if(!sb)return;
   try{await sb.from("order_pins").insert({order_id:orderId,pin:pin});}catch(e){}
 }
-async function syncOrderPins(){
+export async function syncOrderPins(){
   if(!sb)return;
   try{
     var r=await sb.from("order_pins").select("order_id,pin");
@@ -100,7 +110,7 @@ async function syncOrderPins(){
     }
   }catch(e){}
 }
-async function verifyDeliveryPin(oid,pin){
+export async function verifyDeliveryPin(oid,pin){
   if(!sb)return true;
   try{
     var r=await sb.rpc("verify_delivery_pin",{p_order_id:oid,p_pin:pin||""});
@@ -112,7 +122,7 @@ async function verifyDeliveryPin(oid,pin){
   }catch(e){return true;}
 }
 // Hero-card helpers (biker design 1 / shop design A): 4-step timeline.
-var HERO_STEP_LABELS=["လက်ခံပြီး","ဆိုင်ရောက်","ပစ္စည်းယူပြီး","ပို့ပြီး"];
+export var HERO_STEP_LABELS=["လက်ခံပြီး","ဆိုင်ရောက်","ပစ္စည်းယူပြီး","ပို့ပြီး"];
 export function heroTimeline(o){
   var idx=HERO_STEPS.indexOf(o.status);
   if(idx<0)return "";
@@ -140,7 +150,7 @@ export function kgSizeLine(o){
   if(s==="ကြီး")t+=' <span style="color:#dc2626;font-weight:700">🚗 ကားလိုသည်</span>';
   return t+'</p>';
 }
-function rBiker(u){
+export function rBiker(u){
   var all=orders(),av=all.filter(function(o){return o.status==="pending"&&!(o.size==="ကြီး"&&u.vehicle!=="ကား")}),my=all.filter(function(o){return o.bikerId===u.id});
 var avAll=all.filter(function(o){return o.status==="pending";});
 var avGroups=shopGroups(avAll).filter(function(g){
