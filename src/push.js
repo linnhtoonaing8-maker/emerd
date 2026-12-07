@@ -23,6 +23,12 @@ function hideBanner() {
   pushBannerEl = null;
 }
 
+// Fresh login (same page, no reload): let the banner show again.
+export function resetPushBanner() {
+  pushBannerShown = false;
+  hideBanner();
+}
+
 function showBanner(html) {
   hideBanner();
   var el = document.createElement('div');
@@ -87,6 +93,13 @@ export function initPush() {
       var btn = el.querySelector('#pushAllow');
       btn.disabled = true; btn.textContent = 'စောင့်ပါ...';
       var perm = await Notification.requestPermission();
+      if (perm === 'denied') {
+        // Tell the user plainly instead of vanishing silently: they can
+        // re-enable it in the browser's site settings.
+        el.innerHTML = '<div style="font-weight:700">Noti ပိတ်ထားတယ်</div><div style="font-size:13px;opacity:.95">Browser setting &gt; Site settings &gt; Notifications မှာ ဖွင့်မှ ရမယ်။</div>';
+        setTimeout(hideBanner, 4000);
+        return;
+      }
       if (perm !== 'granted') { hideBanner(); return; }
       var ok = await ensurePushSubscription();
       if (ok) {

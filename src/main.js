@@ -19,7 +19,7 @@ import { bulkCollectInfo, bulkDateISO, bulkLegs, bulkResizeLegs, bulkTier, defau
 import { canAcceptOrder, cancelRate, genPin, isSubActive, livePushPaused, manageLivePush, orderPins, pinMode, rBiker, saveOrderPin, subLabel, syncOrderPins, trialUntil, verifyDeliveryPin, setPinMode, setLivePushPaused } from './biker.js';
 import { adminExpandedBatch, initAdminLiveMap, rAdmin, setAdminExpandedBatch } from './admin.js';
 import { doMarker, initMap, initPublicTrackMap, initRouteMap, initTrackMap, mapInst, puMarker, publicTrackData, publicTrackFetching, publicTrackTimer, routeLine, routeMapInst, routeOrderId, trackMapInst, trackOrderId, setTrackMapInst, setTrackBikerMarker, setTrackMapFor, setTrackOrderId, setRouteMapInst, setRouteBikerMarker, setRouteMapFor, setRouteOrderId, setPublicTrackData, setPublicTrackFetching, setPublicTrackTimer } from './map.js';
-import { initPush } from './push.js';
+import { initPush, resetPushBanner } from './push.js';
 
 // PWA (Push Step 1): register the service worker (push + install prompt).
 // Non-fatal: if registration fails, the app still works, just without push.
@@ -792,6 +792,7 @@ export function bind(){
         await syncSubReqsFromSupabase();
         retryUnsyncedOrders();
         adoptRow(row);
+        resetPushBanner(); // Fresh login: let the banner show again.
         initPush(); // Push Step 2: banner / re-subscribe after fresh login.
         return;
       }
