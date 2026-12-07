@@ -6,18 +6,29 @@
 
 
 
-import { sl, escapeHtml, n, fmtDate, compressImage, renderPhotoStrip, matchSearch } from './utils.js';
+// EmerD main — render, bind() event handlers, modals, rate card,
+// pagination, public tracking and boot. Step 5, extraction 10;
+// Vite Step 3i: ES module (entry point).
+import { DAY, PAGE_SIZE, TS_DATA, USER_COLS } from './config.js';
+import { bulkFee5, bulkOrigins, bulkStopFee, bulkTsByName, calcRoadKm, fee, nearestTownship, weightFee } from './pricing.js';
+import { sl, escapeHtml, n, fmtDate, compressImage } from './utils.js';
+import { addNotif, adoptRow, cur, disputes, findProfileByEmail, hasAuthSession, initRealtime, initRetryWatch, notifs, orders, recoveryMode, retryUnsyncedOrders, saveDisputes, saveNotifs, saveOrders, saveSubReqs, saveUsers, sb, sbSaveDispute, sbSaveOrder, sbSaveSubReq, sbSaveUser, seed, setCur, setHasAuthSession, setRecoveryMode, setShowChangePass, showChangePass, subReqs, syncDisputesFromSupabase, syncNotifsFromSupabase, syncOrdersFromSupabase, syncSubReqsFromSupabase, syncUsersFromSupabase, unreadCount, users } from './db.js';
+import { authErrText, authRedirectUrl, clearStoredPassword, forgotEmail, forgotPhone, otpCooldownSec, otpCooldownTimer, otpSending, rChangePassModal, rForgotModal, rLogin, rRecoveryModal, rRegister, reg, restoreAuthSession, showForgotPass, setShowForgotPass, setOtpSending, setOtpCooldownSec, setOtpCooldownTimer, setForgotOtpSent, setForgotPhone, setForgotEmail, setForgotOtpInput, setForgotNewPass, setForgotOtpStatus, setForgotOtpSentTo, setReg } from './auth.js';
+import { bulkCollectInfo, bulkDateISO, bulkLegs, bulkResizeLegs, bulkTier, defaultForm, form, rShop, setFormAutoGpsDone, setFormGpsNote, setBulkTier, setBulkOrigin, setForm, setBulkLegs, setHeroOrderId, setShopHeroOrderId, setShopOrderFilter } from './shop.js';
+import { canAcceptOrder, cancelRate, genPin, isSubActive, livePushPaused, manageLivePush, orderPins, pinMode, rBiker, saveOrderPin, subLabel, syncOrderPins, trialUntil, verifyDeliveryPin, setPinMode, setLivePushPaused } from './biker.js';
+import { adminExpandedBatch, initAdminLiveMap, rAdmin, setAdminExpandedBatch } from './admin.js';
+import { doMarker, initMap, initPublicTrackMap, initRouteMap, initTrackMap, mapInst, puMarker, publicTrackData, publicTrackFetching, publicTrackTimer, routeLine, routeMapInst, routeOrderId, trackMapInst, trackOrderId, setTrackMapInst, setTrackBikerMarker, setTrackMapFor, setTrackOrderId, setRouteMapInst, setRouteBikerMarker, setRouteMapFor, setRouteOrderId, setPublicTrackData, setPublicTrackFetching, setPublicTrackTimer } from './map.js';
 
 export function showMsg(m,err){msg=m;isErr=!!err;window.__lastEmerdMsg=msg;window.__lastEmerdErr=isErr;render();setTimeout(()=>{const el=document.querySelector(".msg,.alert,.err,.toast,[id*=msg]");if(el)el.scrollIntoView({behavior:"smooth",block:"center"});else window.scrollTo({top:0,behavior:"smooth"});},50);setTimeout(function(){msg="";isErr=false;render()},3500)}
 
 export var msg="", isErr=false;
 export var shopTab="list";
 export var bikerTab="available";
-var showNotif=false,showTerms=false,showRateCard=false,rateCardTab="same",rateCardOrigin="လှိုင်သာယာ";
+export var showNotif=false,showTerms=false,showRateCard=false,rateCardTab="same",rateCardOrigin="လှိုင်သာယာ";
 export var adminTab="orders";
-var authMode="login";
+export var authMode="login";
 export var shopSearch="", bikerSearch="";
-var pgOrders=1,pgShops=1,pgBikers=1;
+export var pgOrders=1,pgShops=1,pgBikers=1;
 export var shopFilter="all", bikerFilter="all";
 export var detailUserId=null;
 
@@ -26,8 +37,8 @@ export var detailUserId=null;
 // to be declared inside bind(), so every render() reset it to false/0 and
 // the 30s resend cooldown could be bypassed.
 
-var btnCooldown=false;
-function withCooldown(fn, ms){
+export var btnCooldown=false;
+export function withCooldown(fn, ms){
   ms=ms||1200;
   return function(){
     if(btnCooldown)return;
@@ -46,18 +57,18 @@ export var viewPhotoUrl=null;
 // viewer opened and the thumbnails stayed blank. Cache them here (valid
 // 50 min; Supabase signs them for 60 min) so re-renders refill thumbnails
 // instantly and taps always have a URL to open.
-var kycUrlCache={};
-function cachedSignedUrl(path){var e=kycUrlCache[path];if(e&&Date.now()-e.ts<3000000)return e.url;return null;}
-function storeSignedUrl(path,url){kycUrlCache[path]={url:url,ts:Date.now()};}
+export var kycUrlCache={};
+export function cachedSignedUrl(path){var e=kycUrlCache[path];if(e&&Date.now()-e.ts<3000000)return e.url;return null;}
+export function storeSignedUrl(path,url){kycUrlCache[path]={url:url,ts:Date.now()};}
 
 
 // In-app confirm (replaces native confirm()): native dialogs never
 // surface in some browsers/automation, silently cancelling the action.
 // This modal uses the same .modal-backdrop/.modal-card pattern as the
 // terms modal, so it works everywhere (fix2, 2026-12-05).
-var confirmMsg="", confirmCb=null;
-function askConfirm(msg,cb){confirmMsg=msg;confirmCb=cb;render();}
-function rConfirmModal(){
+export var confirmMsg="", confirmCb=null;
+export function askConfirm(msg,cb){confirmMsg=msg;confirmCb=cb;render();}
+export function rConfirmModal(){
   if(!confirmCb)return "";
   return '<div class="modal-backdrop" id="confirmBackdrop" style="z-index:3000"><div class="modal-card">'+
     '<h2 style="font-weight:700;margin-bottom:10px">အတည်ပြုပါ</h2>'+
@@ -70,7 +81,7 @@ function rConfirmModal(){
 
 
 
-function nextCodeId(role,allUsers){
+export function nextCodeId(role,allUsers){
   var prefix=(role==="shop")?"SHP-":"BKR-";
   var maxNum=0;
   allUsers.forEach(function(u){
@@ -86,13 +97,13 @@ function nextCodeId(role,allUsers){
 // FIXED (N3): short random suffix so ids created in the same millisecond
 // cannot collide. Always 4 chars (padded) — Math.random().toString(36)
 // can otherwise be shorter than 4 chars.
-function randSuffix(){ return (Math.random().toString(36)+"0000").slice(2,6); }
+export function randSuffix(){ return (Math.random().toString(36)+"0000").slice(2,6); }
 
 
 
 // FIXED (KYC): upload a KYC photo to the private 'kyc' Storage bucket and return only the storage path.
 // Never store a base64 data URL in localStorage or in the users table.
-async function uploadKycPhoto(file, userId, kind){
+export async function uploadKycPhoto(file, userId, kind){
   if(!file||!sb) throw new Error("KYC Storage မချိတ်ရသေးပါ");
   var ext=(file.name&&file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
   var path=userId+"/"+kind+"-"+Date.now()+"."+ext;
@@ -101,7 +112,7 @@ async function uploadKycPhoto(file, userId, kind){
   return path;
 }
 // FIXED (KYC): resolve storage paths to short-lived signed URLs after render.
-async function resolveKycPhotos(){
+export async function resolveKycPhotos(){
   if(!sb) return;
   var imgs=document.querySelectorAll("img.kyc-photo[data-path]");
   for(var i=0;i<imgs.length;i++){
@@ -120,7 +131,7 @@ async function resolveKycPhotos(){
 // authenticated-only insert policy as KYC photos) under proofs/<orderId>/,
 // and only the path is stored on the order. Signed URLs are resolved by
 // resolveProofPhotos() after render, exactly like KYC photos.
-function dataUrlToBlob(dataUrl){
+export function dataUrlToBlob(dataUrl){
   var parts=String(dataUrl).split(",");
   var mime=(parts[0].match(/:(.*?);/)||[])[1]||"image/jpeg";
   var bin=atob(parts[1]||"");
@@ -128,7 +139,7 @@ function dataUrlToBlob(dataUrl){
   for(var i=0;i<len;i++)arr[i]=bin.charCodeAt(i);
   return new Blob([arr],{type:mime});
 }
-async function uploadProofPhoto(blob, orderId, kind){
+export async function uploadProofPhoto(blob, orderId, kind){
   if(!sb) throw new Error("Storage မချိတ်ရသေးပါ");
   var ext="jpg";
   var m=blob&&blob.type?/^image\/([a-z0-9]+)/i.exec(blob.type):null;
@@ -142,7 +153,7 @@ async function uploadProofPhoto(blob, orderId, kind){
 // {path,url} on success, {path:null} on failure (caller keeps the local
 // base64 as a fallback). Upload failure never blocks the status change.
 // If the value is already a URL (old data), it is returned as-is.
-async function storeProofPhoto(o, kind, photoDataUrl){
+export async function storeProofPhoto(o, kind, photoDataUrl){
   if(!photoDataUrl) return {path:null};
   if(String(photoDataUrl).indexOf("data:")!==0) return {path:null, url:photoDataUrl, alreadyUrl:true};
   if(!sb) return {path:null};
@@ -157,7 +168,7 @@ async function storeProofPhoto(o, kind, photoDataUrl){
   }catch(e){ console.log("Proof upload failed:",e); return {path:null}; }
 }
 // FIXED (M8): mirror of resolveKycPhotos() for proof photos.
-async function resolveProofPhotos(){
+export async function resolveProofPhotos(){
   if(!sb) return;
   var imgs=document.querySelectorAll("img.proof-photo[data-path]");
   for(var i=0;i<imgs.length;i++){
@@ -175,7 +186,7 @@ async function resolveProofPhotos(){
 
 
 
-async function applyOrderStatus(oid,ns,photoDataUrl,extra){
+export async function applyOrderStatus(oid,ns,photoDataUrl,extra){
   var u=cur(),os=orders(),o=os.find(function(x){return x.id===oid});
   if(!o)return false;
   var photoWarn=false;
@@ -253,7 +264,7 @@ async function applyOrderStatus(oid,ns,photoDataUrl,extra){
 }
 
 
-function renderKycPhotos(x){
+export function renderKycPhotos(x){
   if(!x.nrcPhotoPath&&!x.selfiePhotoPath&&!x.nrcBackPhotoPath&&!x.holdNrcPhotoPath&&!x.nrcPhoto&&!x.selfiePhoto&&!x.nrcBackPhoto&&!x.holdNrcPhoto)return '<p style="font-size:11px;color:#9ca3af;margin-top:6px">KYC ဓာတ်ပုံ မရှိသေးပါ</p>';
   // FIXED: KYC photos are Storage paths, not base64 data URLs. Signed URLs are resolved by resolveKycPhotos() after render.
   // Any old base64 value (starting with data:) is never rendered.
@@ -270,7 +281,7 @@ function renderKycPhotos(x){
   return h+'</div>';
 }
 
-function rDetailModal(){
+export function rDetailModal(){
   if(!detailUserId)return "";
   var target=users().find(function(x){return x.id===detailUserId});
   if(!target)return "";
@@ -339,7 +350,7 @@ function rDetailModal(){
 
 
 
-function rModals(){
+export function rModals(){
   var h="";
   if(proofModal){
     h+='<div class="modal-backdrop" id="proofBackdrop"><div class="modal-card">'+
@@ -403,7 +414,7 @@ export function render(){
   else if(u.role==="shop")html=rShop(u);
   else if(u.role==="biker")html=rBiker(u);
   else if(u.role==="admin")html=rAdmin(u);
-  if(!u&&publicTrackId()&&publicTrackData===null&&!publicTrackFetching){publicTrackFetching=true;fetchPublicTrack();}
+  if(!u&&publicTrackId()&&publicTrackData===null&&!publicTrackFetching){setPublicTrackFetching(true);fetchPublicTrack();}
   app.innerHTML=(showTerms?rTermsModal():"")+(showRateCard?rRateCardModal():"")+rConfirmModal()+(u?rNotifPanel(u.role):"")+html+rModals();
   bind();
   resolveKycPhotos();
@@ -417,7 +428,7 @@ export function render(){
 }
 
 
-function rTermsModal(){
+export function rTermsModal(){
   if(!showTerms)return "";
   return '<div class="modal-backdrop" id="termsBackdrop"><div class="modal-card">'+
     '<h2 style="font-weight:700;margin-bottom:10px">စည်းမျဉ်းစည်းကမ်းများ</h2>'+
@@ -442,7 +453,7 @@ function rTermsModal(){
 
 
 
-function rNotifPanel(role){
+export function rNotifPanel(role){
   if(!showNotif)return "";
   var list=notifs().filter(function(n){return n.role===role});
   var h='<div class="modal-backdrop" id="notifBackdrop"><div class="modal-card" style="max-height:70vh">'+
@@ -458,7 +469,7 @@ function rNotifPanel(role){
   h+='</div><button class="btn btn-blue" id="closeNotif" style="margin-top:12px">ပိတ်ရန်</button></div></div>';
   return h;
 }
-function rTrack(){
+export function rTrack(){
   var h='<div class="login-wrap"><div class="login-card" style="max-width:460px">'+
     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">'+
     '<h1 style="font-size:19px;text-align:left">အော်ဒါ ခြေရာခံရန်</h1>'+
@@ -472,7 +483,7 @@ function rTrack(){
   return h;
 }
 
-function renderTrackResult(o){
+export function renderTrackResult(o){
   if(!o)return '<div class="card" style="background:#fef2f2;color:#991b1b">အော်ဒါ မတွေ့ပါ သို့မဟုတ် ဖုန်းနံပါတ် မကိုက်ညီပါ</div>';
   var steps=["pending","accepted","arrived_shop","picked_up","delivered"];
   var labels={"pending":"အော်ဒါတင်ပြီး","accepted":"Biker လက်ခံပြီး","arrived_shop":"ဆိုင်ရောက်","picked_up":"ပစ္စည်းယူပြီး","delivered":"ပို့ပြီး"};
@@ -500,23 +511,23 @@ function renderTrackResult(o){
 // Customer tracking link (?track=ORD...): public, login-free view.
 // Data comes ONLY from the track_order RPC (safe fields: no customer
 // phone, no PIN, no other orders). Polls every 20s while open.
-function publicTrackId(){ try{ var m=window.location.search.match(/[?&]track=([A-Za-z0-9]+)/); return m?m[1]:null; }catch(e){ return null; } }
-function trackLinkFor(id){ return window.location.origin+window.location.pathname+"?track="+id; }
-function fetchPublicTrack(){
+export function publicTrackId(){ try{ var m=window.location.search.match(/[?&]track=([A-Za-z0-9]+)/); return m?m[1]:null; }catch(e){ return null; } }
+export function trackLinkFor(id){ return window.location.origin+window.location.pathname+"?track="+id; }
+export function fetchPublicTrack(){
   var id=publicTrackId(); if(!id)return;
   sb.rpc("track_order",{p_order_id:id}).then(function(res){
-    if(res.error)publicTrackData={error:res.error.message||"rpc"};
-    else if(!res.data)publicTrackData={notfound:true};
-    else publicTrackData=res.data;
-    publicTrackFetching=false;
-    if(!publicTrackTimer)publicTrackTimer=setInterval(function(){ if(publicTrackId())fetchPublicTrack(); },20000);
+    if(res.error)setPublicTrackData({error:res.error.message||"rpc"});
+    else if(!res.data)setPublicTrackData({notfound:true});
+    else setPublicTrackData(res.data);
+    setPublicTrackFetching(false);
+    if(!publicTrackTimer)setPublicTrackTimer(setInterval(function(){ if(publicTrackId())fetchPublicTrack(); },20000));
     render();
-  }).catch(function(){ publicTrackData={error:"net"}; publicTrackFetching=false; render(); });
+  }).catch(function(){ setPublicTrackData({error:"net"}); setPublicTrackFetching(false); render(); });
 }
-function pubTrackMsg(s){
+export function pubTrackMsg(s){
   return {"pending":"Biker စောင့်နေပါတယ် — မကြာခင် လက်ခံပါလိမ့်မယ်","accepted":"Biker လက်ခံပြီးပါပြီ — ဆိုင်ကို သွားနေပါတယ်","arrived_shop":"Biker ဆိုင်ရောက်ပါပြီ — ပစ္စည်း ယူနေပါတယ်","picked_up":"ပစ္စည်း ယူပြီးပါပြီ — သင့်ဆီ လာနေပါတယ်","delivered":"ပစ္စည်း ရောက်ရှိပါပြီ — ကျေးဇူးတင်ပါတယ်","returned":"ပစ္စည်း ပြန်အမ်းပြီး — ဆိုင်ကို ဆက်သွယ်ပါ","cancelled":"ဒီအော်ဒါကို ပယ်ဖျက်လိုက်ပါပြီ"}[s]||"";
 }
-function rPublicTrack(){
+export function rPublicTrack(){
   var id=publicTrackId();
   var h='<div class="login-wrap"><div class="login-card" style="max-width:460px;text-align:left">';
   h+='<h1 style="font-size:19px;text-align:left">သင့်ပစ္စည်း ဘယ်ရောက်နေပြီလဲ?</h1>';
@@ -554,14 +565,14 @@ function rPublicTrack(){
   h+='</div></div>';
   return h;
 }
-function rcTable(rows){
+export function rcTable(rows){
   var h='<table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:10px">';
   rows.forEach(function(r,i){
     h+='<tr style="'+(i===0?'background:#eff6ff;font-weight:700;':'')+'"><td style="padding:7px 8px;border:1px solid #e5e7eb">'+r[0]+'</td><td style="padding:7px 8px;border:1px solid #e5e7eb;text-align:right">'+r[1]+'</td></tr>';
   });
   return h+'</table>';
 }
-function rcSameHtml(){
+export function rcSameHtml(){
   var kms=[2.5,3,4,5,6,7,8,9,10,12,15,18,20];
   var rows=[["အကွာအဝေး","ပို့ခ"]];
   kms.forEach(function(km){ rows.push([(km===2.5?"2.5 km အထိ":km+" km"),n(fee(km,false))+" ကျပ်"]); });
@@ -576,7 +587,7 @@ function rcSameHtml(){
   h+='<p style="font-size:12px;color:#6b7280;margin-top:10px">🔒 ပို့ခကို အော်ဒါတင်ချိန်က ဈေးအတိုင်း သော့ခတ်ထားသည် — လမ်းမှာ ဈေး မပြောင်းပါ။ မြို့ထဲ ထပ်ပေါင်း မရှိပါ။</p>';
   return h;
 }
-function rcBulkHtml(){
+export function rcBulkHtml(){
   var origins=bulkOrigins();
   var o=origins.find(function(t){return t.name===rateCardOrigin})||origins[origins.length-1];
   var h='<div class="form-group"><label>ဆိုင်ရှိရာ မြို့နယ်</label><select id="rcOrigin">'+origins.map(function(t){return '<option'+(t.name===o.name?' selected':'')+'>'+escapeHtml(t.name)+'</option>';}).join("")+'</select></div>';
@@ -591,7 +602,7 @@ function rcBulkHtml(){
   h+='<p style="font-size:12px;color:#6b7280;margin-top:10px">✅ မြို့နယ် ၄ ခု (လမ်းမတော်၊ ရွှေပြည်သာ၊ အရှေ့ဒဂုံ၊ ဒဂုံဆိပ်ကမ်း) coordinate အတည်ပြုပြီး။</p>';
   return h;
 }
-function rRateCardModal(){
+export function rRateCardModal(){
   if(!showRateCard)return "";
   var h='<div class="modal-backdrop" id="rateCardBackdrop"><div class="modal-card" style="max-width:520px">'+
     '<h2 style="font-weight:700;margin-bottom:10px">📋 ပို့ခဇယား</h2>'+
@@ -612,7 +623,7 @@ function rRateCardModal(){
 
 
 // Pagination (style A, numbered pages): 10 rows per page.
-function pgCount(total){return Math.max(1,Math.ceil(total/PAGE_SIZE));}
+export function pgCount(total){return Math.max(1,Math.ceil(total/PAGE_SIZE));}
 export function pgPage(key,total){
   var pages=pgCount(total),p=1;
   if(key==="orders")p=pgOrders; else if(key==="shops")p=pgShops; else p=pgBikers;
@@ -621,7 +632,7 @@ export function pgPage(key,total){
   return p;
 }
 export function pgSlice(arr,page){return arr.slice((page-1)*PAGE_SIZE,page*PAGE_SIZE);}
-function pgNums(page,pages){
+export function pgNums(page,pages){
   var nums=[],i;
   if(pages<=7){for(i=1;i<=pages;i++)nums.push(i);}
   else{
@@ -648,7 +659,7 @@ export function pagerHtml(key,page,total){
   return h;
 }
 
-function syncRegInputs(){
+export function syncRegInputs(){
   var el;
   el=document.getElementById("rShop");if(el)reg.shopName=el.value;
   el=document.getElementById("rName");if(el)reg.name=el.value;
@@ -679,7 +690,7 @@ export function updateFeePreview(){
   document.getElementById("lblTotal").textContent=n(p+f)+" ကျပ်";
 }
 // Bulk form live fee preview: per-stop table fee per leg, summed.
-function updateBulkFeePreview(){
+export function updateBulkFeePreview(){
   var oEl=document.getElementById("blkOrigin");
   if(!oEl)return;
   var oTs=bulkTsByName(oEl.value);
@@ -704,7 +715,7 @@ function updateBulkFeePreview(){
   var gt=document.getElementById("blkGrandTotal");if(gt)gt.textContent=n(totalPrepay+totalFee)+" ကျပ်";
 }
 
-function bind(){
+export function bind(){
   var bl=document.getElementById("bl");
   var tp=document.getElementById("togglePw");
   if(tp)tp.onclick=function(){
@@ -757,7 +768,7 @@ function bind(){
       }
       var sign = await sb.auth.signInWithPassword({ email: email, password: w });
       if(!sign.error && sign.data && sign.data.session){
-        hasAuthSession=true;
+        setHasAuthSession(true);
         await clearStoredPassword(row.id);
         // FIXED: sync all profiles from Supabase after login, so Admin
         // sees shops/bikers created on other devices. (Sync used to run
@@ -912,15 +923,15 @@ function bind(){
   // FIXED: EmailJS removed. OTP is now sent by Supabase Auth (signInWithOtp). No third-party email key in this file.
   // (M1: otpSending / otpCooldownSec / otpCooldownTimer now live at module scope.)
   function startOtpCooldown(sec){
-    otpCooldownSec = sec || 30;
+    setOtpCooldownSec( sec || 30);
     if(otpCooldownTimer) clearInterval(otpCooldownTimer);
-    otpCooldownTimer = setInterval(function(){
-      otpCooldownSec--;
+    setOtpCooldownTimer( setInterval(function(){
+      setOtpCooldownSec(otpCooldownSec - 1);
       var btn = document.getElementById("sendOtpBtn");
       if(otpCooldownSec <= 0){
         clearInterval(otpCooldownTimer);
-        otpCooldownTimer = null;
-        otpCooldownSec = 0;
+        setOtpCooldownTimer( null);
+        setOtpCooldownSec( 0);
         if(btn && !otpSending){
           btn.disabled = false;
           btn.style.opacity = "1";
@@ -931,7 +942,7 @@ function bind(){
         btn.style.opacity = "0.65";
         btn.textContent = "ပြန်ပို့ရန် (" + otpCooldownSec + "s)";
       }
-    }, 1000);
+    }, 1000));
   }
 
   var resendOtp=document.getElementById("resendOtpLink");
@@ -956,14 +967,14 @@ function bind(){
         return;
       }
       if(!sb){ showMsg("Supabase မချိတ်နိုင်ပါ",true); return; }
-      otpSending = true;
+      setOtpSending( true);
       sendOtpBtn.disabled = true;
       sendOtpBtn.style.opacity = "0.65";
       sendOtpBtn.textContent = "ပို့နေသည်...";
       try{
         // FIXED: OTP is generated and sent server-side by Supabase Auth. No code is created in this file.
         var res = await sb.auth.signInWithOtp({email: em});
-        otpSending = false;
+        setOtpSending( false);
         if(res.error){ showMsg(authErrText(res.error)+" — Supabase Dashboard → Authentication → Providers → Email → Enable Email OTP ကို ဖွင့်ထားဖို့ လိုသည်။",true); render(); return; }
         reg.otpSent = true;
         reg.otpEmail = em;
@@ -971,7 +982,7 @@ function bind(){
         startOtpCooldown(30);
         showMsg("OTP Code ကို "+em+" သို့ ပို့ပြီးပါပြီ! Inbox / Spam စစ်ပါ။");
       }catch(err){
-        otpSending = false;
+        setOtpSending( false);
         showMsg("Network error: Gmail ပို့၍ မရပါ",true);
       }
       render();
@@ -998,7 +1009,7 @@ function bind(){
     var otpRes = await sb.auth.verifyOtp({email: email, token: reg.otpInput.trim(), type: "email"});
     if(otpRes.error){alert("Gmail OTP Code မှားနေပါသည်"); showMsg("Gmail OTP Code မှားနေပါသည်", true);return;}
     reg.otpVerified = true;
-    hasAuthSession = !!(otpRes.data && otpRes.data.session);
+    setHasAuthSession( !!(otpRes.data && otpRes.data.session));
     var us=users();
     if(us.some(function(x){return x.phone===phone})){alert("ဤဖုန်းနံပါတ်ဖြင့် အကောင့်ရှိပြီးသား ဖြစ်ပါသည်"); showMsg("ဤဖုန်းနံပါတ်ဖြင့် အကောင့်ရှိပြီးသား ဖြစ်ပါသည်", true);return;}
     submitReg.disabled=true;
@@ -1111,9 +1122,9 @@ function bind(){
         alert("Profile သိမ်းမရပါ — ID တူနေလို့ ဖြစ်နိုင်ပါတယ်။ ထပ်ကြိုးစားပါ");
         showMsg("Profile သိမ်းမရပါ — ထပ်ကြိုးစားပါ", true); return;
       }
-      reg={role:"shop",shopName:"",name:"",phone:"",email:"",password:"",password2:"",dob:"",nrc:"",township:"ဗဟန်း",address:"",vehicle:"ဆိုင်ကယ်",nrcFile:null,nrcBackFile:null,selfieFile:null,holdNrcFile:null,nrcPreviewUrl:null,nrcBackPreviewUrl:null,selfiePreviewUrl:null,holdNrcPreviewUrl:null,nrcPhotoPath:"",nrcBackPhotoPath:"",selfiePhotoPath:"",holdNrcPhotoPath:"",otpSent:false,otpEmail:"",otpInput:"",otpVerified:false,agreed:false};
+      setReg({role:"shop",shopName:"",name:"",phone:"",email:"",password:"",password2:"",dob:"",nrc:"",township:"ဗဟန်း",address:"",vehicle:"ဆိုင်ကယ်",nrcFile:null,nrcBackFile:null,selfieFile:null,holdNrcFile:null,nrcPreviewUrl:null,nrcBackPreviewUrl:null,selfiePreviewUrl:null,holdNrcPreviewUrl:null,nrcPhotoPath:"",nrcBackPhotoPath:"",selfiePhotoPath:"",holdNrcPhotoPath:"",otpSent:false,otpEmail:"",otpInput:"",otpVerified:false,agreed:false});
       if(sign.data && sign.data.session){
-        hasAuthSession=true;
+        setHasAuthSession(true);
         authMode="login";
         setCur(newUser);
         showMsg("အကောင့်ဖွင့်ပြီးပါပြီ! ID "+codeId+" · စကားဝှက်ကို hash လုပ်ပြီးပါပြီ။");
@@ -1139,7 +1150,7 @@ function bind(){
   var lo=document.getElementById("lo");
   if(lo)lo.onclick=async function(){
     try{ if(sb) await sb.auth.signOut(); }catch(e){}
-    hasAuthSession=false;
+    setHasAuthSession(false);
     setCur(null);
     render();
   };
@@ -1153,7 +1164,7 @@ function bind(){
       var t1=nearestTownship(u.lat,u.lng);form.pickupTownship=t1.name;
       form.distanceKm=calcRoadKm(form.puLat,form.puLng,form.doLat,form.doLng);
     }
-    formAutoGpsDone=false;formGpsNote="";
+    setFormAutoGpsDone(false);setFormGpsNote("");
     shopTab=shopTab==="form"?"list":"form";render();
   };
 
@@ -1165,10 +1176,10 @@ function bind(){
     updateBulkFeePreview();
   };
   document.querySelectorAll(".blkTier").forEach(function(b){
-    b.onclick=function(){bulkTier=Number(b.getAttribute("data-tier"))||5;bulkResizeLegs();render();updateBulkFeePreview();};
+    b.onclick=function(){setBulkTier(Number(b.getAttribute("data-tier"))||5);bulkResizeLegs();render();updateBulkFeePreview();};
   });
   var blkO=document.getElementById("blkOrigin");
-  if(blkO)blkO.onchange=function(){bulkOrigin=blkO.value;updateBulkFeePreview();};
+  if(blkO)blkO.onchange=function(){setBulkOrigin(blkO.value);updateBulkFeePreview();};
   for(var bi2=0;bi2<10;bi2++){
     (function(idx){
       var p=document.getElementById("blk_p"+idx),kg=document.getElementById("blk_kg"+idx),sz=document.getElementById("blk_sz"+idx),dt=document.getElementById("blk_dt"+idx),cn=document.getElementById("blk_cn"+idx),cp=document.getElementById("blk_cp"+idx);
@@ -1182,8 +1193,8 @@ function bind(){
   }
 
   var btnPu=document.getElementById("btnPinPu"),btnDo=document.getElementById("btnPinDo"),btnGps=document.getElementById("btnMyLoc");
-  if(btnPu)btnPu.onclick=function(){pinMode="pickup";btnPu.className="pin-btn active-pu";btnDo.className="pin-btn";};
-  if(btnDo)btnDo.onclick=function(){pinMode="dropoff";btnDo.className="pin-btn active-do";btnPu.className="pin-btn";};
+  if(btnPu)btnPu.onclick=function(){setPinMode("pickup");btnPu.className="pin-btn active-pu";btnDo.className="pin-btn";};
+  if(btnDo)btnDo.onclick=function(){setPinMode("dropoff");btnDo.className="pin-btn active-do";btnPu.className="pin-btn";};
   if(btnGps)btnGps.onclick=function(){
     if(!navigator.geolocation){showMsg("GPS အသုံးပြု၍ မရပါ",true);return;}
     navigator.geolocation.getCurrentPosition(function(pos){
@@ -1271,13 +1282,13 @@ function bind(){
       try{ orderSaved=await sbSaveOrder(o); }catch(e){ orderSaved=false; }
       if(!orderSaved){
         o.unsynced=true;saveOrders(os);
-        form=JSON.parse(JSON.stringify(defaultForm));
+        setForm(JSON.parse(JSON.stringify(defaultForm)));
         shopTab="list";
         showMsg("အော်ဒါ "+o.id+" ကို ဖုန်းထဲမှာ သိမ်းပြီးပါပြီ — ဒါပေမဲ့ Supabase သို့ မပို့နိုင်သေးပါ။ Biker တွေ မမြင်ရသေးပါ။ အင်တာနက် စစ်ပြီး စာမျက်နှာ ပြန်ဖွင့်ပါ။",true);
         return;
       }
     }
-    form=JSON.parse(JSON.stringify(defaultForm));
+    setForm(JSON.parse(JSON.stringify(defaultForm)));
     // FIXED (Dec 6, Part 12): prefer DB-side PIN generation
     // (create_order_pin) so the browser never chooses the secret.
     // Falls back to the local crypto PIN if Part 12 is not run yet.
@@ -1340,13 +1351,13 @@ function bind(){
       }
       if(savedCount<made.length){
         made.forEach(function(m){m.unsynced=true;});saveOrders(os);
-        bulkLegs=[];bulkResizeLegs();
+        setBulkLegs([]);bulkResizeLegs();
         shopTab="list";
         showMsg("အစုလိုက် "+batchCode+" ကို ဖုန်းထဲမှာ သိမ်းပြီးပါပြီ — ဒါပေမဲ့ Supabase သို့ ("+savedCount+"/"+made.length+" ခု) သာ ပို့နိုင်ခဲ့သည်။ Biker တွေ အကုန် မမြင်ရသေးပါ။ အင်တာနက် စစ်ပြီး စာမျက်နှာ ပြန်ဖွင့်ပါ။",true);
         render();return;
       }
     }
-    bulkLegs=[];bulkResizeLegs();
+    setBulkLegs([]);bulkResizeLegs();
     shopTab="list";
     showMsg("အစုလိုက် အော်ဒါ "+batchCode+" တင်ပြီးပါပြီ! ("+bulkTier+" ခု · ပို့ခ "+n(totalFee)+" ကျပ် · Biker ကြိုရှင်းမည် "+n(totalPrepay)+" ကျပ်)"+(needCar?" · 🚗 ကားလိုသည်":"")+" — PIN မပါဘူး, ဓာတ်ပုံ သက်သေနဲ့ ပို့မည်");
     addNotif("biker","အစုလိုက် အော်ဒါအသစ်",u.shopName+" · "+batchCode+" ("+bulkTier+" ခု)",made[0].id);
@@ -1405,7 +1416,7 @@ function bind(){
         if(nav==="home"){shopTab="list";render();}
         else if(nav==="orders"){
           if(u.isSuspended){showMsg("သင့်အကောင့်ကို ရပ်ဆိုင်းထားသဖြင့် အော်ဒါတင်၍ မရပါ",true);return;}
-          formAutoGpsDone=false;formGpsNote="";shopTab="form";render();
+          setFormAutoGpsDone(false);setFormGpsNote("");shopTab="form";render();
         }
         else if(nav==="track"){
           var box=document.getElementById("shopTrackBox");
@@ -1424,13 +1435,13 @@ function bind(){
   if(goSub)goSub.onclick=function(){bikerTab="sub";render()};
   // Location: shop live-tracking + biker route view + live-push toggle.
   var ct=document.getElementById("closeTrackMap");
-  if(ct)ct.onclick=function(){if(trackMapInst){try{trackMapInst.remove();}catch(e){}trackMapInst=null;}trackBikerMarker=null;trackMapFor=null;trackOrderId=null;render();};
+  if(ct)ct.onclick=function(){if(trackMapInst){try{trackMapInst.remove();}catch(e){}setTrackMapInst(null);}setTrackBikerMarker(null);setTrackMapFor(null);setTrackOrderId(null);render();};
   var crm=document.getElementById("closeRouteMap");
-  if(crm)crm.onclick=function(){if(routeMapInst){try{routeMapInst.remove();}catch(e){}routeMapInst=null;}routeBikerMarker=null;routeMapFor=null;routeOrderId=null;render();};
+  if(crm)crm.onclick=function(){if(routeMapInst){try{routeMapInst.remove();}catch(e){}setRouteMapInst(null);}setRouteBikerMarker(null);setRouteMapFor(null);setRouteOrderId(null);render();};
   var lt=document.getElementById("liveToggle");
-  if(lt)lt.onclick=function(){livePushPaused=!livePushPaused;manageLivePush();render();};
-  document.querySelectorAll(".bTrackLive").forEach(function(b){b.onclick=function(){trackOrderId=b.getAttribute("data-id");render();};});
-  document.querySelectorAll(".bRoute").forEach(function(b){b.onclick=function(){routeOrderId=b.getAttribute("data-id");render();};});
+  if(lt)lt.onclick=function(){setLivePushPaused(!livePushPaused);manageLivePush();render();};
+  document.querySelectorAll(".bTrackLive").forEach(function(b){b.onclick=function(){setTrackOrderId(b.getAttribute("data-id"));render();};});
+  document.querySelectorAll(".bRoute").forEach(function(b){b.onclick=function(){setRouteOrderId(b.getAttribute("data-id"));render();};});
 
   var submitSubReq=document.getElementById("submitSubReq");
   if(submitSubReq)submitSubReq.onclick=async function(){
@@ -1606,10 +1617,10 @@ function bind(){
     };
   });
   document.querySelectorAll(".bulkPick").forEach(function(el){
-    el.onclick=function(){heroOrderId=el.getAttribute("data-code");render();};
+    el.onclick=function(){setHeroOrderId(el.getAttribute("data-code"));render();};
   });
   document.querySelectorAll(".bBulkExpand").forEach(function(el){
-    el.onclick=function(){var c=el.getAttribute("data-code");adminExpandedBatch=(adminExpandedBatch===c?null:c);render();};
+    el.onclick=function(){var c=el.getAttribute("data-code");setAdminExpandedBatch(adminExpandedBatch===c?null:c);render();};
   });
   var cy=document.getElementById("confirmYes");
   if(cy)cy.onclick=function(){var cb=confirmCb;confirmCb=null;confirmMsg="";render();if(cb)cb();};
@@ -1625,16 +1636,16 @@ function bind(){
     });
   });
   document.querySelectorAll(".heroPick").forEach(function(el){
-    el.onclick=function(){heroOrderId=el.getAttribute("data-id");render();};
+    el.onclick=function(){setHeroOrderId(el.getAttribute("data-id"));render();};
   });
   document.querySelectorAll(".shopHeroPick").forEach(function(el){
-    el.onclick=function(){shopHeroOrderId=el.getAttribute("data-id");render();};
+    el.onclick=function(){setShopHeroOrderId(el.getAttribute("data-id"));render();};
   });
   document.querySelectorAll(".bulkHeroPick").forEach(function(el){
-    el.onclick=function(){shopHeroOrderId=el.getAttribute("data-code");render();};
+    el.onclick=function(){setShopHeroOrderId(el.getAttribute("data-code"));render();};
   });
   document.querySelectorAll(".shopFchip").forEach(function(el){
-    el.onclick=function(){shopOrderFilter=el.getAttribute("data-f");render();};
+    el.onclick=function(){setShopOrderFilter(el.getAttribute("data-f"));render();};
   });
   async function bulkCancelGo(code){
     var os=orders(),legs=os.filter(function(x){return x.batchCode===code&&x.status==="pending";});
@@ -1781,24 +1792,24 @@ function bind(){
   function syncForgotInputs(){
     var elPh=document.getElementById("fpPhone");
     var elEm=document.getElementById("fpEmail");
-    if(elPh)forgotPhone=elPh.value.trim();
-    if(elEm)forgotEmail=elEm.value.trim().toLowerCase();
+    if(elPh)setForgotPhone(elPh.value.trim());
+    if(elEm)setForgotEmail(elEm.value.trim().toLowerCase());
   }
   function resetForgotModalState(){
-    showForgotPass=false;
-    forgotOtpSent="";
-    forgotPhone="";
-    forgotEmail="";
-    forgotOtpInput="";
-    forgotNewPass="";
-    forgotOtpStatus="";
-    forgotOtpSentTo="";
+    setShowForgotPass(false);
+    setForgotOtpSent("");
+    setForgotPhone("");
+    setForgotEmail("");
+    setForgotOtpInput("");
+    setForgotNewPass("");
+    setForgotOtpStatus("");
+    setForgotOtpSentTo("");
   }
   var openForgotPass=document.getElementById("openForgotPass");
   if(openForgotPass)openForgotPass.onclick=function(){
     resetForgotModalState();
-    forgotOtpStatus="";
-    showForgotPass=true;
+    setForgotOtpStatus("");
+    setShowForgotPass(true);
     render();
   };
   var closeForgot=document.getElementById("closeForgot");
@@ -1812,13 +1823,13 @@ function bind(){
     var ph=forgotPhone;
     var em=forgotEmail;
     if(!ph || !em || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){
-      forgotOtpStatus="error";
+      setForgotOtpStatus("error");
       render();
       return;
     }
     if(!sb){ alert("Supabase မချိတ်နိုင်ပါ"); return; }
-    forgotOtpStatus="sending";
-    forgotOtpSentTo=em;
+    setForgotOtpStatus("sending");
+    setForgotOtpSentTo(em);
     render();
     var btn=document.getElementById("fpSendReset");
     // FIXED (M2): look up by email via the security-definer RPC first —
@@ -1833,20 +1844,20 @@ function bind(){
     if(profiles.length===0){ profiles=await findProfileByEmail(em); }
     var match=profiles.find(function(x){ return (x.phone||"")===ph; });
     if(!match){
-      forgotOtpStatus="error";
+      setForgotOtpStatus("error");
       render();
       alert("ဖုန်းနံပါတ်နှင့် Gmail ကိုက်ညီသော အကောင့် မတွေ့ပါ");
       return;
     }
     var res=await sb.auth.resetPasswordForEmail(em, { redirectTo: authRedirectUrl() });
     if(res.error){
-      forgotOtpStatus="error";
+      setForgotOtpStatus("error");
       render();
       alert(authErrText(res.error));
       return;
     }
-    forgotOtpStatus="sent";
-    forgotOtpSentTo=em;
+    setForgotOtpStatus("sent");
+    setForgotOtpSentTo(em);
     render();
     if(btn){}
   };
@@ -1857,13 +1868,13 @@ function bind(){
       showMsg("တကယ့်အကောင့်ဖြင့် ဝင်ထားမှ စကားဝှက် ပြောင်းလို့ရပါသည်။ Demo အကောင့်မှာ မရပါ။", true);
       return;
     }
-    showChangePass=true;
+    setShowChangePass(true);
     render();
   };
   var closeChangePass=document.getElementById("closeChangePass");
-  if(closeChangePass)closeChangePass.onclick=function(){showChangePass=false;render();};
+  if(closeChangePass)closeChangePass.onclick=function(){setShowChangePass(false);render();};
   var changePassBackdrop=document.getElementById("changePassBackdrop");
-  if(changePassBackdrop)changePassBackdrop.onclick=function(e){if(e.target===changePassBackdrop){showChangePass=false;render();}};
+  if(changePassBackdrop)changePassBackdrop.onclick=function(e){if(e.target===changePassBackdrop){setShowChangePass(false);render();}};
   var cpSave=document.getElementById("cpSave");
   if(cpSave)cpSave.onclick=async function(){
     var oldp=(document.getElementById("cpOld").value||"");
@@ -1880,7 +1891,7 @@ function bind(){
     if(up.error){ showMsg(authErrText(up.error),true); return; }
     var me=cur();
     if(me) await clearStoredPassword(me.id);
-    showChangePass=false;
+    setShowChangePass(false);
     showMsg("စကားဝှက် ပြောင်းပြီးပါပြီ။ Database ထဲမှာ မသိမ်းပါ။");
   };
 
@@ -1898,13 +1909,13 @@ function bind(){
       rpSave.disabled=false;rpSave.textContent="\u101e\u1010\u103a\u1019\u103e\u1010\u103a\u1019\u100a\u103a";
     }
     if(up.error){if(up.error.message==="__timeout__"){alert("\u101c\u102d\u102f\u1004\u103a\u1038 \u1014\u103e\u1031\u1038\u1014\u1031\u101c\u102d\u102f\u1037 \u1019\u101e\u102d\u1019\u103a\u1038\u1014\u102d\u102f\u1004\u103a\u101e\u1031\u1038\u1015\u102b \u2014 WiFi/Data \u1005\u1005\u103a\u1015\u103c\u102e\u1038 \u1015\u103c\u1014\u103a\u1014\u103e\u102d\u1015\u103a\u1015\u102b");showMsg("\u101c\u102d\u102f\u1004\u103a\u1038 \u1014\u103e\u1031\u1038\u1014\u1031\u101c\u102d\u102f\u1037 \u1019\u101e\u102d\u1019\u103a\u1038\u1014\u102d\u102f\u1004\u103a\u101e\u1031\u1038\u1015\u102b \u2014 WiFi/Data \u1005\u1005\u103a\u1015\u103c\u102e\u1038 \u1015\u103c\u1014\u103a\u1014\u103e\u102d\u1015\u103a\u1015\u102b",true);return;}alert(authErrText(up.error));showMsg(authErrText(up.error),true);return;}
-    recoveryMode=false;
+    setRecoveryMode(false);
     try{
       if(window.history && window.history.replaceState){
         window.history.replaceState(null, "", window.location.pathname+window.location.search);
       }
     }catch(e){}
-    hasAuthSession=true;
+    setHasAuthSession(true);
     showMsg("စကားဝှက် အသစ် သတ်မှတ်ပြီးပါပြီ။");
     try{
     var sessionRes=await sb.auth.getSession();
@@ -2110,9 +2121,10 @@ function bind(){
   });
 }
 
-var __booted=false;
-function __boot(){
+export var __booted=false;
+export function __boot(){
   if(__booted)return;__booted=true;
+  seed();
   render();
   initRealtime();
   initRetryWatch();

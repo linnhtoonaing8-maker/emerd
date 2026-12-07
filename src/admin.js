@@ -11,6 +11,7 @@ import { adminTab, bikerFilter, bikerSearch, isErr, msg, pagerHtml, pgPage, pgSl
 
 export var adminLiveMapInst=null,adminLiveMarkers={};
 export var adminExpandedBatch=null;
+export function setAdminExpandedBatch(v){ adminExpandedBatch = v; }
 export function adminLiveOrders(){
   return orders().filter(function(o){
     return (o.status==="accepted"||o.status==="arrived_shop"||o.status==="picked_up") && o.bikerId;
