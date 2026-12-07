@@ -6,6 +6,8 @@
 
 
 
+import { sl, escapeHtml, n, fmtDate, compressImage, renderPhotoStrip, matchSearch } from './utils.js';
+
 var msg="",isErr=false,showNotif=false,showTerms=false,showRateCard=false,rateCardTab="same",rateCardOrigin="လှိုင်သာယာ",shopTab="list",bikerTab="available",adminTab="orders";
 var authMode="login";
 var shopSearch="",bikerSearch="";
@@ -82,10 +84,6 @@ function randSuffix(){ return (Math.random().toString(36)+"0000").slice(2,6); }
 
 
 
-function sl(s){return{pending:"စောင့်ဆိုင်းဆဲ",accepted:"လက်ခံပြီး",arrived_shop:"ဆိုင်ရောက်",picked_up:"ပစ္စည်းယူပြီး",delivered:"ပို့ပြီး",returned:"ပစ္စည်းပြန်အမ်းပြီး",cancelled:"ပယ်ဖျက်ပြီး"}[s]||s}
-// FIXED (XSS): escape every user-controlled value before it is put into innerHTML.
-function escapeHtml(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
-// FIXED (KYC): upload a KYC photo to the private 'kyc' Storage bucket and return only the storage path.
 // Never store a base64 data URL in localStorage or in the users table.
 async function uploadKycPhoto(file, userId, kind){
   if(!file||!sb) throw new Error("KYC Storage မချိတ်ရသေးပါ");
@@ -167,32 +165,8 @@ async function resolveProofPhotos(){
     })(imgs[i]);
   }
 }
-function n(x){return Number(x).toLocaleString()}
-function showMsg(m,err){msg=m;isErr=!!err;window.__lastEmerdMsg=msg;window.__lastEmerdErr=isErr;render();setTimeout(()=>{const el=document.querySelector(".msg,.alert,.err,.toast,[id*=msg]");if(el)el.scrollIntoView({behavior:"smooth",block:"center"});else window.scrollTo({top:0,behavior:"smooth"});},50);setTimeout(function(){msg="";isErr=false;render()},3500)}
 
-function fmtDate(ts){if(!ts)return"-";var d=new Date(ts);return d.toLocaleDateString("en-GB")}
-// Wallet removed: the available-balance helper is deleted — shop side is direct cash only.
 
-function compressImage(file,maxDim,quality,cb){
-  var reader=new FileReader();
-  reader.onload=function(ev){
-    var img=new Image();
-    img.onload=function(){
-      var w=img.width,h=img.height;
-      if(w>maxDim||h>maxDim){
-        if(w>h){h=Math.round(h*(maxDim/w));w=maxDim;}
-        else{w=Math.round(w*(maxDim/h));h=maxDim;}
-      }
-      var canvas=document.createElement("canvas");
-      canvas.width=w;canvas.height=h;
-      var ctx=canvas.getContext("2d");
-      ctx.drawImage(img,0,0,w,h);
-      cb(canvas.toDataURL("image/jpeg",quality));
-    };
-    img.src=ev.target.result;
-  };
-  reader.readAsDataURL(file);
-}
 
 async function applyOrderStatus(oid,ns,photoDataUrl,extra){
   var u=cur(),os=orders(),o=os.find(function(x){return x.id===oid});
@@ -271,24 +245,6 @@ async function applyOrderStatus(oid,ns,photoDataUrl,extra){
   return true;
 }
 
-function renderPhotoStrip(o){
-  if(!o.pickupPhoto&&!o.deliveryPhoto&&!o.pickupPhotoPath&&!o.deliveryPhotoPath)return "";
-  var h='<div class="proof-strip">';
-  // FIXED (M8): a Storage path is rendered with data-path and resolved to
-  // a signed URL by resolveProofPhotos() after render (KYC pattern). The
-  // 1px transparent src avoids a broken-image icon if the signed URL
-  // cannot be made yet (storage policy SQL not run). Old local base64
-  // photos still render directly.
-  var px="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
-  function proofImg(path, photo, label, alt){
-    if(path) return '<div class="proof-item"><img class="proof-thumb vphoto proof-photo" data-path="'+escapeHtml(path)+'" src="'+px+'" alt="'+alt+'"><div>'+label+'</div></div>';
-    if(photo) return '<div class="proof-item"><img class="proof-thumb vphoto" data-src="'+photo+'" src="'+photo+'" alt="'+alt+'"><div>'+label+'</div></div>';
-    return "";
-  }
-  h+=proofImg(o.pickupPhotoPath,o.pickupPhoto,"📦 ပစ္စည်းယူပုံ","Pickup");
-  h+=proofImg(o.deliveryPhotoPath,o.deliveryPhoto,"✅ ပို့ပြီးပုံ","Delivered");
-  return h+'</div>';
-}
 
 function renderKycPhotos(x){
   if(!x.nrcPhotoPath&&!x.selfiePhotoPath&&!x.nrcBackPhotoPath&&!x.holdNrcPhotoPath&&!x.nrcPhoto&&!x.selfiePhoto&&!x.nrcBackPhoto&&!x.holdNrcPhoto)return '<p style="font-size:11px;color:#9ca3af;margin-top:6px">KYC ဓာတ်ပုံ မရှိသေးပါ</p>';
@@ -647,22 +603,6 @@ function rRateCardModal(){
 
 
 
-function matchSearch(obj,q){
-  if(!q)return true;
-  var s=q.toLowerCase();
-  var hay=[
-    obj.codeId||"",
-    obj.id||"",
-    obj.shopName||"",
-    obj.name||"",
-    obj.phone||"",
-    obj.email||"",
-    obj.nrc||"",
-    obj.address||"",
-    obj.vehicle||""
-  ].join(" ").toLowerCase();
-  return hay.indexOf(s)!==-1;
-}
 
 // Pagination (style A, numbered pages): 10 rows per page.
 function pgCount(total){return Math.max(1,Math.ceil(total/PAGE_SIZE));}
