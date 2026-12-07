@@ -1946,6 +1946,8 @@ function bind(){
     var up;
     try{
       up=await Promise.race([sb.auth.updateUser({ password: np }),new Promise(function(res){setTimeout(function(){res({error:{message:"__timeout__"}});},20000);})]);
+    }catch(e){
+      up={error:e};
     }finally{
       rpSave.disabled=false;rpSave.textContent="\u101e\u1010\u103a\u1019\u103e\u1010\u103a\u1019\u100a\u103a";
     }
