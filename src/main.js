@@ -10,12 +10,13 @@ import { sl, escapeHtml, n, fmtDate, compressImage, renderPhotoStrip, matchSearc
 
 export function showMsg(m,err){msg=m;isErr=!!err;window.__lastEmerdMsg=msg;window.__lastEmerdErr=isErr;render();setTimeout(()=>{const el=document.querySelector(".msg,.alert,.err,.toast,[id*=msg]");if(el)el.scrollIntoView({behavior:"smooth",block:"center"});else window.scrollTo({top:0,behavior:"smooth"});},50);setTimeout(function(){msg="";isErr=false;render()},3500)}
 
-var msg="",isErr=false,showNotif=false,showTerms=false,showRateCard=false,rateCardTab="same",rateCardOrigin="လှိုင်သာယာ",shopTab="list",bikerTab="available",adminTab="orders";
+var msg="",isErr=false,showNotif=false,showTerms=false,showRateCard=false,rateCardTab="same",rateCardOrigin="လှိုင်သာယာ",shopTab="list",bikerTab="available";
+export var adminTab="orders";
 var authMode="login";
 var shopSearch="",bikerSearch="";
 var pgOrders=1,pgShops=1,pgBikers=1;
 var shopFilter="all",bikerFilter="all";
-var detailUserId=null;
+export var detailUserId=null;
 
 
 // FIXED (M1): OTP resend-cooldown state must live at module scope. It used
@@ -34,8 +35,8 @@ function withCooldown(fn, ms){
     return fn.apply(self, args);
   };
 }
-var proofModal=null;
-var viewPhotoUrl=null;
+export var proofModal=null;
+export var viewPhotoUrl=null;
 // FIXED (photo viewer): signed URLs used to live only on the img elements
 // (data-src, set asynchronously after each render). A tap in the gap
 // between a re-render and the async resolve read an empty data-src, so no
@@ -389,7 +390,7 @@ function rModals(){
   return h;
 }
 
-function render(){
+export function render(){
   var u=cur();
   var app=document.getElementById("app");
   document.body.className = u ? ("theme-" + u.role) : "";

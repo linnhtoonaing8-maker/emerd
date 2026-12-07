@@ -1,12 +1,21 @@
 // EmerD db — Supabase client, data access, sync, realtime and
-// the local store (localStorage wrappers + accessors). Step 5, extraction 4.
-// Loaded after pricing.js and before app.js. Only the client
-// init runs at load; everything else runs when called.
+// the local store (localStorage wrappers + accessors). Step 5, extraction 4;
+// Vite Step 3c: ES module. Only the client init runs at load;
+// everything else runs when called.
 
-var sb = null;
-var hasAuthSession = false;
-var recoveryMode = false;
-var showChangePass = false;
+import { SUPABASE_URL, SUPABASE_KEY, USER_COLS, SEED } from './config.js';
+import { render, showMsg, adminTab, detailUserId, proofModal, viewPhotoUrl } from './main.js';
+import { showForgotPass, setShowForgotPass } from './auth.js';
+import { updateAdminLiveMap } from './admin.js';
+import { updateTrackMarker, routeOrderId, trackOrderId } from './map.js';
+
+export var sb = null;
+export var hasAuthSession = false;
+export var recoveryMode = false;
+export var showChangePass = false;
+export function setHasAuthSession(v){ hasAuthSession = v; }
+export function setRecoveryMode(v){ recoveryMode = v; }
+export function setShowChangePass(v){ showChangePass = v; }
 try{
   if(window.supabase && window.supabase.createClient){
     sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -16,7 +25,7 @@ try{
       hasAuthSession = !!(session && session.user);
       if(event==="PASSWORD_RECOVERY"){
         recoveryMode = true;
-        showForgotPass = false;
+        setShowForgotPass(false);
         showChangePass = false;
         render();
       }
@@ -25,7 +34,7 @@ try{
   }
 }catch(e){ console.log("Supabase init error", e); }
 // Supabase helpers
-async function sbUsers(){
+export async function sbUsers(){
   var r = await sb.from("users").select(USER_COLS);
   return r.data || [];
 }
@@ -34,7 +43,7 @@ async function sbUsers(){
 // columns, then with only the non-sensitive columns. Never throws —
 // returns true when the row was saved, false otherwise (and shows a
 // brief message on total failure).
-async function sbSaveUser(u){
+export async function sbSaveUser(u){
   if(!sb) return false;
   var row = {
     id: u.id, code_id: u.codeId, name: u.name, phone: u.phone,
@@ -85,7 +94,7 @@ async function sbSaveUser(u){
     return true;
   }catch(e){ showMsg("Profile သိမ်းရာတွင် အမှားရှိနေသည်", true); return false; }
 }
-async function sbOrders(){
+export async function sbOrders(){
   var r = await sb.from("orders").select("*").order("created_at",{ascending:false});
   return (r.data||[]).map(function(o){
     return {
@@ -103,7 +112,7 @@ async function sbOrders(){
 // pattern as sbSaveUser: if the new columns do not exist yet (SQL not
 // run), retry with the old column set. Returns true only if the row
 // actually reached Supabase.
-async function sbSaveOrder(o){
+export async function sbSaveOrder(o){
   if(!sb) return false;
   var row = {
     id:o.id, shop_id:o.shopId, shop_code_id:o.shopCodeId||null, shop_name:o.shopName,
@@ -149,14 +158,14 @@ async function sbSaveOrder(o){
 // as sbSaveOrder; returns true only if the row reached Supabase. If
 // the tables do not exist yet (Part 3A not run), the upsert fails and
 // the caller keeps the local copy and warns instead of pretending.
-function mapDisputeRow(d){
+export function mapDisputeRow(d){
   return {
     id:d.id, orderId:d.order_id||"", byId:d.by_id||"", byName:d.by_name||"",
     byRole:d.by_role||"", message:d.message||"", status:d.status||"open",
     createdAt:d.created_at||new Date().toISOString()
   };
 }
-async function sbSaveDispute(d){
+export async function sbSaveDispute(d){
   if(!sb) return false;
   try{
     var res = await sb.from("disputes").upsert({
@@ -166,7 +175,7 @@ async function sbSaveDispute(d){
     return !(res && res.error);
   }catch(e){ return false; }
 }
-function mapSubReqRow(r){
+export function mapSubReqRow(r){
   return {
     id:r.id, bikerId:r.biker_id||"", bikerName:r.biker_name||"",
     codeId:r.code_id||"", amount:Number(r.amount)||0, last4:r.last4||"",
@@ -174,7 +183,7 @@ function mapSubReqRow(r){
     createdAt:r.created_at||new Date().toISOString()
   };
 }
-async function sbSaveSubReq(r){
+export async function sbSaveSubReq(r){
   if(!sb) return false;
   try{
     var res = await sb.from("subscription_requests").upsert({
@@ -185,8 +194,8 @@ async function sbSaveSubReq(r){
     return !(res && res.error);
   }catch(e){ return false; }
 }
-var rtChannel = null;
-function mapOrderRow(o){
+export var rtChannel = null;
+export function mapOrderRow(o){
   return {
     id:o.id, shopId:o.shop_id, shopCodeId:o.shop_code_id||"", shopName:o.shop_name,
     bikerId:o.biker_id||"", bikerCodeId:o.biker_code_id||"", bikerName:o.biker_name||"",
@@ -212,7 +221,7 @@ function mapOrderRow(o){
 // columns existed carries NULLs that must not wipe the local pins/phone).
 // A remote row exists, so the order reached Supabase — clear any unsynced
 // flag set when creation failed to push (M7).
-function mergeOrderRow(lo, so){
+export function mergeOrderRow(lo, so){
   var m = Object.assign({}, lo, so);
   if(m.puLat==null&&lo.puLat!=null)m.puLat=lo.puLat;
   if(m.puLng==null&&lo.puLng!=null)m.puLng=lo.puLng;
@@ -233,7 +242,7 @@ function mergeOrderRow(lo, so){
   delete m.unsynced;
   return m;
 }
-async function syncOrdersFromSupabase(){
+export async function syncOrdersFromSupabase(){
   if(!sb)return;
   try{
     var r = await sb.from("orders").select("*").order("created_at",{ascending:false});
@@ -259,7 +268,7 @@ async function syncOrdersFromSupabase(){
 // Supabase after login, merged remote-wins over the local cache (same
 // pattern as syncOrdersFromSupabase). Local-only rows are kept, and a
 // row that reached Supabase clears any unsynced flag.
-async function syncDisputesFromSupabase(){
+export async function syncDisputesFromSupabase(){
   if(!sb)return;
   try{
     var r = await sb.from("disputes").select("*").order("created_at",{ascending:false});
@@ -280,7 +289,7 @@ async function syncDisputesFromSupabase(){
     }
   }catch(e){ console.log("Sync disputes err", e); }
 }
-async function syncSubReqsFromSupabase(){
+export async function syncSubReqsFromSupabase(){
   if(!sb)return;
   try{
     var r = await sb.from("subscription_requests").select("*").order("created_at",{ascending:false});
@@ -307,7 +316,7 @@ async function syncSubReqsFromSupabase(){
 // the normal save helpers. Called at the end of syncOrdersFromSupabase
 // and once after login. A retry that still fails stays flagged and
 // silent — no error spam.
-async function retryUnsyncedOrders(){
+export async function retryUnsyncedOrders(){
   if(!sb) return;
   var os=orders(), changed=false;
   for(var i=0;i<os.length;i++){
@@ -332,7 +341,7 @@ async function retryUnsyncedOrders(){
 // retry only ran on login/sync, so a failed push sat flagged until the
 // next login. Now: re-push every 60s while online, and sync once
 // immediately when the browser reports the connection back.
-function initRetryWatch(){
+export function initRetryWatch(){
   if(window.__emerdRetryWatch) return;
   window.__emerdRetryWatch = true;
   setInterval(function(){
@@ -343,7 +352,7 @@ function initRetryWatch(){
     syncOrdersFromSupabase();
   });
 }
-function mapUserRow(u){
+export function mapUserRow(u){
   return {
     id: u.id, codeId: u.code_id || "", name: u.name || "", phone: u.phone || "",
     email: u.email || "", role: u.role || "shop",
@@ -360,7 +369,7 @@ function mapUserRow(u){
     rating: Number(u.rating) || 5.0, adminNote: u.admin_note || ""
   };
 }
-function adoptRow(row){
+export function adoptRow(row){
   var u = mapUserRow(row);
   delete u.password;
   var usLocal = users();
@@ -374,13 +383,13 @@ function adoptRow(row){
   setCur(u);
   render();
 }
-async function findProfileByEmail(email){
+export async function findProfileByEmail(email){
   var want = (email||"").trim().toLowerCase();
   if(!want || !sb) return [];
   var r = await sb.from("users").select(USER_COLS);
   return (r.data||[]).filter(function(x){ return (x.email||"").trim().toLowerCase()===want; });
 }
-async function syncUsersFromSupabase(){
+export async function syncUsersFromSupabase(){
   if(!sb)return;
   try{
     var r = await sb.from("users").select(USER_COLS);
@@ -415,7 +424,7 @@ async function syncUsersFromSupabase(){
     }
   }catch(e){ console.log("Sync users err", e); }
 }
-async function syncNotifsFromSupabase(){
+export async function syncNotifsFromSupabase(){
   if(!sb)return;
   try{
     var r = await sb.from("notifications").select("*").order("created_at",{ascending:false}).limit(50);
@@ -430,7 +439,7 @@ async function syncNotifsFromSupabase(){
     }
   }catch(e){ console.log("Sync notifs err", e); }
 }
-function initRealtime(){
+export function initRealtime(){
   if(!sb || rtChannel)return;
   try{
     rtChannel = sb.channel("emerd-live-channel")
@@ -495,24 +504,24 @@ function initRealtime(){
       .subscribe();
   }catch(e){ console.log("Realtime subscribe error", e); }
 }
-var MEM={};
-function getStore(k){try{var v=window.localStorage.getItem(k);if(v!==null)return v;}catch(e){}return MEM.hasOwnProperty(k)?MEM[k]:null;}
-function setStore(k,v){MEM[k]=v;try{window.localStorage.setItem(k,v);}catch(e){}}
-function delStore(k){delete MEM[k];try{window.localStorage.removeItem(k);}catch(e){}}
+export var MEM={};
+export function getStore(k){try{var v=window.localStorage.getItem(k);if(v!==null)return v;}catch(e){}return MEM.hasOwnProperty(k)?MEM[k]:null;}
+export function setStore(k,v){MEM[k]=v;try{window.localStorage.setItem(k,v);}catch(e){}}
+export function delStore(k){delete MEM[k];try{window.localStorage.removeItem(k);}catch(e){}}
 // FIXED: Demo/seed accounts removed. No plain-text demo users, passwords, NRC or phones in this file.
 // Real users are created only through Supabase Auth. seed() below seeds empty arrays.
-function loadLS(k,f){try{var v=getStore(k);return v?JSON.parse(v):f}catch(e){return f}}
-var __saveWarnAt=0;
+export function loadLS(k,f){try{var v=getStore(k);return v?JSON.parse(v):f}catch(e){return f}}
+export var __saveWarnAt=0;
 // FIXED (M8): S() used to swallow storage failures silently — a few proof
 // photos could fill the ~5 MB localStorage quota and the status change
 // would silently fail to persist. Now it returns success and warns the
 // user (throttled to once per 10s) instead of failing quietly.
-function S(k,d){try{setStore(k,JSON.stringify(d));return true;}catch(e){console.log("EmerD save failed:",k,e);var now=Date.now();if(now-__saveWarnAt>10000){__saveWarnAt=now;showMsg("⚠️ ဖုန်းထဲမှာ မသိမ်းနိုင်ပါ (memory ပြည့်နေနိုင်သည်)",true);}return false;}}
-function disputes(){return loadLS("yd6_disp",[])}
-function saveDisputes(d){S("yd6_disp",d)}
-function notifs(){return loadLS("yd6_n",[])}
-function saveNotifs(n){S("yd6_n",n)}
-function addNotif(role, title, body, orderId){
+export function S(k,d){try{setStore(k,JSON.stringify(d));return true;}catch(e){console.log("EmerD save failed:",k,e);var now=Date.now();if(now-__saveWarnAt>10000){__saveWarnAt=now;showMsg("⚠️ ဖုန်းထဲမှာ မသိမ်းနိုင်ပါ (memory ပြည့်နေနိုင်သည်)",true);}return false;}}
+export function disputes(){return loadLS("yd6_disp",[])}
+export function saveDisputes(d){S("yd6_disp",d)}
+export function notifs(){return loadLS("yd6_n",[])}
+export function saveNotifs(n){S("yd6_n",n)}
+export function addNotif(role, title, body, orderId){
   var nid="N"+Date.now();
   var ns=notifs();
   ns.unshift({id:nid,role:role,title:title,body:body,orderId:orderId||"",read:false,createdAt:new Date().toISOString()});
@@ -530,17 +539,17 @@ function addNotif(role, title, body, orderId){
     try{new Notification(title,{body:body});}catch(e){}
   }
 }
-function unreadCount(role){
+export function unreadCount(role){
   return notifs().filter(function(n){return n.role===role && !n.read}).length;
 }
-function subReqs(){return loadLS("yd6_sr",[])}
-function saveSubReqs(r){S("yd6_sr",r)}
-function seed(){if(!getStore("yd6_u"))S("yd6_u",SEED);if(!getStore("yd6_o"))S("yd6_o",[]);if(!getStore("yd6_t"))S("yd6_t",[]);if(!getStore("yd6_sr"))S("yd6_sr",[])}
-function users(){seed();return loadLS("yd6_u",SEED)}
-function saveUsers(u){S("yd6_u",u)}
-function orders(){seed();return loadLS("yd6_o",[])}
-function saveOrders(o){S("yd6_o",o)}
+export function subReqs(){return loadLS("yd6_sr",[])}
+export function saveSubReqs(r){S("yd6_sr",r)}
+export function seed(){if(!getStore("yd6_u"))S("yd6_u",SEED);if(!getStore("yd6_o"))S("yd6_o",[]);if(!getStore("yd6_t"))S("yd6_t",[]);if(!getStore("yd6_sr"))S("yd6_sr",[])}
+export function users(){seed();return loadLS("yd6_u",SEED)}
+export function saveUsers(u){S("yd6_u",u)}
+export function orders(){seed();return loadLS("yd6_o",[])}
+export function saveOrders(o){S("yd6_o",o)}
 // Wallet removed: the transaction helpers are deleted — every
 // transaction type belonged to the wallet system.
-function cur(){var r=getStore("yd6_c");if(!r)return null;try{var id=JSON.parse(r).id;return users().find(function(u){return u.id===id})||null}catch(e){return null}}
-function setCur(u){if(u)setStore("yd6_c",JSON.stringify({id:u.id}));else delStore("yd6_c")}
+export function cur(){var r=getStore("yd6_c");if(!r)return null;try{var id=JSON.parse(r).id;return users().find(function(u){return u.id===id})||null}catch(e){return null}}
+export function setCur(u){if(u)setStore("yd6_c",JSON.stringify({id:u.id}));else delStore("yd6_c")}

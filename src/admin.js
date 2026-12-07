@@ -27,7 +27,7 @@ function initAdminLiveMap(){
   updateAdminLiveMap(true);
   setTimeout(function(){if(adminLiveMapInst)adminLiveMapInst.invalidateSize()},200);
 }
-function updateAdminLiveMap(fit){
+export function updateAdminLiveMap(fit){
   var act=adminLiveOrders();
   var list=document.getElementById("adminLiveList");
   if(list){

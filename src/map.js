@@ -5,7 +5,8 @@
 // when called.
 
 var mapInst=null,puMarker=null,doMarker=null,routeLine=null;
-var trackOrderId=null,routeOrderId=null;
+export var trackOrderId=null;
+export var routeOrderId=null;
 var trackMapInst=null,trackBikerMarker=null,trackMapFor=null,trackRouteLine=null;
 var routeMapInst=null,routeBikerMarker=null,routeMapFor=null,routeLine2=null;
 var publicTrackData=null, publicTrackFetching=false, publicTrackTimer=null;
@@ -190,7 +191,7 @@ function initTrackMap(){
   updateTrackMarker(o);
   setTimeout(function(){if(trackMapInst)trackMapInst.invalidateSize()},200);
 }
-function updateTrackMarker(o){
+export function updateTrackMarker(o){
   var age=document.getElementById("trackLiveAge");
   if(age)age.textContent=liveAgeText(o.bikerLocAt)||(o.bikerLat!=null?"":"Biker တည်နေရာ မရသေးပါ — Biker app ဖွင့်ထားပြီး ပို့ဆောင်နေချိန်မှ ပေါ်မည်");
   var lbl=document.getElementById("trackLiveLabel");

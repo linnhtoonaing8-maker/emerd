@@ -28,7 +28,8 @@ async function clearStoredPassword(id){
   }catch(e){}
 }
 var otpSending=false, otpCooldownSec=0, otpCooldownTimer=null;
-var showForgotPass=false;
+export var showForgotPass=false;
+export function setShowForgotPass(v){ showForgotPass = v; }
 var forgotOtpSent="";
 var forgotPhone="";
 var forgotEmail="";
