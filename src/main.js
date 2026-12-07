@@ -8,6 +8,8 @@
 
 import { sl, escapeHtml, n, fmtDate, compressImage, renderPhotoStrip, matchSearch } from './utils.js';
 
+export function showMsg(m,err){msg=m;isErr=!!err;window.__lastEmerdMsg=msg;window.__lastEmerdErr=isErr;render();setTimeout(()=>{const el=document.querySelector(".msg,.alert,.err,.toast,[id*=msg]");if(el)el.scrollIntoView({behavior:"smooth",block:"center"});else window.scrollTo({top:0,behavior:"smooth"});},50);setTimeout(function(){msg="";isErr=false;render()},3500)}
+
 var msg="",isErr=false,showNotif=false,showTerms=false,showRateCard=false,rateCardTab="same",rateCardOrigin="လှိုင်သာယာ",shopTab="list",bikerTab="available",adminTab="orders";
 var authMode="login";
 var shopSearch="",bikerSearch="";
@@ -84,6 +86,7 @@ function randSuffix(){ return (Math.random().toString(36)+"0000").slice(2,6); }
 
 
 
+// FIXED (KYC): upload a KYC photo to the private 'kyc' Storage bucket and return only the storage path.
 // Never store a base64 data URL in localStorage or in the users table.
 async function uploadKycPhoto(file, userId, kind){
   if(!file||!sb) throw new Error("KYC Storage မချိတ်ရသေးပါ");

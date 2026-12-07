@@ -7,10 +7,8 @@ export function sl(s){return{pending:"စောင့်ဆိုင်းဆဲ
 // FIXED (XSS): escape every user-controlled value before it is put into innerHTML.
 
 export function escapeHtml(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
-// FIXED (KYC): upload a KYC photo to the private 'kyc' Storage bucket and return only the storage path.
 
 export function n(x){return Number(x).toLocaleString()}
-function showMsg(m,err){msg=m;isErr=!!err;window.__lastEmerdMsg=msg;window.__lastEmerdErr=isErr;render();setTimeout(()=>{const el=document.querySelector(".msg,.alert,.err,.toast,[id*=msg]");if(el)el.scrollIntoView({behavior:"smooth",block:"center"});else window.scrollTo({top:0,behavior:"smooth"});},50);setTimeout(function(){msg="";isErr=false;render()},3500)}
 
 export function fmtDate(ts){if(!ts)return"-";var d=new Date(ts);return d.toLocaleDateString("en-GB")}
 // Wallet removed: the available-balance helper is deleted — shop side is direct cash only.
