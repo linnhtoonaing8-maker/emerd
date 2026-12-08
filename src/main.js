@@ -16,7 +16,7 @@ import { sl, escapeHtml, n, fmtDate, compressImage } from './utils.js';
 import { addNotif, adoptRow, cur, disputes, findProfileByEmail, hasAuthSession, initRealtime, initRetryWatch, notifs, orders, recoveryMode, retryUnsyncedOrders, saveDisputes, saveNotifs, saveOrders, saveSubReqs, saveUsers, sb, sbSaveDispute, sbSaveOrder, sbSaveSubReq, sbSaveUser, seed, setCur, setHasAuthSession, setRecoveryMode, setShowChangePass, showChangePass, subReqs, syncDisputesFromSupabase, syncNotifsFromSupabase, syncOrdersFromSupabase, syncSubReqsFromSupabase, syncUsersFromSupabase, unreadCount, users } from './db.js';
 import { authErrText, authRedirectUrl, clearStoredPassword, forgotEmail, forgotPhone, otpCooldownSec, otpCooldownTimer, otpSending, rChangePassModal, rForgotModal, rLogin, rRecoveryModal, rRegister, reg, restoreAuthSession, showForgotPass, setShowForgotPass, setOtpSending, setOtpCooldownSec, setOtpCooldownTimer, setForgotOtpSent, setForgotPhone, setForgotEmail, setForgotOtpInput, setForgotNewPass, setForgotOtpStatus, setForgotOtpSentTo, setReg } from './auth.js';
 import { bulkCollectInfo, bulkDateISO, bulkLegs, bulkResizeLegs, bulkTier, defaultForm, form, rShop, setFormAutoGpsDone, setFormGpsNote, setBulkTier, setBulkOrigin, setForm, setBulkLegs, setHeroOrderId, setShopHeroOrderId, setShopOrderFilter } from './shop.js';
-import { canAcceptOrder, cancelRate, genPin, isSubActive, livePushPaused, manageLivePush, orderPins, pinMode, rBiker, saveOrderPin, setBikerAvailChip, setBikerAvailTw, subLabel, syncOrderPins, trialUntil, verifyDeliveryPin, setPinMode, setLivePushPaused } from './biker.js';
+import { activeBikerOrders, canAcceptOrder, cancelRate, genPin, isSubActive, livePushPaused, manageLivePush, orderPins, pinMode, rBiker, saveOrderPin, setBikerAvailChip, setBikerAvailTw, subLabel, syncOrderPins, trialUntil, verifyDeliveryPin, setPinMode, setLivePushPaused } from './biker.js';
 import { adminExpandedBatch, initAdminLiveMap, rAdmin, setAdminExpandedBatch } from './admin.js';
 import { doMarker, initMap, initPublicTrackMap, initRouteMap, initTrackMap, mapInst, puMarker, publicTrackData, publicTrackFetching, publicTrackTimer, routeLine, routeMapInst, routeOrderId, trackMapInst, trackOrderId, setTrackMapInst, setTrackBikerMarker, setTrackMapFor, setTrackOrderId, setRouteMapInst, setRouteBikerMarker, setRouteMapFor, setRouteOrderId, setPublicTrackData, setPublicTrackFetching, setPublicTrackTimer } from './map.js';
 import { initPush, resetPushBanner } from './push.js';
@@ -1506,6 +1506,12 @@ export function bind(){
       if(!u.isVerified){showMsg("Admin မှ Verify မလုပ်ရသေးပါ",true);return}
       if(!isSubActive(u)){showMsg("Subscription သက်တမ်းကုန်နေပါသည်။ Subscription တွင် သက်တမ်းတိုးပါ",true);return}
       if(!canAcceptOrder(u)){showMsg("Cancel Rate 20% ကျော်နေပါသည်။ အော်ဒါ လက်ခံခွင့် ယာယီ ရပ်ဆိုင်းထားပါသည်",true);return}
+      // One active order (2026-12-08): a biker with a job still in
+      // progress (accepted / arrived_shop / picked_up) cannot accept
+      // another. The server claim_order() enforces the same rule;
+      // this client check shows the specific reason instead of the
+      // generic "already taken" message.
+      if(activeBikerOrders().length>0){showMsg("ပို့နေဆဲ အော်ဒါ ရှိသေးတယ် — အဲဒါ ပြီးမှ နောက်တစ်ခု လက်ခံနိုင်မယ်",true);return}
       var os=orders(),o=os.find(function(x){return x.id===oid});
       if(!o||o.status!=="pending"){
         showMsg("ဒီအော်ဒါကို တခြားသူ လက်ခံပြီးပါပြီ",true);
@@ -1613,6 +1619,11 @@ export function bind(){
       if(!u.isVerified){showMsg("Admin မှ Verify မလုပ်ရသေးပါ",true);render();return;}
       if(!isSubActive(u)){showMsg("Subscription သက်တမ်းကုန်နေပါသည်။ Subscription တွင် သက်တမ်းတိုးပါ",true);render();return;}
       if(!canAcceptOrder(u)){showMsg("Cancel Rate 20% ကျော်နေပါသည်။ အော်ဒါ လက်ခံခွင့် ယာယီ ရပ်ဆိုင်းထားပါသည်",true);render();return;}
+      // One active order (2026-12-08): same rule as the same-day
+      // accept — a bulk batch counts as one active job, so a biker
+      // with any job in progress cannot take a batch. Checked here
+      // (before the confirm dialog) and enforced by claim_batch().
+      if(activeBikerOrders().length>0){showMsg("ပို့နေဆဲ အော်ဒါ ရှိသေးတယ် — အဲဒါ ပြီးမှ နောက်တစ်ခု လက်ခံနိုင်မယ်",true);render();return;}
       var os=orders(),legs=os.filter(function(x){return x.batchCode===code;});
       if(legs.length===0||legs.some(function(l){return l.status!=="pending";})){
         showMsg("ဒီအစုလိုက်အော်ဒါကို တခြား Biker ယူသွားပါပြီ",true);

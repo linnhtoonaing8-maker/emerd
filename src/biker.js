@@ -276,6 +276,12 @@ var avGroups=shopGroups(avAll).filter(function(g){
         '<p style="font-weight:700;color:#dc2626">🔔 အော်ဒါအသစ် '+unc+' ခု ရှိပါသည်</p>'+
         '<p style="font-size:12px;color:#991b1b">နှိပ်ပြီး ကြည့်ပါ</p></div>';
     }
+    // One active order (2026-12-08): tell the biker up front when a
+    // job is still in progress — new accepts are blocked until it is
+    // delivered / returned / cancelled / released.
+    if(activeBikerOrders().length>0){
+      h+='<div class="card" style="background:#fffbeb;border:1px solid #fde68a;margin-bottom:12px"><p style="font-weight:700;color:#92400e">🚚 ပို့နေဆဲ အော်ဒါ ရှိတယ် — အဲဒါ ပြီးမှ နောက်တစ်ခု လက်ခံနိုင်မယ်</p></div>';
+    }
     // #7: filter UI (chips + pickup-township dropdown), remembered
     // in localStorage; count + empty state for the filtered list.
     h+='<div style="display:flex;gap:6px;margin-bottom:8px">'
