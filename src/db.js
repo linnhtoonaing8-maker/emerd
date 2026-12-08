@@ -324,6 +324,43 @@ export async function syncSubReqsFromSupabase(){
     }
   }catch(e){ console.log("Sync subreqs err", e); }
 }
+// #9: pull the blacklist for the admin list (same remote-wins
+// pattern as disputes). Non-admins get 0 rows from RLS, so this
+// is a harmless no-op for them.
+export async function syncBlacklistFromSupabase(){
+  if(!sb)return;
+  try{
+    var r = await sb.from("blacklist").select("*").order("created_at",{ascending:false});
+    if(!r.error && Array.isArray(r.data)){
+      var mapped = r.data.map(mapBlacklistRow);
+      var local = blacklist();
+      var merged = mapped.map(function(sb2){
+        var lb = local.find(function(x){return x.id===sb2.id});
+        if(!lb) return sb2;
+        var m = Object.assign({}, lb, sb2);
+        delete m.unsynced;
+        return m;
+      });
+      local.forEach(function(lb){
+        if(!merged.some(function(m){return m.id===lb.id})) merged.push(lb);
+      });
+      saveBlacklist(merged);
+    }
+  }catch(e){ console.log("Sync blacklist err", e); }
+}
+// #9: blacklist check via the SECURITY DEFINER is_blacklisted()
+// RPC (boolean only — it never returns blacklist rows). Works
+// pre-login (anon) because the function is granted to anon.
+// Returns false on any error (e.g. Part 20 SQL not run yet),
+// so registration keeps working; the DB trigger is the backstop.
+export async function isBlacklisted(phone, nrc){
+  if(!sb) return false;
+  try{
+    var res = await sb.rpc("is_blacklisted", {p_phone: phone||null, p_nrc: nrc||null});
+    if(res && res.error){ console.log("isBlacklisted err", res.error); return false; }
+    return !!res.data;
+  }catch(e){ console.log("isBlacklisted err", e); return false; }
+}
 // FIXED (Batch D, item 3): an order whose first push failed used to sit
 // with an unsynced badge forever — nothing ever re-pushed it. This
 // retries every unsynced order (and dispute / subscription request) via
@@ -515,6 +552,13 @@ export function initRealtime(){
           }).catch(function(){});
         }
       })
+      .on("postgres_changes", {event:"*", schema:"public", table:"blacklist"}, function(payload){
+        if(payload.new){
+          syncBlacklistFromSupabase().then(function(){
+            if(!proofModal && !viewPhotoUrl && !detailUserId && !routeOrderId && !recoveryMode && !showForgotPass && !showChangePass) render();
+          }).catch(function(){});
+        }
+      })
       .subscribe();
   }catch(e){ console.log("Realtime subscribe error", e); }
 }
@@ -558,6 +602,17 @@ export function unreadCount(role){
 }
 export function subReqs(){return loadLS("yd6_sr",[])}
 export function saveSubReqs(r){S("yd6_sr",r)}
+// #9: in-app blacklist (Part 20). Admin-only table on the server;
+// locally it is just a cache for the admin list, like disputes.
+export function blacklist(){return loadLS("yd6_bl",[])}
+export function saveBlacklist(b){S("yd6_bl",b)}
+export function mapBlacklistRow(r){
+  return {
+    id: r.id, phone: r.phone || "", nrc: r.nrc || "",
+    name: r.name || "", role: r.role || "", reason: r.reason || "",
+    createdBy: r.created_by || "", createdAt: r.created_at || ""
+  };
+}
 export function seed(){if(!getStore("yd6_u"))S("yd6_u",SEED);if(!getStore("yd6_o"))S("yd6_o",[]);if(!getStore("yd6_t"))S("yd6_t",[]);if(!getStore("yd6_sr"))S("yd6_sr",[])}
 export function users(){seed();return loadLS("yd6_u",SEED)}
 export function saveUsers(u){S("yd6_u",u)}

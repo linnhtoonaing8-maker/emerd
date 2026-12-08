@@ -13,7 +13,7 @@ import './style.css';
 import { DAY, PAGE_SIZE, TS_DATA, USER_COLS } from './config.js';
 import { bulkFee5, bulkOrigins, bulkStopFee, bulkTsByName, calcRoadKm, fee, nearestTownship, weightFee } from './pricing.js';
 import { sl, escapeHtml, n, fmtDate, compressImage } from './utils.js';
-import { addNotif, adoptRow, cur, disputes, findProfileByEmail, hasAuthSession, initRealtime, initRetryWatch, notifs, orders, recoveryMode, retryUnsyncedOrders, saveDisputes, saveNotifs, saveOrders, saveSubReqs, saveUsers, sb, sbSaveDispute, sbSaveOrder, sbSaveSubReq, sbSaveUser, seed, setCur, setHasAuthSession, setRecoveryMode, setShowChangePass, showChangePass, subReqs, syncDisputesFromSupabase, syncNotifsFromSupabase, syncOrdersFromSupabase, syncSubReqsFromSupabase, syncUsersFromSupabase, unreadCount, users } from './db.js';
+import { addNotif, adoptRow, blacklist, cur, disputes, findProfileByEmail, hasAuthSession, initRealtime, initRetryWatch, isBlacklisted, notifs, orders, recoveryMode, retryUnsyncedOrders, saveBlacklist, saveDisputes, saveNotifs, saveOrders, saveSubReqs, saveUsers, sb, sbSaveDispute, sbSaveOrder, sbSaveSubReq, sbSaveUser, seed, setCur, setHasAuthSession, setRecoveryMode, setShowChangePass, showChangePass, subReqs, syncBlacklistFromSupabase, syncDisputesFromSupabase, syncNotifsFromSupabase, syncOrdersFromSupabase, syncSubReqsFromSupabase, syncUsersFromSupabase, unreadCount, users } from './db.js';
 import { authErrText, authRedirectUrl, clearStoredPassword, forgotEmail, forgotPhone, otpCooldownSec, otpCooldownTimer, otpSending, rChangePassModal, rForgotModal, rLogin, rRecoveryModal, rRegister, reg, restoreAuthSession, showForgotPass, setShowForgotPass, setOtpSending, setOtpCooldownSec, setOtpCooldownTimer, setForgotOtpSent, setForgotPhone, setForgotEmail, setForgotOtpInput, setForgotNewPass, setForgotOtpStatus, setForgotOtpSentTo, setReg } from './auth.js';
 import { bulkCollectInfo, bulkDateISO, bulkLegs, bulkResizeLegs, bulkTier, defaultForm, form, rShop, setFormAutoGpsDone, setFormGpsNote, setBulkTier, setBulkOrigin, setForm, setBulkLegs, setHeroOrderId, setShopHeroOrderId, setShopOrderFilter } from './shop.js';
 import { activeBikerOrders, canAcceptOrder, cancelRate, genPin, isSubActive, livePushPaused, manageLivePush, orderPins, pinMode, rBiker, saveOrderPin, setBikerAvailChip, setBikerAvailTw, subLabel, syncOrderPins, trialUntil, verifyDeliveryPin, setPinMode, setLivePushPaused } from './biker.js';
@@ -36,9 +36,12 @@ export var shopTab="list";
 export var bikerTab="available";
 export var showNotif=false,showTerms=false,showRateCard=false,rateCardTab="same",rateCardOrigin="လှိုင်သာယာ";
 export var adminTab="orders";
+// #9: prefill for the Blacklist tab add form, set by the
+// "⛔ Blacklist ထည့်မည်" button on a user detail view.
+export var blacklistPrefill=null;
 export var authMode="login";
 export var shopSearch="", bikerSearch="";
-export var pgOrders=1,pgShops=1,pgBikers=1;
+export var pgOrders=1,pgShops=1,pgBikers=1,pgBlacklist=1;
 export var shopFilter="all", bikerFilter="all";
 export var detailUserId=null;
 
@@ -351,6 +354,7 @@ export function rDetailModal(){
       h+='<button class="btn-sm btn-green dTrust" data-id="'+target.id+'">⭐ Trusted လုပ်မည်</button>';
     }
     h+='<button class="btn-sm '+(target.isSuspended?"btn-green":"btn-red")+' dSusp" data-id="'+target.id+'">'+(target.isSuspended?"🔓 ပြန်ဖွင့်မည်":"🚫 Suspend လုပ်မည်")+'</button>';
+    h+='<button class="btn-sm btn-red dBlacklist" data-id="'+target.id+'">⛔ Blacklist ထည့်မည်</button>';
     h+='</div>';
   }
   h+='</div></div>';
@@ -636,9 +640,9 @@ export function rRateCardModal(){
 export function pgCount(total){return Math.max(1,Math.ceil(total/PAGE_SIZE));}
 export function pgPage(key,total){
   var pages=pgCount(total),p=1;
-  if(key==="orders")p=pgOrders; else if(key==="shops")p=pgShops; else p=pgBikers;
+  if(key==="orders")p=pgOrders; else if(key==="shops")p=pgShops; else if(key==="blacklist")p=pgBlacklist; else p=pgBikers;
   p=Math.max(1,Math.min(pages,p));
-  if(key==="orders")pgOrders=p; else if(key==="shops")pgShops=p; else pgBikers=p;
+  if(key==="orders")pgOrders=p; else if(key==="shops")pgShops=p; else if(key==="blacklist")pgBlacklist=p; else pgBikers=p;
   return p;
 }
 export function pgSlice(arr,page){return arr.slice((page-1)*PAGE_SIZE,page*PAGE_SIZE);}
@@ -790,6 +794,7 @@ export function bind(){
         // Supabase-backed now, so pull them in too.
         await syncDisputesFromSupabase();
         await syncSubReqsFromSupabase();
+        await syncBlacklistFromSupabase();
         retryUnsyncedOrders();
         adoptRow(row);
         resetPushBanner(); // Fresh login: let the banner show again.
@@ -978,6 +983,14 @@ export function bind(){
         showMsg("မှန်ကန်သော Gmail လိပ်စာ ထည့်ပေးပါ",true);
         return;
       }
+      // #9: blacklist — stop before the OTP is sent. The phone check
+      // runs pre-login, so isBlacklisted() uses the SECURITY DEFINER
+      // RPC (boolean only, no data leaks). The DB trigger is the
+      // backstop if this check is ever skipped.
+      if(reg.phone.trim()){
+        var blPh=await isBlacklisted(reg.phone.trim(), null);
+        if(blPh){ showMsg("⛔ ဒီဖုန်းနံပါတ်နဲ့ အကောင့်ဖွင့်လို့ မရပါဘူး — Admin ကို ဆက်သွယ်ပါ",true); render(); return; }
+      }
       if(!sb){ showMsg("Supabase မချိတ်နိုင်ပါ",true); return; }
       setOtpSending( true);
       sendOtpBtn.disabled = true;
@@ -1010,6 +1023,11 @@ export function bind(){
     var dob=reg.dob.trim(),nrc=reg.nrc.trim(),shopName=reg.shopName.trim();
     if(reg.role==="shop"&&!shopName){alert("ဆိုင်အမည် ထည့်ပေးပါ"); showMsg("ဆိုင်အမည် ထည့်ပေးပါ", true);return;}
     if(!name||!phone||!email||!pass||!dob||!nrc){alert("လိုအပ်သော အချက်အလက်များ အပြည့်အစုံ ဖြည့်ပါ"); showMsg("လိုအပ်သော အချက်အလက်များ အပြည့်အစုံ ဖြည့်ပါ", true);return;}
+    // #9: blacklist — phone + NRC, checked before the OTP is
+    // verified (the phone was already checked at OTP-send time;
+    // this re-check covers the minutes in between).
+    if(await isBlacklisted(phone, null)){alert("⛔ ဒီဖုန်းနံပါတ်နဲ့ အကောင့်ဖွင့်လို့ မရပါဘူး — Admin ကို ဆက်သွယ်ပါ"); showMsg("⛔ ဒီဖုန်းနံပါတ်နဲ့ အကောင့်ဖွင့်လို့ မရပါဘူး — Admin ကို ဆက်သွယ်ပါ", true);return;}
+    if(await isBlacklisted(null, nrc)){alert("⛔ ဒီ မှတ်ပုံတင်နဲ့ အကောင့်ဖွင့်လို့ မရပါဘူး — Admin ကို ဆက်သွယ်ပါ"); showMsg("⛔ ဒီ မှတ်ပုံတင်နဲ့ အကောင့်ဖွင့်လို့ မရပါဘူး — Admin ကို ဆက်သွယ်ပါ", true);return;}
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || /\.local$/i.test(email)){alert("တကယ့် Gmail လိပ်စာ ထည့်ပါ"); showMsg("တကယ့် Gmail လိပ်စာ ထည့်ပါ", true);return;}
     if(pass.length<6){alert("စကားဝှက် အနည်းဆုံး ၆ လုံး ထားပါ"); showMsg("စကားဝှက် အနည်းဆုံး ၆ လုံး ထားပါ", true);return;}
     if(pass!==reg.password2){alert("စကားဝှက် ၂ ခု မတူပါ — ထပ်စစ်ပေးပါ"); showMsg("စကားဝှက် ၂ ခု မတူပါ — ထပ်စစ်ပေးပါ", true);return;}
@@ -1100,6 +1118,11 @@ export function bind(){
       var authUserId = (otpRes.data && otpRes.data.user && otpRes.data.user.id) || "";
       if(!authUserId && sb){ try{ var gu = await sb.auth.getUser(); if(gu.data && gu.data.user) authUserId = gu.data.user.id; }catch(e){} }
       newUser.authUserId = authUserId;
+      // #9: final blacklist re-check immediately before the users
+      // INSERT (defense in depth — the DB trigger is the last
+      // backstop if this check is ever skipped).
+      if(await isBlacklisted(phone, null)){alert("⛔ ဒီဖုန်းနံပါတ်နဲ့ အကောင့်ဖွင့်လို့ မရပါဘူး — Admin ကို ဆက်သွယ်ပါ"); showMsg("⛔ ဒီဖုန်းနံပါတ်နဲ့ အကောင့်ဖွင့်လို့ မရပါဘူး — Admin ကို ဆက်သွယ်ပါ", true);return;}
+      if(await isBlacklisted(null, nrc)){alert("⛔ ဒီ မှတ်ပုံတင်နဲ့ အကောင့်ဖွင့်လို့ မရပါဘူး — Admin ကို ဆက်သွယ်ပါ"); showMsg("⛔ ဒီ မှတ်ပုံတင်နဲ့ အကောင့်ဖွင့်လို့ မရပါဘူး — Admin ကို ဆက်သွယ်ပါ", true);return;}
       us.push(newUser);saveUsers(us);
       var profileSaved=await sbSaveUser(newUser);
       if(!profileSaved){
@@ -1421,7 +1444,7 @@ export function bind(){
       if(pg){
         if(pg.disabled)return;
         var key=pg.getAttribute("data-pg"),p=parseInt(pg.getAttribute("data-p"),10)||1;
-        if(key==="orders")pgOrders=p; else if(key==="shops")pgShops=p; else if(key==="bikers")pgBikers=p;
+        if(key==="orders")pgOrders=p; else if(key==="shops")pgShops=p; else if(key==="bikers")pgBikers=p; else if(key==="blacklist")pgBlacklist=p;
         render();window.scrollTo(0,0);return;
       }
       var t=e.target&&e.target.closest?e.target.closest(".tab"):null;
@@ -2011,6 +2034,77 @@ export function bind(){
     else{us[idx].isSuspended=!newVal;saveUsers(us);showMsg("Supabase သို့ မပို့နိုင်ပါ — ထပ်ကြိုးစားပါ။",true);}
   };
 
+  // #9: jump to the Blacklist tab with this user's phone + NRC
+  // prefilled in the add form (the admin still types the reason).
+  var dBlacklist=document.querySelector(".dBlacklist");
+  if(dBlacklist)dBlacklist.onclick=function(){
+    var uid=dBlacklist.getAttribute("data-id");
+    var t=users().find(function(x){return x.id===uid});
+    if(!t)return;
+    blacklistPrefill={phone:t.phone||"",nrc:t.nrc||"",name:(t.role==="shop"?t.shopName:t.name)||"",role:t.role||""};
+    detailUserId=null;adminTab="blacklist";render();
+  };
+
+  // #9: Blacklist tab — add entry + unblock. Follows the dSusp
+  // pattern: optimistic local update, server call, revert on
+  // failure. Unblock deletes the row only; it does NOT
+  // auto-unsuspend — the admin unsuspends separately if wanted.
+  var blAddBtn=document.getElementById("blAddBtn");
+  if(blAddBtn)blAddBtn.onclick=async function(){
+    var u=cur();
+    if(!u||u.role!=="admin")return;
+    var ph=((document.getElementById("blPhone")||{}).value||"").trim();
+    var nr=((document.getElementById("blNrc")||{}).value||"").trim();
+    var rs=((document.getElementById("blReason")||{}).value||"").trim();
+    if(!ph&&!nr){showMsg("ဖုန်း (သို့) မှတ်ပုံတင် တစ်ခု ထည့်ပေးပါ",true);return;}
+    if(!rs){showMsg("အကြောင်းပြချက် ထည့်ပေးပါ",true);return;}
+    var bid=null;
+    try{ bid=window.crypto.randomUUID(); }catch(e){ bid=null; }
+    if(!bid){showMsg("Browser က ID မထုတ်နိုင်ပါ — Chrome/Safari အသစ် သုံးပါ",true);return;}
+    var entry={id:bid,phone:ph||"",nrc:nr||"",name:(blacklistPrefill&&blacklistPrefill.name)||"",role:(blacklistPrefill&&blacklistPrefill.role)||"",reason:rs,createdBy:u.id,createdAt:new Date().toISOString()};
+    var bl=blacklist();bl.unshift(entry);saveBlacklist(bl);
+    var ok=true;
+    if(sb){
+      try{
+        var res=await sb.from("blacklist").insert({id:entry.id,phone:entry.phone||null,nrc:entry.nrc||null,name:entry.name||null,role:entry.role||null,reason:entry.reason,created_by:entry.createdBy});
+        if(res&&res.error)ok=false;
+      }catch(e){ok=false;}
+    }
+    if(!ok){
+      saveBlacklist(blacklist().filter(function(x){return x.id!==entry.id;}));
+      showMsg("Blacklist သိမ်းမရပါ — ထပ်ကြိုးစားပါ",true);render();return;
+    }
+    blacklistPrefill=null;
+    // #9 (approved): blacklisting an existing user ALSO suspends
+    // their account, so the old account stops too.
+    var us=users(),hit=null,suspNote="";
+    if(ph)hit=us.find(function(x){return x.phone===ph});
+    if(!hit&&nr)hit=us.find(function(x){return x.nrc===nr});
+    if(hit&&!hit.isSuspended){
+      hit.isSuspended=true;saveUsers(us);
+      var suspOk=true;
+      try{ suspOk=await sbSaveUser(hit); }catch(e){ suspOk=false; }
+      if(suspOk)suspNote=" — ["+(hit.codeId||hit.id)+"] ကို Suspend လည်း လုပ်ပြီးပါပြီ";
+      else{hit.isSuspended=false;saveUsers(us);}
+    }
+    showMsg("Blacklist ထည့်ပြီးပါပြီ"+suspNote);
+    render();
+  };
+  document.querySelectorAll(".blUnblock").forEach(function(b){
+    b.onclick=async function(){
+      var id=b.getAttribute("data-id");
+      var bl0=blacklist(),idx=bl0.findIndex(function(x){return x.id===id});
+      if(idx<0)return;
+      var removed=bl0[idx];
+      bl0.splice(idx,1);saveBlacklist(bl0);
+      var ok2=true;
+      if(sb){ try{ var r2=await sb.from("blacklist").delete().eq("id",id); if(r2&&r2.error)ok2=false; }catch(e){ok2=false;} }
+      if(!ok2){ var bl1=blacklist();bl1.unshift(removed);saveBlacklist(bl1); showMsg("ပြန်ဖွင့်မရပါ — ထပ်ကြိုးစားပါ",true); }
+      else showMsg("Blacklist ကနေ ဖြုတ်ပြီးပါပြီ (အကောင့် Suspend ကတော့ သပ်သပ် ပြန်ဖွင့်ရမယ်)");
+      render();
+    };
+  });
+
   document.querySelectorAll(".bbc").forEach(function(b){
     b.onclick=withCooldown(async function(){
       var u=cur(),oid=b.getAttribute("data-id");
@@ -2170,7 +2264,7 @@ export function __boot(){
   initRealtime();
   initRetryWatch();
   initPush(); // Push Step 2: banner / re-subscribe when logged in.
-  Promise.all([syncUsersFromSupabase(), syncOrdersFromSupabase(), syncNotifsFromSupabase(), syncDisputesFromSupabase(), syncSubReqsFromSupabase()]).then(function(){
+  Promise.all([syncUsersFromSupabase(), syncOrdersFromSupabase(), syncNotifsFromSupabase(), syncDisputesFromSupabase(), syncSubReqsFromSupabase(), syncBlacklistFromSupabase()]).then(function(){
     if(!proofModal && !viewPhotoUrl && !detailUserId && !showForgotPass && !showChangePass && !recoveryMode) render();
   });
 }

@@ -5,10 +5,10 @@
 
 import L from 'leaflet';
 import { escapeHtml, fmtDate, matchSearch, n, renderPhotoStrip, sl } from './utils.js';
-import { disputes, orders, subReqs, users } from './db.js';
+import { blacklist, disputes, orders, subReqs, users } from './db.js';
 import { bulkDoneCount, bulkGroupStatus, shopGroups } from './shop.js';
 import { cancelRate, isSubActive, liveAgeText, orderPins, subLabel } from './biker.js';
-import { adminTab, bikerFilter, bikerSearch, isErr, msg, pagerHtml, pgPage, pgSlice, shopFilter, shopSearch } from './main.js';
+import { adminTab, bikerFilter, bikerSearch, blacklistPrefill, isErr, msg, pagerHtml, pgPage, pgSlice, shopFilter, shopSearch } from './main.js';
 
 export var adminLiveMapInst=null,adminLiveMarkers={};
 export var adminExpandedBatch=null;
@@ -74,6 +74,7 @@ export function rAdmin(u){
   h+='<div class="tabs"><button class="tab'+(adminTab==="orders"?" active":"")+'" data-t="orders">အော်ဒါများ</button>';
   h+='<button class="tab'+(adminTab==="shops"?" active":"")+'" data-t="shops">Shop များ ('+sh.length+')</button>';
   h+='<button class="tab'+(adminTab==="bikers"?" active":"")+'" data-t="bikers">Biker များ ('+bk.length+')</button>';
+  h+='<button class="tab'+(adminTab==="blacklist"?" active":"")+'" data-t="blacklist">🚫 Blacklist ('+blacklist().length+')</button>';
   h+='<button class="tab'+(adminTab==="subs"?" active":"")+'" data-t="subs">Subscription တောင်းဆိုမှု</button>';
   h+='<button class="tab'+(adminTab==="track"?" active":"")+'" data-t="track">Tracking</button>';h+='<button class="tab'+(adminTab==="livemap"?" active":"")+'" data-t="livemap">🗺️ Live Map</button>';h+='<button class="tab'+(adminTab==="disp"?" active":"")+'" data-t="disp">Dispute</button></div>';
   h+='<p style="text-align:right;margin:8px 2px 0"><button type="button" class="openRateCard" style="background:none;border:none;color:#2563eb;font-size:13px;font-weight:700;cursor:pointer">📋 ပို့ခဇယား ကြည့်ရန် ›</button></p>';
@@ -175,6 +176,32 @@ export function rAdmin(u){
       if(!b.isVerified)h+='<button class="btn-sm btn-blue bv" data-id="'+b.id+'">Verify</button>';
       h+='</div></div></div>';
     });h+=pagerHtml("bikers",bp,filteredBikers.length);}
+  }
+
+  // #9: in-app blacklist (Part 20). Admin-only: add an entry (phone
+  // and/or NRC + reason) or unblock one. A match on either value
+  // blocks registration; the reason is admin-only and is never
+  // shown to the blocked person.
+  if(adminTab==="blacklist"){
+    var bl=blacklist();
+    var pf=blacklistPrefill||{};
+    h+='<div class="card"><h2 style="font-weight:700;margin-bottom:8px">🚫 Blacklist</h2>';
+    h+='<p style="font-size:12px;color:#6b7280;margin-bottom:10px">Admin ပဲ ထည့်နိုင် / ဖြုတ်နိုင်သည်။ ဖုန်း (သို့) မှတ်ပုံတင် တစ်ခုနဲ့ ကိုက်ရင် အကောင့်ဖွင့်လို့ မရပါ။ အကြောင်းပြချက်ကို ပိတ်ခံရတဲ့သူ မမြင်ရပါ။</p>';
+    h+='<div style="border:2px solid #dc2626;background:#fef2f2;border-radius:10px;padding:10px;margin-bottom:10px"><p style="font-weight:800;color:#991b1b;font-size:14px;margin-bottom:8px">➕ Blacklist ထည့်မည်</p>';
+    if(pf.name)h+='<p style="font-size:12px;color:#6b7280;margin-bottom:8px">ထည့်မည့်သူ: <b>'+escapeHtml(pf.name)+'</b>'+(pf.role?' ('+escapeHtml(pf.role)+')':'')+'</p>';
+    h+='<div class="form-group"><label>ဖုန်းနံပါတ်</label><input id="blPhone" type="text" value="'+escapeHtml(pf.phone||"")+'" placeholder="09xxxxxxxxx"></div>';
+    h+='<div class="form-group"><label>မှတ်ပုံတင် (NRC)</label><input id="blNrc" type="text" value="'+escapeHtml(pf.nrc||"")+'" placeholder="ဥပမာ - 12/KAMAYA(N)123456"></div>';
+    h+='<div class="form-group"><label>အကြောင်းပြချက် (Admin ပဲ မြင်ရမယ်) *</label><input id="blReason" type="text" value="" placeholder="ဥပမာ — ပစ္စည်းဖိုး ယူပြီး ပျောက်သွား"></div>';
+    h+='<p style="font-size:11px;color:#6b7280;margin-bottom:8px">ဖုန်း (သို့) မှတ်ပုံတင် တစ်ခု ပါရမယ် — နှစ်ခုလုံး ပါရင် ပိုကောင်းတယ်</p>';
+    h+='<button class="btn btn-red" id="blAddBtn">🚫 Blacklist ထည့်မည်</button></div>';
+    if(bl.length===0)h+='<div class="card empty">Blacklist ထဲမှာ မရှိသေးပါ</div>';
+    else{var blp=pgPage("blacklist",bl.length);pgSlice(bl,blp).forEach(function(e){
+      h+='<div class="card" style="margin-bottom:10px;border:1px solid #e5e7eb"><p class="oid">🚫 '+escapeHtml(e.phone||"—")+(e.nrc?' · NRC: '+escapeHtml(e.nrc):"")+'</p>';
+      h+='<p>'+(e.name?escapeHtml(e.name)+" · ":"")+(e.role?escapeHtml(e.role)+" · ":"")+'အကြောင်းပြချက်: '+escapeHtml(e.reason||"-")+'</p>';
+      h+='<p style="font-size:12px;color:#6b7280">'+(e.createdAt?fmtDate(new Date(e.createdAt).getTime()):"")+'</p>';
+      h+='<button class="btn-sm btn-green blUnblock" data-id="'+e.id+'">🔓 ပြန်ဖွင့်မည်</button></div>';
+    });h+=pagerHtml("blacklist",blp,bl.length);}
+    h+='</div>';
   }
 
   if(adminTab==="subs"){
