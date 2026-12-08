@@ -160,7 +160,7 @@ export function rShop(u){
     h+='<p style="font-size:11px;color:#6b7280;margin-bottom:10px">လိပ်စာ အတိအကျ ဖြည့်စရာ မလိုပါ — ပစ္စည်းပေါ်က ဘောင်ချာမှာ လိပ်စာ အပြည့်အစုံ ပါတယ်။ Biker က ဆိုင်ရောက်မှ ဘောင်ချာဖတ်ပြီး ပို့မည်။ မြို့နယ် မကိုက်ရင် အဲဒီ တစ်လက် ပဲ ပယ်မည်။</p>';
     h+='<button class="btn btn-blue" id="cob">အစုလိုက် အော်ဒါ တင်မည် ('+bulkTier+' ခု)</button></div>';
   }
-  if(os.length>0)h+='<div style="display:flex;gap:6px;margin-bottom:10px"><button type="button" class="fchip'+(shopOrderFilter==="all"?" active":"")+'" data-f="all">အားလုံး</button><button type="button" class="fchip'+(shopOrderFilter==="same"?" active":"")+'" data-f="same">အရေးပေါ်</button><button type="button" class="fchip'+(shopOrderFilter==="bulk"?" active":"")+'" data-f="bulk">အစုလိုက်</button></div>';
+  if(os.length>0)h+='<div style="display:flex;gap:6px;margin-bottom:10px"><button type="button" class="fchip shopFchip'+(shopOrderFilter==="all"?" active":"")+'" data-f="all">အားလုံး</button><button type="button" class="fchip shopFchip'+(shopOrderFilter==="same"?" active":"")+'" data-f="same">အရေးပေါ်</button><button type="button" class="fchip shopFchip'+(shopOrderFilter==="bulk"?" active":"")+'" data-f="bulk">အစုလိုက်</button></div>';
   var shopGroupsAll=shopGroups(os);
   var sgList=shopGroupsAll.filter(function(g){return shopOrderFilter==="all"||(shopOrderFilter==="same"&&g.kind==="same")||(shopOrderFilter==="bulk"&&g.kind==="bulk");});
   var heroGroup=sgList.find(function(g){return (g.kind==="same"&&g.order.id===shopHeroOrderId)||(g.kind==="bulk"&&g.code===shopHeroOrderId);})
