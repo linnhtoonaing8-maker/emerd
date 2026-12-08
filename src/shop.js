@@ -144,25 +144,31 @@ export function rShop(u){
     var bInfo=bulkCollectInfo();
     h+='<div class="card"><h2 style="font-weight:700;margin-bottom:8px">📦 အစုလိုက် အော်ဒါ တင်ရန် (Bulk)</h2>';
     h+='<p style="font-size:12px;color:#6b7280;margin-bottom:10px">ဒီနေ့ ကောက် → မနက်ဖန် ဒါမှမဟုတ် တဘက်ခါ ရောက် · နေ့ချင်း မပါဘူး · Biker က ပစ္စည်းဖိုး အကုန် ကြိုရှင်းပေးမည် · PIN မပါဘူး (ဓာတ်ပုံ သက်သေနဲ့ ပို့မည်)</p>';
-    h+='<div style="display:flex;gap:8px;margin-bottom:10px"><button type="button" class="blkTier" data-tier="5" style="flex:1;padding:12px;border-radius:10px;border:2px solid '+(bulkTier===5?'#2563eb':'#e5e7eb')+';background:'+(bulkTier===5?'#eff6ff':'#fff')+';font-weight:700;font-size:15px">၅ ခု</button><button type="button" class="blkTier" data-tier="10" style="flex:1;padding:12px;border-radius:10px;border:2px solid '+(bulkTier===10?'#2563eb':'#e5e7eb')+';background:'+(bulkTier===10?'#eff6ff':'#fff')+';font-weight:700;font-size:15px">၁၀ ခု</button></div>';
+    h+='<div style="border:2px solid #16a34a;background:#f0fdf4;border-radius:10px;padding:10px;margin-bottom:10px"><p style="font-weight:800;color:#15803d;font-size:14px;margin-bottom:8px">🟢 ဆိုင်ဘက် — ထွက်ခွာမယ့်နေရာ</p>';
+    h+='<div style="display:flex;gap:8px;margin-bottom:10px"><button type="button" class="blkTier" data-tier="5" style="flex:1;padding:12px;border-radius:10px;border:2px solid '+(bulkTier===5?'#16a34a':'#e5e7eb')+';background:'+(bulkTier===5?'#dcfce7':'#fff')+';font-weight:700;font-size:15px">၅ ခု</button><button type="button" class="blkTier" data-tier="10" style="flex:1;padding:12px;border-radius:10px;border:2px solid '+(bulkTier===10?'#16a34a':'#e5e7eb')+';background:'+(bulkTier===10?'#dcfce7':'#fff')+';font-weight:700;font-size:15px">၁၀ ခု</button></div>';
     h+='<div class="form-group"><label>ဆိုင်ရှိရာ မြို့နယ် (ထွက်ခွာ)</label><select id="blkOrigin">'+TS_DATA.map(function(t){return '<option'+(bOrigin.name===t.name?' selected':'')+'>'+escapeHtml(t.name)+'</option>'}).join("")+'</select></div>';
-    h+='<p style="font-size:12px;color:#1d4ed8;margin-bottom:10px">📅 '+(bInfo.today?'ဒီနေ့':'မနက်ဖြန်')+' ကောက်မည် (၁၄:၀၀ နောက်ဆုံး) · ရောက်မည့်ရက်: '+fmtDate(bInfo.deadline.getTime())+' နောက်ဆုံးထား</p>';
+    h+='<p style="font-size:12px;color:#1d4ed8;margin-bottom:0">📅 '+(bInfo.today?'ဒီနေ့':'မနက်ဖြန်')+' ကောက်မည် (၁၄:၀၀ နောက်ဆုံး) · ရောက်မည့်ရက်: '+fmtDate(bInfo.deadline.getTime())+' နောက်ဆုံးထား</p></div>';
     for(var bi=0;bi<bulkTier;bi++){
       var lg=bulkLegs[bi];
       h+='<div style="border:1px solid #e5e7eb;border-radius:10px;padding:10px;margin-bottom:10px"><p style="font-weight:700;margin-bottom:8px">ပစ္စည်း '+(bi+1)+' <span id="blkFee'+bi+'" style="float:right;color:#1d4ed8"></span></p>';
+      h+='<div style="border:2px solid #2563eb;background:#eff6ff;border-radius:8px;padding:8px;margin-bottom:8px"><p style="font-weight:700;color:#1d4ed8;font-size:12px;margin-bottom:6px">🔵 ပစ္စည်း — Biker သိရမယ်</p>';
       h+='<div class="row"><div class="form-group"><label>ပစ္စည်းတန်ဖိုး (ကျပ်) *</label><input id="blk_p'+bi+'" type="number" value="'+(lg.price||"")+'" placeholder="ဥပမာ 20000"></div>';
       h+='<div class="form-group"><label>အလေးချိန် (kg) *</label><input id="blk_kg'+bi+'" type="number" step="0.1" min="0" value="'+(lg.kg||"")+'" placeholder="ဥပမာ 2.5"></div></div>';
-      h+='<div class="row"><div class="form-group"><label>အရွယ်အစား</label><select id="blk_sz'+bi+'"><option'+(lg.size==="သေး"?' selected':'')+'>သေး</option><option'+(lg.size==="အလတ်"?' selected':'')+'>အလတ်</option><option'+(lg.size==="ကြီး"?' selected':'')+'>ကြီး</option></select></div>';
-      h+='<div class="form-group"><label>ပို့ရမည့် မြို့နယ် *</label><select id="blk_dt'+bi+'"><option value="">— ရွေးပါ —</option>'+TS_DATA.map(function(t){return '<option'+(lg.dest===t.name?' selected':'')+'>'+escapeHtml(t.name)+'</option>'}).join("")+'</select></div></div>';
+      h+='<div class="row"><div class="form-group"><label>အရွယ်အစား</label><select id="blk_sz'+bi+'"><option'+(lg.size==="သေး"?' selected':'')+'>သေး</option><option'+(lg.size==="အလတ်"?' selected':'')+'>အလတ်</option><option'+(lg.size==="ကြီး"?' selected':'')+'>ကြီး</option></select></div></div>';
+      h+='</div>';
+      h+='<div style="border:2px solid #ea580c;background:#fff7ed;border-radius:8px;padding:8px"><p style="font-weight:700;color:#c2410c;font-size:12px;margin-bottom:6px">🟠 ဝယ်သူဘက် — ပို့ရမယ့်နေရာ</p>';
+      h+='<div class="row"><div class="form-group"><label>ပို့ရမည့် မြို့နယ် *</label><select id="blk_dt'+bi+'"><option value="">— ရွေးပါ —</option>'+TS_DATA.map(function(t){return '<option'+(lg.dest===t.name?' selected':'')+'>'+escapeHtml(t.name)+'</option>'}).join("")+'</select></div></div>';
       h+='<div class="row"><div class="form-group"><label>Customer နာမည် *</label><input id="blk_cn'+bi+'" type="text" value="'+escapeHtml(lg.cn)+'" placeholder="အမည်"></div>';
       h+='<div class="form-group"><label>Customer ဖုန်း *</label><input id="blk_cp'+bi+'" type="text" value="'+escapeHtml(lg.cp)+'" placeholder="09xxxxxxxxx"></div></div>';
       h+='</div>';
+      h+='</div>';
     }
+    h+='<div style="border:2px solid #2563eb;background:#eff6ff;border-radius:10px;padding:10px;margin-bottom:10px"><p style="font-weight:800;color:#1d4ed8;font-size:14px;margin-bottom:8px">🔵 ပစ္စည်း + ပို့ခ — Biker သိရမယ်</p>';
     h+='<div class="fee-box"><div class="line"><span>ပို့ခ စုစုပေါင်း (<span id="blkLegCount">'+bulkTier+'</span> နေရာ)</span><span id="blkFeeTotal">0 ကျပ်</span></div>';
     h+='<div class="line"><span>ပစ္စည်းဖိုး စုစုပေါင်း (Biker ကြိုရှင်းမည်)</span><span id="blkPrepayTotal">0 ကျပ်</span></div>';
     h+='<div class="line"><span>စုစုပေါင်း အလေးချိန်</span><span id="blkWeightTotal">0 kg</span></div>';
     h+='<div class="line" id="blkCarRow" style="display:none"><span style="color:#dc2626;font-weight:700">🚗 ကားလိုသည်</span><span id="blkCarWhy" style="color:#dc2626;font-size:12px"></span></div>';
-    h+='<div class="total"><span>Customer များ ထံမှ ကောက်ခံမည့်ငွေ စုစုပေါင်း</span><span id="blkGrandTotal">0 ကျပ်</span></div></div>';
+    h+='<div class="total"><span>Customer များ ထံမှ ကောက်ခံမည့်ငွေ စုစုပေါင်း</span><span id="blkGrandTotal">0 ကျပ်</span></div></div></div>';
     h+='<p style="font-size:11px;color:#6b7280;margin-bottom:10px">လိပ်စာ အတိအကျ ဖြည့်စရာ မလိုပါ — ပစ္စည်းပေါ်က ဘောင်ချာမှာ လိပ်စာ အပြည့်အစုံ ပါတယ်။ Biker က ဆိုင်ရောက်မှ ဘောင်ချာဖတ်ပြီး ပို့မည်။ မြို့နယ် မကိုက်ရင် အဲဒီ တစ်လက် ပဲ ပယ်မည်။</p>';
     h+='<button class="btn btn-blue" id="cob">အစုလိုက် အော်ဒါ တင်မည် ('+bulkTier+' ခု)</button></div>';
   }
