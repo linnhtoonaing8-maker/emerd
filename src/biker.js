@@ -9,7 +9,7 @@ import { calcRoadKm } from './pricing.js';
 import { escapeHtml, fmtDate, n, renderPhotoStrip, sl } from './utils.js';
 import { cur, getStore, orders, saveOrders, sb, setStore, subReqs, unreadCount } from './db.js';
 import { HERO_STEPS, bulkCarNeeded, bulkDoneCount, bulkGroupActive, bulkGroupStatus, bulkTotalKg, heroOrderId, shopGroups } from './shop.js';
-import { bikerTab, isErr, msg } from './main.js';
+import { bikerTab, isErr, msg, render, showMsg } from './main.js';
 
 export var pinMode="dropoff";
 export function setPinMode(v){ pinMode = v; }
@@ -37,10 +37,62 @@ export function setBikerAvailTw(v){ bikerAvailTw = v; saveBikerAvailFilter(); }
 try{
   var __bf = JSON.parse(getStore("yd6_bf")||"null");
   if(__bf){
-    if(__bf.chip==="all"||__bf.chip==="urgent"||__bf.chip==="bulk") bikerAvailChip = __bf.chip;
+    // #11: "home" is remembered like the other chips. "nearby" is
+    // NOT accepted on load — its position is session-only, so a
+    // reloaded board falls back to "all".
+    if(__bf.chip==="all"||__bf.chip==="urgent"||__bf.chip==="bulk"||__bf.chip==="home") bikerAvailChip = __bf.chip;
     if(typeof __bf.tw==="string" && (__bf.tw==="all" || TS_DATA.some(function(t){return t.name===__bf.tw;}))) bikerAvailTw = __bf.tw;
   }
 }catch(e){}
+// #11 (2026-12-08): home township + GPS nearby.
+// nearbyPos is session-only — a fresh tap re-reads the position;
+// it is never sent to the server and never stored.
+export var nearbyPos=null;
+// #11: distance from the biker's current position to an order's
+// pickup pin. null when the pickup has no coordinates (old order)
+// or there is no position yet. Reuses calcRoadKm — no second
+// haversine.
+export function pickupDistKm(o, pos){
+  if(!pos||o.puLat==null||o.puLng==null) return null;
+  return calcRoadKm(pos.lat,pos.lng,o.puLat,o.puLng);
+}
+// #11: distance for a board group — a bulk batch's pickup is its
+// first leg's pickup.
+export function nearbyDistOf(g){
+  if(!nearbyPos) return null;
+  if(g.kind==="same") return pickupDistKm(g.order, nearbyPos);
+  return (g.legs[0]?pickupDistKm(g.legs[0],nearbyPos):null);
+}
+// #11: "return-route" badge — the dropoff heads toward the biker's
+// home township when the dropoff centre is closer to the home
+// centre than the pickup centre is. Township centres only (no
+// boundary polygons exist). HINT ONLY — it never filters or hides.
+// For a bulk batch there is no single dropoff, so no badge there.
+export function isReturnRoute(o, homeTw){
+  if(!homeTw) return false;
+  var home=TS_DATA.find(function(t){return t.name===homeTw});
+  var pu=TS_DATA.find(function(t){return t.name===o.pickupTownship});
+  var doT=TS_DATA.find(function(t){return t.name===o.dropoffTownship});
+  if(!home||!pu||!doT) return false;
+  return calcRoadKm(doT.lat,doT.lng,home.lat,home.lng) < calcRoadKm(pu.lat,pu.lng,home.lat,home.lng);
+}
+export function returnBadgeHtml(){
+  return '<span style="font-size:11px;background:#dbeafe;color:#1e40af;border-radius:999px;padding:2px 8px;font-weight:700;margin-left:6px">🔄 ပြန်လမ်း ✓</span>';
+}
+// #11: one-time geolocation read for the [📍 အနီးအနား] chip.
+// On success the chip switches to "nearby"; on failure the chip
+// stays where it was and the biker sees why.
+export function requestNearbyBoard(){
+  if(!navigator.geolocation){ showMsg("Location ဖွင့်မှ အနီးအနား ပြနိုင်မယ်", true); return; }
+  try{
+    navigator.geolocation.getCurrentPosition(function(pos){
+      nearbyPos={lat:pos.coords.latitude,lng:pos.coords.longitude};
+      setBikerAvailChip("nearby"); render();
+    },function(){
+      showMsg("Location ဖွင့်မှ အနီးအနား ပြနိုင်မယ်", true);
+    },{timeout:6000,maximumAge:30000});
+  }catch(e){ showMsg("Location ဖွင့်မှ အနီးအနား ပြနိုင်မယ်", true); }
+}
 // #7: board address text — "township · ward · street", falling back to
 // township only when ward/street are empty. Never includes the house
 // number, customer name or phone before acceptance.
@@ -282,32 +334,69 @@ var avGroups=shopGroups(avAll).filter(function(g){
     if(activeBikerOrders().length>0){
       h+='<div class="card" style="background:#fffbeb;border:1px solid #fde68a;margin-bottom:12px"><p style="font-weight:700;color:#92400e">🚚 ပို့နေဆဲ အော်ဒါ ရှိတယ် — အဲဒါ ပြီးမှ နောက်တစ်ခု လက်ခံနိုင်မယ်</p></div>';
     }
+    // #11: home township — the biker sets/changes it here (there is
+    // no separate profile-edit screen); the [🏠 အိမ်နား] chip below
+    // filters by it.
+    h+='<div style="display:flex;align-items:center;gap:6px;margin-bottom:8px"><span style="font-size:13px;font-weight:700;white-space:nowrap">🏠 အိမ်မြို့နယ်:</span><select id="homeTw" style="flex:1;padding:8px;border-radius:8px;border:1px solid #e5e7eb"><option value="">— ရွေးပါ —</option>'
+      +TS_DATA.map(function(t){return '<option value="'+escapeHtml(t.name)+'"'+(u.homeTownship===t.name?' selected':'')+'>'+escapeHtml(t.name)+'</option>';}).join("")+'</select></div>';
     // #7: filter UI (chips + pickup-township dropdown), remembered
     // in localStorage; count + empty state for the filtered list.
-    h+='<div style="display:flex;gap:6px;margin-bottom:8px">'
+    // #11: [🏠 အိမ်နား] filters to the home township, [📍 အနီးအနား]
+    // shows pickups within 5 km of the live position, nearest first.
+    h+='<div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap">'
       +'<button type="button" class="fchip bAvailChip'+(bikerAvailChip==="all"?" active":"")+'" data-chip="all">အားလုံး</button>'
       +'<button type="button" class="fchip bAvailChip'+(bikerAvailChip==="urgent"?" active":"")+'" data-chip="urgent">အရေးပေါ်</button>'
-      +'<button type="button" class="fchip bAvailChip'+(bikerAvailChip==="bulk"?" active":"")+'" data-chip="bulk">အစုလိုက်</button></div>';
+      +'<button type="button" class="fchip bAvailChip'+(bikerAvailChip==="bulk"?" active":"")+'" data-chip="bulk">အစုလိုက်</button>'
+      +'<button type="button" class="fchip bAvailChip'+(bikerAvailChip==="home"?" active":"")+'" data-chip="home">🏠 အိမ်နား</button>'
+      +'<button type="button" class="fchip bAvailChip'+(bikerAvailChip==="nearby"?" active":"")+'" data-chip="nearby">📍 အနီးအနား</button></div>';
     h+='<select id="bAvailTw" style="width:100%;padding:8px;border-radius:8px;border:1px solid #e5e7eb;margin-bottom:8px"><option value="all">မြို့နယ်အားလုံး (pickup)</option>'
       +TS_DATA.map(function(t){return '<option value="'+escapeHtml(t.name)+'"'+(bikerAvailTw===t.name?' selected':'')+'>'+escapeHtml(t.name)+'</option>';}).join("")+'</select>';
     var avFiltered=avGroups.filter(function(g){
       if(bikerAvailChip==="urgent"&&g.kind!=="same")return false;
       if(bikerAvailChip==="bulk"&&g.kind!=="bulk")return false;
+      // #11: [🏠 အိမ်နား] — pickup township is the home township.
+      // No home set means no filter here (the tap handler already
+      // warns the biker); never default to a wrong township.
+      if(bikerAvailChip==="home"&&u.homeTownship){
+        var puTwH=g.kind==="same"?g.order.pickupTownship:(g.legs[0]?g.legs[0].pickupTownship:"");
+        if(puTwH!==u.homeTownship)return false;
+      }
+      // #11: [📍 အနီးအနား] — pickup within 5 km of the live
+      // position. Orders without pickup coordinates cannot be
+      // ranked, so they are excluded from this view only (they
+      // still appear under [အားလုံး]).
+      if(bikerAvailChip==="nearby"){
+        if(!nearbyPos)return false;
+        var dKm=nearbyDistOf(g);
+        if(dKm==null||dKm>5)return false;
+      }
       if(bikerAvailTw!=="all"){
         var puTw=g.kind==="same"?g.order.pickupTownship:(g.legs[0]?g.legs[0].pickupTownship:"");
         if(puTw!==bikerAvailTw)return false;
       }
       return true;
     });
+    // #11: nearby view sorts nearest first.
+    if(bikerAvailChip==="nearby"&&nearbyPos){
+      avFiltered.sort(function(a,b){return nearbyDistOf(a)-nearbyDistOf(b);});
+    }
     h+='<p style="font-size:12px;color:#6b7280;margin:0 2px 8px">'+avFiltered.length+' ခု တွေ့တယ်</p>';
     if(avGroups.length===0)h+='<div class="card empty">လောလောဆယ် ရနိုင်သော အော်ဒါ မရှိပါ</div>';
-    else if(avFiltered.length===0)h+='<div class="card empty">'+(bikerAvailTw!=="all"?'ဒီမြို့နယ်မှာ အော်ဒါ မရှိသေးဘူး':'ဒီအမျိုးအစား အော်ဒါ မရှိသေးပါ')+'</div>';
+    else if(avFiltered.length===0)h+='<div class="card empty">'+(bikerAvailChip==="nearby"?'၅ km အတွင်း အော်ဒါ မရှိသေးဘူး':(bikerAvailChip==="home"?'အိမ်မြို့နယ်'+(u.homeTownship?' ('+escapeHtml(u.homeTownship)+')':'')+' မှာ အော်ဒါ မရှိသေးဘူး':(bikerAvailTw!=="all"?'ဒီမြို့နယ်မှာ အော်ဒါ မရှိသေးဘူး':'ဒီအမျိုးအစား အော်ဒါ မရှိသေးပါ')))+'</div>';
     else avFiltered.forEach(function(g){
       if(g.kind==="same"){
         var o=g.order;
         h+='<div class="card"><div class="order-row"><div class="order-info"><p class="oid">'+o.id+' · '+(o.shopCodeId?'['+o.shopCodeId+'] ':'')+escapeHtml(o.shopName)+'</p>';
         h+='<p>'+addrPill("ယူရန်","#dcfce7","#166534")+escapeHtml(boardAddrText(o,"pu"))+'</p>';
         h+='<p>'+addrPill("ပို့ရန်","#ffedd5","#9a3412")+escapeHtml(boardAddrText(o,"do"))+' (<b>'+o.distanceKm+' km</b>)</p>';
+        // #11: nearby view shows the pickup distance; the return-route
+        // badge is a hint only (never filters). It also shows on other
+        // views when it happens to apply.
+        var nearKm=(bikerAvailChip==="nearby"&&nearbyPos)?pickupDistKm(o,nearbyPos):null;
+        var isRet=isReturnRoute(o,u.homeTownship);
+        if(nearKm!=null||isRet){
+          h+='<p style="font-size:12px;font-weight:700;color:#1d4ed8">'+(nearKm!=null?'📍 ယူရမယ့်နေရာ ~'+nearKm+' km':'')+(isRet?returnBadgeHtml():'')+'</p>';
+        }
         h+=kgSizeLine(o);
         h+='<div class="fee-box" style="margin:8px 0 0"><div class="line"><span>ပို့ခ 🔒</span><span><b style="color:#16a34a">'+n(o.deliveryFee)+'</b> ကျပ်</span></div><div class="line"><span>ကြိုရှင်း</span><span><b>'+n(o.itemPrice)+'</b> ကျပ်</span></div></div>';
         h+='<p style="font-size:12px;color:#0f766e;font-weight:700;margin-top:6px">⏰ လက်ခံပြီး ၅ နာရီအတွင်း ပို့ရမယ်</p>';
@@ -323,6 +412,13 @@ var avGroups=shopGroups(avAll).filter(function(g){
         h+='<div class="card" style="border-left:4px solid #2563eb"><div class="order-row"><div class="order-info"><p class="oid">📦 '+g.code+' · BULK '+g.tier+' ခု · '+escapeHtml(g.legs[0].shopName)+'</p>';
         h+='<p>'+addrPill("ယူရန်","#dcfce7","#166534")+escapeHtml(bPuText)+'</p>';
         h+='<p>'+addrPill("ပို့ရန်","#ffedd5","#9a3412")+'မြို့နယ် '+g.legs.length+' ခု ('+escapeHtml(g.legs.map(function(l){return l.dropoffTownship;}).join("၊ "))+')</p>';
+        // #11: nearby view shows the batch pickup distance. No
+        // return-route badge for a batch — it has many dropoffs in
+        // different directions, so one badge would mislead.
+        if(bikerAvailChip==="nearby"&&nearbyPos){
+          var nearKmB=nearbyDistOf(g);
+          if(nearKmB!=null)h+='<p style="font-size:12px;font-weight:700;color:#1d4ed8">📍 ယူရမယ့်နေရာ ~'+nearKmB+' km</p>';
+        }
         g.legs.forEach(function(l){
           h+='<p style="font-size:12px">'+(l.batchLegNo||"")+'. '+escapeHtml(l.dropoffTownship)+' · '+n(l.deliveryFee)+' ကျပ် · '+(Math.round(Number(l.weightKg||0)*10)/10)+' kg'+(l.size==="ကြီး"?' · 🚗':'')+'</p>';
         });

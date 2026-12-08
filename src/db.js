@@ -60,7 +60,9 @@ export async function sbSaveUser(u){
     admin_note: u.adminNote||null,
     // #10: cap_limit is only in the full row — the legacy/safe fallbacks
     // below omit it, so a save still succeeds before Part 21 is run.
-    cap_limit: (u.capLimit!=null?u.capLimit:null)
+    cap_limit: (u.capLimit!=null?u.capLimit:null),
+    // #11: home_township is only in the full row, same idea (Part 22).
+    home_township: (u.homeTownship||null)
   };
   try{
     var res = await sb.from("users").upsert(row);
@@ -415,6 +417,9 @@ export function mapUserRow(u){
     // before Part 21 is run); null means "tier default". The value is
     // filled in by the best-effort fetch in syncUsersFromSupabase.
     capLimit: (u.cap_limit==null?null:Number(u.cap_limit)),
+    // #11: home_township (Part 22) — same pattern as capLimit: not in
+    // USER_COLS, "" means "not set yet", filled in by the fetch below.
+    homeTownship: u.home_township || "",
     completedOrders: Number(u.completed_orders) || 0, cancelCount: Number(u.cancel_count) || 0,
     isVerified: !!u.is_verified, isSuspended: !!u.is_suspended,
     subExpiry: Number(u.sub_expiry) || 0,
@@ -471,6 +476,8 @@ export async function syncUsersFromSupabase(){
           // #10: same idea for the cap — the remote row carries null
           // until Part 21 is run / the next push saves it.
           if(su.capLimit==null&&lu.capLimit!=null)merged.capLimit=lu.capLimit;
+          // #11: same idea for the home township (Part 22).
+          if(!su.homeTownship&&lu.homeTownship)merged.homeTownship=lu.homeTownship;
         }
         delete merged.password;
         return merged;
@@ -501,6 +508,24 @@ export async function syncUsersFromSupabase(){
         if(changed) saveUsers(local2);
       }
     }catch(e){ /* cap_limit column not created yet */ }
+    // #11: home_township rides a separate best-effort fetch (Part 22),
+    // kept apart from the cap fetch so a missing column here cannot
+    // break the cap sync above.
+    try{
+      var hr = await sb.from("users").select("id,home_township");
+      if(!hr.error && Array.isArray(hr.data)){
+        var local3 = users();
+        var changed3 = false;
+        hr.data.forEach(function(row){
+          var lu = local3.find(function(x){return x.id===row.id});
+          if(lu){
+            var ht = row.home_township || "";
+            if(lu.homeTownship!==ht){ lu.homeTownship=ht; changed3=true; }
+          }
+        });
+        if(changed3) saveUsers(local3);
+      }
+    }catch(e){ /* home_township column not created yet */ }
   }catch(e){ console.log("Sync users err", e); }
 }
 export async function syncNotifsFromSupabase(){

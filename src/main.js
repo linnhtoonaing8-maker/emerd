@@ -16,7 +16,7 @@ import { sl, escapeHtml, n, fmtDate, compressImage, effectiveCap } from './utils
 import { addNotif, adoptRow, blacklist, cur, disputes, findProfileByEmail, hasAuthSession, initRealtime, initRetryWatch, isBlacklisted, notifs, orders, recoveryMode, retryUnsyncedOrders, saveBlacklist, saveDisputes, saveNotifs, saveOrders, saveSubReqs, saveUsers, sb, sbSaveDispute, sbSaveOrder, sbSaveSubReq, sbSaveUser, seed, setCur, setHasAuthSession, setRecoveryMode, setShowChangePass, showChangePass, subReqs, syncBlacklistFromSupabase, syncDisputesFromSupabase, syncNotifsFromSupabase, syncOrdersFromSupabase, syncSubReqsFromSupabase, syncUsersFromSupabase, unreadCount, users } from './db.js';
 import { authErrText, authRedirectUrl, clearStoredPassword, forgotEmail, forgotPhone, otpCooldownSec, otpCooldownTimer, otpSending, rChangePassModal, rForgotModal, rLogin, rRecoveryModal, rRegister, reg, restoreAuthSession, showForgotPass, setShowForgotPass, setOtpSending, setOtpCooldownSec, setOtpCooldownTimer, setForgotOtpSent, setForgotPhone, setForgotEmail, setForgotOtpInput, setForgotNewPass, setForgotOtpStatus, setForgotOtpSentTo, setReg } from './auth.js';
 import { bulkCollectInfo, bulkDateISO, bulkLegs, bulkResizeLegs, bulkTier, defaultForm, form, rShop, setFormAutoGpsDone, setFormGpsNote, setBulkTier, setBulkOrigin, setForm, setBulkLegs, setHeroOrderId, setShopHeroOrderId, setShopOrderFilter } from './shop.js';
-import { activeBikerOrders, canAcceptOrder, cancelRate, genPin, isSubActive, livePushPaused, manageLivePush, orderPins, pinMode, rBiker, saveOrderPin, setBikerAvailChip, setBikerAvailTw, subLabel, syncOrderPins, trialUntil, verifyDeliveryPin, setPinMode, setLivePushPaused } from './biker.js';
+import { activeBikerOrders, canAcceptOrder, cancelRate, genPin, isSubActive, livePushPaused, manageLivePush, orderPins, pinMode, rBiker, requestNearbyBoard, saveOrderPin, setBikerAvailChip, setBikerAvailTw, subLabel, syncOrderPins, trialUntil, verifyDeliveryPin, setPinMode, setLivePushPaused } from './biker.js';
 import { adminExpandedBatch, initAdminLiveMap, rAdmin, setAdminExpandedBatch } from './admin.js';
 import { doMarker, initMap, initPublicTrackMap, initRouteMap, initTrackMap, mapInst, puMarker, publicTrackData, publicTrackFetching, publicTrackTimer, routeLine, routeMapInst, routeOrderId, trackMapInst, trackOrderId, setTrackMapInst, setTrackBikerMarker, setTrackMapFor, setTrackOrderId, setRouteMapInst, setRouteBikerMarker, setRouteMapFor, setRouteOrderId, setPublicTrackData, setPublicTrackFetching, setPublicTrackTimer } from './map.js';
 import { initPush, resetPushBanner } from './push.js';
@@ -1128,6 +1128,7 @@ export function bind(){
           id:newId,codeId:codeId,name:name,shopName:shopName,phone:phone,email:email,
           role:"shop",dob:dob,nrc:nrc,
           address:reg.address.trim()||(tsObj.name+"၊ ရန်ကုန်"),
+          homeTownship:reg.township,
           lat:tsObj.lat,lng:tsObj.lng,tier:"new",completedOrders:0,isVerified:false,isSuspended:false,adminNote:"",
           nrcPhoto:nrcPath,nrcBackPhoto:nrcBackPath,selfiePhoto:selfiePath,holdNrcPhoto:holdNrcPath,nrcPhotoPath:nrcPath,nrcBackPhotoPath:nrcBackPath,selfiePhotoPath:selfiePath,holdNrcPhotoPath:holdNrcPath
         };
@@ -1136,6 +1137,7 @@ export function bind(){
           id:newId,codeId:codeId,name:name,phone:phone,email:email,
           role:"biker",dob:dob,nrc:nrc,
           vehicle:reg.vehicle,createdAt:new Date().toISOString(),
+          homeTownship:reg.township,
           rating:5.0,isVerified:false,isSuspended:false,subExpiry:Date.now()+14*DAY,adminNote:"", // 14-day free trial from registration
           nrcPhoto:nrcPath,nrcBackPhoto:nrcBackPath,selfiePhoto:selfiePath,holdNrcPhoto:holdNrcPath,nrcPhotoPath:nrcPath,nrcBackPhotoPath:nrcBackPath,selfiePhotoPath:selfiePath,holdNrcPhotoPath:holdNrcPath
         };
@@ -1733,11 +1735,35 @@ export function bind(){
     el.onclick=function(){setShopOrderFilter(el.getAttribute("data-f"));render();};
   });
   // #7: biker available-board filter — chips + pickup-township dropdown.
+  // #11: [🏠 အိမ်နား] needs a home township set, [📍 အနီးအနား] needs
+  // a live location read — both leave the chip unchanged on failure.
   document.querySelectorAll(".bAvailChip").forEach(function(el){
-    el.onclick=function(){setBikerAvailChip(el.getAttribute("data-chip"));render();};
+    el.onclick=function(){
+      var chip=el.getAttribute("data-chip");
+      if(chip==="home"){
+        var me=cur();
+        if(!me||!me.homeTownship){showMsg("အိမ်မြို့နယ် မထားရသေးဘူး — Profile မှာ ရွေးပေးပါ",true);return;}
+        setBikerAvailChip("home");render();return;
+      }
+      if(chip==="nearby"){requestNearbyBoard();return;}
+      setBikerAvailChip(chip);render();
+    };
   });
   var bAvailTw=document.getElementById("bAvailTw");
   if(bAvailTw)bAvailTw.onchange=function(){setBikerAvailTw(bAvailTw.value);render();};
+  // #11: home township select on the biker board. Follows the dSusp
+  // pattern: optimistic local save, server call, revert on failure.
+  var homeTw=document.getElementById("homeTw");
+  if(homeTw)homeTw.onchange=async function(){
+    var me=cur();if(!me)return;
+    var us=users();var idx=us.findIndex(function(x){return x.id===me.id});
+    if(idx<0)return;
+    var old=us[idx].homeTownship||"";
+    us[idx].homeTownship=homeTw.value||"";saveUsers(us);
+    var ok=await sbSaveUser(us[idx]);
+    if(ok){showMsg("အိမ်မြို့နယ် သိမ်းပြီးပါပြီ");render();}
+    else{us[idx].homeTownship=old;saveUsers(us);showMsg("Supabase သို့ မပို့နိုင်ပါ — ထပ်ကြိုးစားပါ။",true);}
+  };
   async function bulkCancelGo(code){
     var os=orders(),legs=os.filter(function(x){return x.batchCode===code&&x.status==="pending";});
     if(legs.length===0)return;
