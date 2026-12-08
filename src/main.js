@@ -2337,6 +2337,7 @@ export function __boot(){
   if(__booted)return;__booted=true;
   seed();
   render();
+  if(typeof hideSplash==="function")hideSplash(); // splash (logo lockup) fades once the app renders
   initRealtime();
   initRetryWatch();
   initPush(); // Push Step 2: banner / re-subscribe when logged in.
