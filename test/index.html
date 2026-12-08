@@ -11,10 +11,15 @@
 <link rel="manifest" href="manifest.webmanifest">
 <!-- FIXED VERSION: demo accounts removed, XSS escaping added, Supabase Auth OTP, KYC via private Storage. See README.md in this folder. Original file was not modified. -->
 <!-- Vite build (Step 5): single module entry; CSS (style.css + Leaflet) is bundled from main.js. No manual ?v= cache-buster — Vite hashes filenames. -->
-  <script type="module" crossorigin src="/emerd/test/assets/index-Bi-Lpyt6.js"></script>
+  <script type="module" crossorigin src="/emerd/test/assets/index-D5faH9dD.js"></script>
   <link rel="stylesheet" crossorigin href="/emerd/test/assets/index-QVK9Ao6E.css">
 </head>
 <body>
+<!-- Splash: brand lockup shown while the app boots, hidden by __boot() (main.js) or after 3s max. -->
+<div id="splash" style="position:fixed;inset:0;z-index:9999;background:#ffffff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity .45s ease">
+  <img src="/emerd/test/logo-lockup.png" alt="EmerD — Emergency Delivery · Yangon" style="width:min(320px,84vw);height:auto">
+  <p style="color:#6b7280;font-size:13px;margin:0">ဖွင့်နေပါတယ်…</p>
+</div>
 <div id="app">
   <div style="padding:40px 20px;text-align:center;color:#4b5563">
     <p style="font-weight:600;margin-bottom:8px">Loading App...</p>
@@ -24,6 +29,8 @@
 </div>
 <script>
 (function(){var b=document.getElementById("bootRetry");if(!b)return;b.onclick=function(){location.reload();};setTimeout(function(){if(document.getElementById("bootRetry"))b.style.display="inline-block";},8000);})();
+function hideSplash(){var s=document.getElementById("splash");if(!s)return;s.style.opacity="0";setTimeout(function(){if(s.parentNode)s.parentNode.removeChild(s);},500);}
+setTimeout(hideSplash,3000); // safety cap: never cover the app longer than 3s
 </script>
 </body>
 </html>
