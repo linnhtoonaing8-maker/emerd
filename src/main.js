@@ -2337,7 +2337,9 @@ export function __boot(){
   if(__booted)return;__booted=true;
   seed();
   render();
-  if(typeof hideSplash==="function")hideSplash(); // splash (logo lockup) fades once the app renders
+  // Splash: keep the EmerD lockup visible ~1.8s so the words can be read, then fade.
+  // (Before: hidden the instant the app rendered, so the words flashed by too fast.)
+  setTimeout(function(){ if(typeof hideSplash==="function")hideSplash(); }, 1800);
   initRealtime();
   initRetryWatch();
   initPush(); // Push Step 2: banner / re-subscribe when logged in.
