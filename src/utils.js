@@ -9,6 +9,14 @@ export function sl(s){return{pending:"စောင့်ဆိုင်းဆဲ
 export function escapeHtml(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 
 export function n(x){return Number(x).toLocaleString()}
+// #10: effective item-price cap for a shop. cap_limit (set by the admin
+// cap raise) overrides the tier default; null means tier default
+// (new 30,000 / trusted 100,000). Safe default 30,000 for unknown tiers.
+export function effectiveCap(u){
+  if(u && u.capLimit!=null && Number(u.capLimit)>0) return Number(u.capLimit);
+  if(u && u.tier==="trusted") return 100000;
+  return 30000;
+}
 
 export function fmtDate(ts){if(!ts)return"-";var d=new Date(ts);return d.toLocaleDateString("en-GB")}
 // Wallet removed: the available-balance helper is deleted — shop side is direct cash only.

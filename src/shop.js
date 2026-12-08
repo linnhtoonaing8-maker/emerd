@@ -5,7 +5,7 @@
 
 import { TS_DATA } from './config.js';
 import { bulkTsByName, fee, nearestTownship, weightFee } from './pricing.js';
-import { escapeHtml, fmtDate, n, renderPhotoStrip, sl } from './utils.js';
+import { escapeHtml, fmtDate, n, renderPhotoStrip, sl, effectiveCap } from './utils.js';
 import { orders } from './db.js';
 import { heroAmounts, heroTimeline, kgSizeLine, orderPins, pinMode } from './biker.js';
 import { msg, isErr, shopTab } from './main.js';
@@ -121,7 +121,20 @@ export function rShop(u){
     h+='<div class="row"><div class="form-group"><label>အလေးချိန် (kg) *</label><input id="fkg" type="number" step="0.1" min="0" value="'+(form.weightKg||"")+'" placeholder="ဥပမာ 2.5"></div>';
     h+='<div class="form-group"><label>အရွယ်အစား</label><select id="fsz"><option'+(form.size==="သေး"?' selected':'')+'>သေး</option><option'+(form.size==="အလတ်"?' selected':'')+'>အလတ်</option><option'+(form.size==="ကြီး"?' selected':'')+'>ကြီး</option></select></div></div>';
     h+='<p style="font-size:11px;color:#6b7280;margin-top:-8px;margin-bottom:10px">4 kg အထိ ပုံမှန်ဈေး · ကျော်ရင် 1 kg ကို 500 ကျပ် ထပ်ပေါင်းမယ် · ကြီး (တီဗီ/ပရိဘောဂ) ဆို ကား Biker ပဲ မြင်ရမယ်</p>';
-    h+='<p style="font-size:11px;color:#6b7280;margin-top:-8px;margin-bottom:10px">'+(u.tier==="new"?"* ဆိုင်အသစ် အများဆုံး ၃၀,၀၀၀ ကျပ် (၅ ကြောင်းပြည့်လျှင် ၁ သိန်းတိုးမည်)":"* Trusted ဆိုင် အများဆုံး ၁၀၀,၀၀၀ ကျပ်")+'</p>';
+    // #10: clear prepay + cap display (blue section, before the fee box).
+    var shopCap=effectiveCap(u), shopCo=u.completedOrders||0, capLine;
+    if(u.tier==="new"){
+      capLine='သင့် cap: <b>'+n(shopCap)+' ကျပ်</b> (ဆိုင်အသစ်) · ပြီးမြောက် '+shopCo+' ကြောင်း — 5 ကြောင်း ပြည့်ရင် Trusted (1 သိန်း) ဖြစ်မယ်';
+    }else{
+      capLine='သင့် cap: <b>'+n(shopCap)+' ကျပ်</b> (Trusted) · ပြီးမြောက် '+shopCo+' ကြောင်း';
+      if(shopCap>=200000){ capLine+=' — အများဆုံး ၂ သိန်း ရောက်ပြီ'; }
+      else if((shopCap<150000&&shopCo>=5)||(shopCap>=150000&&shopCo>=10)){ capLine+=' — 5 ကြောင်း ပြည့်ပြီးပြီ၊ Admin က cap တိုးပေးနိုင်ပါတယ်'; }
+    }
+    h+='<div style="border:2px solid #2563eb;background:#eff6ff;border-radius:10px;padding:10px;margin-bottom:10px">';
+    h+='<div style="font-size:14px;font-weight:800;color:#1e40af">💰 Biker ကြိုရှင်းရမယ်: <span id="lblPrepay">'+n(form.itemPrice)+' ကျပ်</span></div>';
+    h+='<div style="font-size:12px;color:#374151;margin-top:2px">Biker က ဆိုင်မှာ ကြိုရှင်းပြီး ဝယ်သူဆီက ပြန်ကောက်မယ်</div>';
+    h+='<div style="font-size:12px;color:#374151;margin-top:4px">'+capLine+'</div>';
+    h+='</div>';
     h+='<div class="fee-box"><div class="line"><span>ပစ္စည်းတန်ဖိုး (Biker ကြိုရှင်းမည်)</span><span id="lblItem">'+n(form.itemPrice)+' ကျပ်</span></div>';
     h+='<div class="line"><span>ပို့ခ (<span id="lblKm">'+form.distanceKm+'</span> km)</span><span id="lblFee">'+n(fd)+' ကျပ်</span></div>';
     h+='<div class="line" id="lblWRow" style="'+(fw>0?'':'display:none')+'"><span>အလေးချိန် ထပ်ပေါင်း (<span id="lblKg">'+(form.weightKg||0)+'</span> kg)</span><span id="lblWFee">'+n(fw)+' ကျပ်</span></div>';
@@ -143,7 +156,7 @@ export function rShop(u){
     var bOrigin=bulkTsByName(bulkOrigin||(u.lat!=null?nearestTownship(u.lat,u.lng).name:form.pickupTownship));
     var bInfo=bulkCollectInfo();
     h+='<div class="card"><h2 style="font-weight:700;margin-bottom:8px">📦 အစုလိုက် အော်ဒါ တင်ရန် (Bulk)</h2>';
-    h+='<p style="font-size:12px;color:#6b7280;margin-bottom:10px">ဒီနေ့ ကောက် → မနက်ဖန် ဒါမှမဟုတ် တဘက်ခါ ရောက် · နေ့ချင်း မပါဘူး · Biker က ပစ္စည်းဖိုး အကုန် ကြိုရှင်းပေးမည် · PIN မပါဘူး (ဓာတ်ပုံ သက်သေနဲ့ ပို့မည်)</p>';
+    h+='<p style="font-size:12px;color:#6b7280;margin-bottom:10px">ဒီနေ့ ကောက် → မနက်ဖန် ဒါမှမဟုတ် တဘက်ခါ ရောက် · နေ့ချင်း မပါဘူး · Biker က ပစ္စည်းဖိုး အကုန် ကြိုရှင်းပေးမည် · 💰 ငွေ cap မရှိ · PIN မပါဘူး (ဓာတ်ပုံ သက်သေနဲ့ ပို့မည်)</p>';
     h+='<div style="border:2px solid #16a34a;background:#f0fdf4;border-radius:10px;padding:10px;margin-bottom:10px"><p style="font-weight:800;color:#15803d;font-size:14px;margin-bottom:8px">🟢 ဆိုင်ဘက် — ထွက်ခွာမယ့်နေရာ</p>';
     h+='<div style="display:flex;gap:8px;margin-bottom:10px"><button type="button" class="blkTier" data-tier="5" style="flex:1;padding:12px;border-radius:10px;border:2px solid '+(bulkTier===5?'#16a34a':'#e5e7eb')+';background:'+(bulkTier===5?'#dcfce7':'#fff')+';font-weight:700;font-size:15px">၅ ခု</button><button type="button" class="blkTier" data-tier="10" style="flex:1;padding:12px;border-radius:10px;border:2px solid '+(bulkTier===10?'#16a34a':'#e5e7eb')+';background:'+(bulkTier===10?'#dcfce7':'#fff')+';font-weight:700;font-size:15px">၁၀ ခု</button></div>';
     h+='<div class="form-group"><label>ဆိုင်ရှိရာ မြို့နယ် (ထွက်ခွာ)</label><select id="blkOrigin">'+TS_DATA.map(function(t){return '<option'+(bOrigin.name===t.name?' selected':'')+'>'+escapeHtml(t.name)+'</option>'}).join("")+'</select></div>';

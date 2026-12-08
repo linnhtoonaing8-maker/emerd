@@ -12,7 +12,7 @@
 import './style.css';
 import { DAY, PAGE_SIZE, TS_DATA, USER_COLS } from './config.js';
 import { bulkFee5, bulkOrigins, bulkStopFee, bulkTsByName, calcRoadKm, fee, nearestTownship, weightFee } from './pricing.js';
-import { sl, escapeHtml, n, fmtDate, compressImage } from './utils.js';
+import { sl, escapeHtml, n, fmtDate, compressImage, effectiveCap } from './utils.js';
 import { addNotif, adoptRow, blacklist, cur, disputes, findProfileByEmail, hasAuthSession, initRealtime, initRetryWatch, isBlacklisted, notifs, orders, recoveryMode, retryUnsyncedOrders, saveBlacklist, saveDisputes, saveNotifs, saveOrders, saveSubReqs, saveUsers, sb, sbSaveDispute, sbSaveOrder, sbSaveSubReq, sbSaveUser, seed, setCur, setHasAuthSession, setRecoveryMode, setShowChangePass, showChangePass, subReqs, syncBlacklistFromSupabase, syncDisputesFromSupabase, syncNotifsFromSupabase, syncOrdersFromSupabase, syncSubReqsFromSupabase, syncUsersFromSupabase, unreadCount, users } from './db.js';
 import { authErrText, authRedirectUrl, clearStoredPassword, forgotEmail, forgotPhone, otpCooldownSec, otpCooldownTimer, otpSending, rChangePassModal, rForgotModal, rLogin, rRecoveryModal, rRegister, reg, restoreAuthSession, showForgotPass, setShowForgotPass, setOtpSending, setOtpCooldownSec, setOtpCooldownTimer, setForgotOtpSent, setForgotPhone, setForgotEmail, setForgotOtpInput, setForgotNewPass, setForgotOtpStatus, setForgotOtpSentTo, setReg } from './auth.js';
 import { bulkCollectInfo, bulkDateISO, bulkLegs, bulkResizeLegs, bulkTier, defaultForm, form, rShop, setFormAutoGpsDone, setFormGpsNote, setBulkTier, setBulkOrigin, setForm, setBulkLegs, setHeroOrderId, setShopHeroOrderId, setShopOrderFilter } from './shop.js';
@@ -347,6 +347,29 @@ export function rDetailModal(){
       '</div>';
 
     h+='<div style="display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid #e5e7eb;padding-top:12px;margin-top:10px">';
+    // #10: item-price cap + admin raise (shops only).
+    if(target.role==="shop"){
+      var cap=effectiveCap(target);
+      var co=target.completedOrders||0;
+      h+='<div style="width:100%;padding:10px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;margin-bottom:4px">';
+      h+='<p style="font-size:13px;margin:0"><b>Cap:</b> '+n(cap)+' ကျပ် · ပြီးမြောက် '+co+' ကြောင်း</p>';
+      if(target.tier==="trusted"){
+        if(cap>=200000){
+          h+='<p style="font-size:12px;color:#6b7280;margin:6px 0 0">အများဆုံး ၂ သိန်းရောက်ပြီ</p>';
+        }else{
+          var need=cap<150000?5:10;
+          if(co>=need){
+            h+='<button class="btn-sm btn-green dCapRaise" data-id="'+target.id+'" style="margin-top:8px">＋ ၅ သောင်း တိုးမည် → '+n(Math.min(cap+50000,200000))+' ကျပ်</button>';
+          }else{
+            h+='<button class="btn-sm" disabled style="margin-top:8px">＋ ၅ သောင်း တိုးမည်</button>';
+            h+='<p style="font-size:12px;color:#6b7280;margin:6px 0 0">'+need+' ကြောင်း ပြည့်မှ တိုးနိုင်မယ် (နောက် '+(need-co)+' ကြောင်း လိုသေးတယ်)</p>';
+          }
+        }
+      }else{
+        h+='<p style="font-size:12px;color:#6b7280;margin:6px 0 0">Trusted ဖြစ်မှ cap တိုးနိုင်မယ်</p>';
+      }
+      h+='</div>';
+    }
     if(!target.isVerified){
       h+='<button class="btn-sm btn-blue dVerify" data-id="'+target.id+'">✅ Verify KYC</button>';
     }
@@ -696,6 +719,8 @@ export function updateFeePreview(){
   var p=Number(fp.value)||0,k=Number(fk.value)||0,kg=fkg?Number(fkg.value)||0:0;
   var fd=fee(k),fw=weightFee(kg),f=fd+fw;
   document.getElementById("lblItem").textContent=n(p)+" ကျပ်";
+  // #10: prepay amount follows the typed item price.
+  var lp=document.getElementById("lblPrepay");if(lp)lp.textContent=n(p)+" ကျပ်";
   var lkm=document.getElementById("lblKm");if(lkm)lkm.textContent=k;
   document.getElementById("lblFee").textContent=n(fd)+" ကျပ်";
   var lwr=document.getElementById("lblWRow");if(lwr)lwr.style.display=fw>0?"":"none";
@@ -1306,8 +1331,10 @@ export function bind(){
     var pt=document.getElementById("fpt").value;
     var dt2=document.getElementById("fdt").value;
     if(price<=0||km<=0){showMsg("ပစ္စည်းတန်ဖိုးနှင့် အကွာအဝေး မှန်ကန်စွာ ဖြည့်ပါ",true);return}
-    if(u.tier==="new"&&price>30000){showMsg("ဆိုင်အသစ်များသည် ၃၀,၀၀၀ ကျပ်အောက်သာ တင်နိုင်ပါသည်",true);return}
-    if(u.tier==="trusted"&&price>100000){showMsg("Trusted ဆိုင်များသည် ၁၀၀,၀၀၀ ကျပ်အောက်သာ တင်နိုင်ပါသည်",true);return}
+    // #10: one check against the effective cap (tier default, or the
+    // admin-raised cap_limit). Hard block, as before.
+    var cap=effectiveCap(u);
+    if(price>cap){showMsg((u.tier==="trusted"?"Trusted ဆိုင်များသည် ":"ဆိုင်အသစ်များသည် ")+n(cap)+" ကျပ်အောက်သာ တင်နိုင်ပါသည်",true);return}
     if(!pu||!dfo||!cp){showMsg("လိပ်စာနှင့် Customer ဖုန်း အပြည့်အစုံ ဖြည့်ပါ",true);return}
     var fkgEl=document.getElementById("fkg");var kg=fkgEl?Number(fkgEl.value)||0:0;
     var fszEl=document.getElementById("fsz");var sz=fszEl?fszEl.value||"သေး":"သေး";
@@ -1369,8 +1396,8 @@ export function bind(){
       var cn=((document.getElementById("blk_cn"+i)||{}).value||"").trim();
       var cp=((document.getElementById("blk_cp"+i)||{}).value||"").trim();
       if(price<=0||kg<=0||!dest||!cn||!cp){showMsg("ပစ္စည်း "+(i+1)+" အတွက် တန်ဖိုး၊ အလေးချိန်၊ မြို့နယ်၊ Customer နာမည်/ဖုန်း အကုန် ဖြည့်ပါ",true);return;}
-      if(u.tier==="new"&&price>30000){showMsg("ပစ္စည်း "+(i+1)+": ဆိုင်အသစ်များသည် တစ်ခု ၃၀,၀၀၀ ကျပ်အောက်သာ တင်နိုင်ပါသည်",true);return;}
-      if(u.tier==="trusted"&&price>100000){showMsg("ပစ္စည်း "+(i+1)+": Trusted ဆိုင်များသည် တစ်ခု ၁၀၀,၀၀၀ ကျပ်အောက်သာ တင်နိုင်ပါသည်",true);return;}
+      // #10: bulk orders have NO money cap (neither per-item nor total) —
+      // the per-item cap checks that were here are deleted on purpose.
       legs.push({price:price,kg:kg,size:sz,dest:dest,cn:cn,cp:cp});
     }
     var batchCode="BLK-"+Date.now().toString().slice(-6)+randSuffix().toUpperCase();
@@ -2018,6 +2045,29 @@ export function bind(){
     var ok=await sbSaveUser(us[idx]);
     if(ok){showMsg("["+(us[idx].codeId||uid)+"] ကို Trusted ပြောင်းပြီးပါပြီ");}
     else{us[idx].tier=oldTier;saveUsers(us);showMsg("Supabase သို့ မပို့နိုင်ပါ — Trusted ပြောင်းမအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
+  };
+
+  // #10: admin cap raise — +50,000 per raise, max 200,000. Manual only.
+  // Eligibility: 5 completed orders unlocks the raise to 150,000;
+  // 10 completed orders unlocks the raise to 200,000.
+  var dCap=document.querySelector(".dCapRaise");
+  if(dCap)dCap.onclick=async function(){
+    var uid=dCap.getAttribute("data-id");
+    var us=users();var idx=us.findIndex(function(x){return x.id===uid});
+    if(idx<0)return;
+    var s=us[idx];
+    if(s.role!=="shop"||s.tier!=="trusted")return;
+    var cap=effectiveCap(s);
+    if(cap>=200000){showMsg("အများဆုံး ၂ သိန်းရောက်ပြီ",true);return;}
+    var need=cap<150000?5:10;
+    if((s.completedOrders||0)<need){showMsg(need+" ကြောင်း ပြည့်မှ တိုးနိုင်မယ်",true);return;}
+    // FIXED (Batch D, item 1): sbSaveUser + revert on failure (see dVerify).
+    var oldCap=s.capLimit;
+    var next=Math.min(cap+50000,200000);
+    s.capLimit=next;saveUsers(us);
+    var ok=await sbSaveUser(s);
+    if(ok){showMsg("["+(s.codeId||uid)+"] ရဲ့ cap ကို "+n(next)+" ကျပ် တိုးပေးပြီးပါပြီ");}
+    else{s.capLimit=oldCap;saveUsers(us);showMsg("Supabase သို့ မပို့နိုင်ပါ — Cap တိုးမအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
   };
 
   // Wallet removed: admin Top-up deleted — shop side is direct cash only.

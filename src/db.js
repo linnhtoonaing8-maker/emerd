@@ -57,7 +57,10 @@ export async function sbSaveUser(u){
     rating: (u.rating!=null?u.rating:5.0),
     dob: u.dob||null, nrc: u.nrc||null, vehicle: u.vehicle||null,
     lat: (u.lat!=null?u.lat:null), lng: (u.lng!=null?u.lng:null),
-    admin_note: u.adminNote||null
+    admin_note: u.adminNote||null,
+    // #10: cap_limit is only in the full row — the legacy/safe fallbacks
+    // below omit it, so a save still succeeds before Part 21 is run.
+    cap_limit: (u.capLimit!=null?u.capLimit:null)
   };
   try{
     var res = await sb.from("users").upsert(row);
@@ -408,6 +411,10 @@ export function mapUserRow(u){
     id: u.id, codeId: u.code_id || "", name: u.name || "", phone: u.phone || "",
     email: u.email || "", role: u.role || "shop",
     shopName: u.shop_name || "", address: u.address || "", tier: u.tier || "new",
+    // #10: cap_limit is not in USER_COLS (so the select keeps working
+    // before Part 21 is run); null means "tier default". The value is
+    // filled in by the best-effort fetch in syncUsersFromSupabase.
+    capLimit: (u.cap_limit==null?null:Number(u.cap_limit)),
     completedOrders: Number(u.completed_orders) || 0, cancelCount: Number(u.cancel_count) || 0,
     isVerified: !!u.is_verified, isSuspended: !!u.is_suspended,
     subExpiry: Number(u.sub_expiry) || 0,
@@ -461,6 +468,9 @@ export async function syncUsersFromSupabase(){
           if(su.lat==null&&lu.lat!=null)merged.lat=lu.lat;
           if(su.lng==null&&lu.lng!=null)merged.lng=lu.lng;
           if(!su.adminNote&&lu.adminNote)merged.adminNote=lu.adminNote;
+          // #10: same idea for the cap — the remote row carries null
+          // until Part 21 is run / the next push saves it.
+          if(su.capLimit==null&&lu.capLimit!=null)merged.capLimit=lu.capLimit;
         }
         delete merged.password;
         return merged;
@@ -473,6 +483,24 @@ export async function syncUsersFromSupabase(){
       });
       saveUsers(mapped);
     }
+    // #10: cap_limit is not in USER_COLS, so fetch it separately.
+    // Best-effort only — ignored when the column does not exist yet
+    // (Part 21 not run), so the app keeps working either way.
+    try{
+      var cr = await sb.from("users").select("id,cap_limit");
+      if(!cr.error && Array.isArray(cr.data)){
+        var local2 = users();
+        var changed = false;
+        cr.data.forEach(function(row){
+          var lu = local2.find(function(x){return x.id===row.id});
+          if(lu){
+            var v = (row.cap_limit==null?null:Number(row.cap_limit));
+            if(lu.capLimit!==v){ lu.capLimit=v; changed=true; }
+          }
+        });
+        if(changed) saveUsers(local2);
+      }
+    }catch(e){ /* cap_limit column not created yet */ }
   }catch(e){ console.log("Sync users err", e); }
 }
 export async function syncNotifsFromSupabase(){

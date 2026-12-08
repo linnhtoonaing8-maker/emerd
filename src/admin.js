@@ -4,7 +4,7 @@
 // runs when called.
 
 import L from 'leaflet';
-import { escapeHtml, fmtDate, matchSearch, n, renderPhotoStrip, sl } from './utils.js';
+import { escapeHtml, fmtDate, matchSearch, n, renderPhotoStrip, sl, effectiveCap } from './utils.js';
 import { blacklist, disputes, orders, subReqs, users } from './db.js';
 import { bulkDoneCount, bulkGroupStatus, shopGroups } from './shop.js';
 import { cancelRate, isSubActive, liveAgeText, orderPins, subLabel } from './biker.js';
@@ -133,7 +133,7 @@ export function rAdmin(u){
       h+='<p class="oid"><span class="id-chip">'+(s.codeId||"")+'</span>'+escapeHtml(s.shopName)+(s.isVerified?" ✅":" ⏳")+(s.isSuspended?" 🚫":"")+'</p>';
       h+='<p>'+escapeHtml(s.name)+' · '+escapeHtml(s.phone)+(s.email?' · '+escapeHtml(s.email):'')+'</p>';
       h+='<p style="font-size:12px">DOB: <b>'+escapeHtml(s.dob||"-")+'</b> · NRC: <b>'+escapeHtml(s.nrc||"-")+'</b></p>';
-      h+='<p>Tier: <b style="color:'+(s.tier==="trusted"?"#16a34a":"#f97316")+'">'+s.tier.toUpperCase()+'</b> · ပြီးမြောက် '+(s.completedOrders||0)+'</p>';
+      h+='<p>Tier: <b style="color:'+(s.tier==="trusted"?"#16a34a":"#f97316")+'">'+s.tier.toUpperCase()+'</b> · Cap '+n(effectiveCap(s))+' ကျပ် · ပြီးမြောက် '+(s.completedOrders||0)+'</p>';
       if(s.adminNote)h+='<p style="font-size:11px;color:#6b21a8">📝 '+escapeHtml(s.adminNote)+'</p>';
       h+='</div><div style="display:flex;flex-direction:column;gap:6px">';
       h+='<button class="btn-sm btn-indigo bdetail" data-id="'+s.id+'">အသေးစိတ်</button>';
