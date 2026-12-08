@@ -72,7 +72,13 @@ export function deadlineInfo(o){
   if(!acc||isNaN(acc))return null;
   var dl=acc+5*60*60*1000;
   var d=new Date(dl);
-  var at=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+  var hhmm=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+  // Show the date when the deadline is not today: "19:56" alone reads
+  // as today, which is wrong for an order accepted days ago (e.g. a
+  // Dec 6 deadline shown on Dec 8). Device-local time throughout.
+  var nowD=new Date();
+  var sameDay=d.getFullYear()===nowD.getFullYear()&&d.getMonth()===nowD.getMonth()&&d.getDate()===nowD.getDate();
+  var at=sameDay?hhmm:(d.getDate()+" "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()]+" "+hhmm);
   var rem=dl-Date.now();
   if(rem>30*60*1000){
     var mins=Math.floor(rem/60000), hh=Math.floor(mins/60), mm=mins%60;
@@ -84,7 +90,12 @@ export function deadlineInfo(o){
     return {state:"near",color:"#b45309",text:"အချိန်နီးပြီ · "+left+" မိနစ်လို · အရောက် "+at,short:"အချိန်နီးပြီ · "+left+" မိနစ်လို"};
   }
   var over=Math.ceil(-rem/60000), oh=Math.floor(over/60), om=over%60;
-  var overTxt=oh>0?(om>0?oh+" နာရီ "+om+" မိနစ်":oh+" နာရီ"):om+" မိနစ်";
+  // Overdue by a day or more: show days, e.g. "၁ ရက် ၁၇ နာရီ
+  // ကျော်သွားပြီ" instead of "၄၁ နာရီ ကျော်သွားပြီ".
+  var od=Math.floor(oh/24), orh=oh%24, overTxt;
+  if(od>0)overTxt=od+" ရက်"+(orh>0?" "+orh+" နာရီ":"")+(om>0?" "+om+" မိနစ်":"");
+  else if(oh>0)overTxt=oh+" နာရီ"+(om>0?" "+om+" မိနစ်":"");
+  else overTxt=om+" မိနစ်";
   return {state:"late",color:"#dc2626",text:"နောက်ကျနေပြီ · အရောက် "+at+" · "+overTxt+" ကျော်သွားပြီ",short:"နောက်ကျနေပြီ"};
 }
 // Full countdown line for the my-orders hero card ("" when it does
