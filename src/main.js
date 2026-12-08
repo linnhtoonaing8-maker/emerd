@@ -16,7 +16,7 @@ import { sl, escapeHtml, n, fmtDate, compressImage } from './utils.js';
 import { addNotif, adoptRow, cur, disputes, findProfileByEmail, hasAuthSession, initRealtime, initRetryWatch, notifs, orders, recoveryMode, retryUnsyncedOrders, saveDisputes, saveNotifs, saveOrders, saveSubReqs, saveUsers, sb, sbSaveDispute, sbSaveOrder, sbSaveSubReq, sbSaveUser, seed, setCur, setHasAuthSession, setRecoveryMode, setShowChangePass, showChangePass, subReqs, syncDisputesFromSupabase, syncNotifsFromSupabase, syncOrdersFromSupabase, syncSubReqsFromSupabase, syncUsersFromSupabase, unreadCount, users } from './db.js';
 import { authErrText, authRedirectUrl, clearStoredPassword, forgotEmail, forgotPhone, otpCooldownSec, otpCooldownTimer, otpSending, rChangePassModal, rForgotModal, rLogin, rRecoveryModal, rRegister, reg, restoreAuthSession, showForgotPass, setShowForgotPass, setOtpSending, setOtpCooldownSec, setOtpCooldownTimer, setForgotOtpSent, setForgotPhone, setForgotEmail, setForgotOtpInput, setForgotNewPass, setForgotOtpStatus, setForgotOtpSentTo, setReg } from './auth.js';
 import { bulkCollectInfo, bulkDateISO, bulkLegs, bulkResizeLegs, bulkTier, defaultForm, form, rShop, setFormAutoGpsDone, setFormGpsNote, setBulkTier, setBulkOrigin, setForm, setBulkLegs, setHeroOrderId, setShopHeroOrderId, setShopOrderFilter } from './shop.js';
-import { canAcceptOrder, cancelRate, genPin, isSubActive, livePushPaused, manageLivePush, orderPins, pinMode, rBiker, saveOrderPin, subLabel, syncOrderPins, trialUntil, verifyDeliveryPin, setPinMode, setLivePushPaused } from './biker.js';
+import { canAcceptOrder, cancelRate, genPin, isSubActive, livePushPaused, manageLivePush, orderPins, pinMode, rBiker, saveOrderPin, setBikerAvailChip, setBikerAvailTw, subLabel, syncOrderPins, trialUntil, verifyDeliveryPin, setPinMode, setLivePushPaused } from './biker.js';
 import { adminExpandedBatch, initAdminLiveMap, rAdmin, setAdminExpandedBatch } from './admin.js';
 import { doMarker, initMap, initPublicTrackMap, initRouteMap, initTrackMap, mapInst, puMarker, publicTrackData, publicTrackFetching, publicTrackTimer, routeLine, routeMapInst, routeOrderId, trackMapInst, trackOrderId, setTrackMapInst, setTrackBikerMarker, setTrackMapFor, setTrackOrderId, setRouteMapInst, setRouteBikerMarker, setRouteMapFor, setRouteOrderId, setPublicTrackData, setPublicTrackFetching, setPublicTrackTimer } from './map.js';
 import { initPush, resetPushBanner } from './push.js';
@@ -1231,6 +1231,12 @@ export function bind(){
   if(fk)fk.oninput=function(){form.distanceKm=Number(fk.value)||0;updateFeePreview()};
   var fkg=document.getElementById("fkg");if(fkg)fkg.oninput=function(){form.weightKg=Number(fkg.value)||0;updateFeePreview()};
   var fsz=document.getElementById("fsz");if(fsz)fsz.onchange=function(){form.size=fsz.value;};
+  // #7: keep typed ward/street in the form copy so a re-render (e.g. GPS
+  // tap) does not wipe them — same pattern as fp/fkg above.
+  var fpuw=document.getElementById("fpuw");if(fpuw)fpuw.oninput=function(){form.puWard=fpuw.value;};
+  var fpus=document.getElementById("fpus");if(fpus)fpus.oninput=function(){form.puStreet=fpus.value;};
+  var fdow=document.getElementById("fdow");if(fdow)fdow.oninput=function(){form.doWard=fdow.value;};
+  var fdos=document.getElementById("fdos");if(fdos)fdos.oninput=function(){form.doStreet=fdos.value;};
   if(fdn)fdn.onchange=function(){form.isDowntown=fdn.checked;updateFeePreview()};
   if(fpt)fpt.onchange=function(){
     var found=TS_DATA.find(function(x){return x.name===fpt.value});
@@ -1267,6 +1273,11 @@ export function bind(){
     var dt=false; // Downtown surcharge removed 2026-12-04
     var pu=document.getElementById("fpu").value.trim();
     var dfo=document.getElementById("fdo").value.trim();
+    // #7: optional ward/street (may be empty — card falls back to township).
+    var puw=((document.getElementById("fpuw")||{}).value||"").trim();
+    var pus=((document.getElementById("fpus")||{}).value||"").trim();
+    var dow=((document.getElementById("fdow")||{}).value||"").trim();
+    var dos=((document.getElementById("fdos")||{}).value||"").trim();
     var cp=document.getElementById("fcp").value.trim();
     var cn=document.getElementById("fcn").value.trim();
     var pt=document.getElementById("fpt").value;
@@ -1281,6 +1292,7 @@ export function bind(){
     var f=fee(km,dt)+weightFee(kg);
     var o={id:"ORD"+Date.now().toString().slice(-6)+randSuffix().toUpperCase(),shopId:u.id,shopCodeId:u.codeId||"",shopName:u.shopName,shopPhone:u.phone||"",shopOwnerName:u.name||"",itemPrice:price,deliveryFee:f,totalAmount:price+f,
       pickupAddress:pu,pickupTownship:pt,puLat:form.puLat,puLng:form.puLng,
+      puWard:puw,puStreet:pus,doWard:dow,doStreet:dos,
       dropoffAddress:dfo,dropoffTownship:dt2,doLat:form.doLat,doLng:form.doLng,
       customerPhone:cp,customerName:cn||"Customer",
       distanceKm:km,isDowntown:dt,weightKg:kg,size:sz,weightSurcharge:weightFee(kg),status:"pending",createdAt:new Date().toISOString()};
@@ -1659,6 +1671,12 @@ export function bind(){
   document.querySelectorAll(".shopFchip").forEach(function(el){
     el.onclick=function(){setShopOrderFilter(el.getAttribute("data-f"));render();};
   });
+  // #7: biker available-board filter — chips + pickup-township dropdown.
+  document.querySelectorAll(".bAvailChip").forEach(function(el){
+    el.onclick=function(){setBikerAvailChip(el.getAttribute("data-chip"));render();};
+  });
+  var bAvailTw=document.getElementById("bAvailTw");
+  if(bAvailTw)bAvailTw.onchange=function(){setBikerAvailTw(bAvailTw.value);render();};
   async function bulkCancelGo(code){
     var os=orders(),legs=os.filter(function(x){return x.batchCode===code&&x.status==="pending";});
     if(legs.length===0)return;

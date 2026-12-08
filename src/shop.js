@@ -14,7 +14,10 @@ export var defaultForm={
   itemPrice:20000,distanceKm:2.2,isDowntown:false,weightKg:0,size:"သေး",
   pickupAddress:"",pickupTownship:"ဗဟန်း",puLat:16.8170,puLng:96.1560,
   dropoffAddress:"",dropoffTownship:"တာမွေ",doLat:16.8110,doLng:96.1740,
-  customerName:"",customerPhone:""
+  customerName:"",customerPhone:"",
+  // #7 (2026-12-08): optional ward/street — shown on the biker board
+  // card (township + ward + street) so the biker can judge near/far.
+  puWard:"",puStreet:"",doWard:"",doStreet:""
 };
 export var form=JSON.parse(JSON.stringify(defaultForm));
 export function setForm(v){ form = v; }
@@ -114,7 +117,12 @@ export function rShop(u){
     h+='<div class="form-group"><label>ပို့ပေးရမယ့် လိပ်စာ</label><select id="fdt">'+TS_DATA.map(function(t){return '<option'+(form.dropoffTownship===t.name?' selected':'')+'>'+escapeHtml(t.name)+'</option>'}).join("")+'</select></div></div>';
 
     h+='<div class="form-group"><label>လာယူရမယ့် လိပ်စာ အတိအကျ</label><input id="fpu" type="text" value="'+escapeHtml(form.pickupAddress||u.address||"")+'" placeholder="ဆိုင်လိပ်စာ"></div>';
+    h+='<div class="row"><div class="form-group"><label>ရပ်ကွက် (ဆိုင်ဘက်)</label><input id="fpuw" type="text" value="'+escapeHtml(form.puWard)+'" placeholder="ဥပမာ ၁၈ ရပ်ကွက်"></div>';
+    h+='<div class="form-group"><label>လမ်း (ဆိုင်ဘက်)</label><input id="fpus" type="text" value="'+escapeHtml(form.puStreet)+'" placeholder="ဥပမာ စက်မှုလမ်း"></div></div>';
     h+='<div class="form-group"><label>ပို့ပေးရမယ့် လိပ်စာ အတိအကျ</label><input id="fdo" type="text" value="'+escapeHtml(form.dropoffAddress)+'" placeholder="အိမ်နံပါတ်၊ လမ်း၊ ရပ်ကွက်"></div>';
+    h+='<div class="row"><div class="form-group"><label>ရပ်ကွက် (ပို့ရမယ့်ဘက်)</label><input id="fdow" type="text" value="'+escapeHtml(form.doWard)+'" placeholder="ဥပမာ ၁၈ ရပ်ကွက်"></div>';
+    h+='<div class="form-group"><label>လမ်း (ပို့ရမယ့်ဘက်)</label><input id="fdos" type="text" value="'+escapeHtml(form.doStreet)+'" placeholder="ဥပမာ စက်မှုလမ်း"></div></div>';
+    h+='<p style="font-size:11px;color:#6b7280;margin-top:-8px;margin-bottom:10px">ရပ်ကွက်/လမ်း ဖြည့်ထားရင် Biker က နီးလား ဝေးလား ဆုံးဖြတ်လို့ ရမယ် (မဖြည့်လဲ ရတယ် — မြို့နယ်ပဲ ပြမယ်)</p>';
 
     h+='<div class="row"><div class="form-group"><label>Customer နာမည်</label><input id="fcn" type="text" value="'+escapeHtml(form.customerName)+'" placeholder="အမည်"></div>';
     h+='<div class="form-group"><label>Customer ဖုန်း</label><input id="fcp" type="text" value="'+escapeHtml(form.customerPhone)+'" placeholder="09xxxxxxxxx"></div></div>';

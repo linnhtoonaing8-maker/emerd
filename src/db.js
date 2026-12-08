@@ -102,7 +102,8 @@ export async function sbOrders(){
       totalAmount:o.total_amount, pickupTownship:o.pickup_township,
       dropoffTownship:o.dropoff_township, pickupAddress:o.pickup_address,
       dropoffAddress:o.dropoff_address, customerName:o.customer_name,
-      customerPhone:o.customer_phone
+      customerPhone:o.customer_phone, puWard:o.pu_ward||"", puStreet:o.pu_street||"",
+      doWard:o.do_ward||"", doStreet:o.do_street||""
     };
   });
 }
@@ -121,6 +122,11 @@ export async function sbSaveOrder(o){
     dropoff_township:o.dropoffTownship, pickup_address:o.pickupAddress,
     dropoff_address:o.dropoffAddress, customer_name:o.customerName,
     customer_phone:o.customerPhone, distance_km:o.distanceKm||null,
+    // #7 (2026-12-08): ward/street for the biker board card (Part 17
+    // columns). The legacy fallback below omits them, so an order still
+    // saves when Part 17 has not been run yet.
+    pu_ward:o.puWard||null, pu_street:o.puStreet||null,
+    do_ward:o.doWard||null, do_street:o.doStreet||null,
     is_downtown:!!o.isDowntown,
     pu_lat:(o.puLat!=null?o.puLat:null), pu_lng:(o.puLng!=null?o.puLng:null),
     do_lat:(o.doLat!=null?o.doLat:null), do_lng:(o.doLng!=null?o.doLng:null),
@@ -203,6 +209,9 @@ export function mapOrderRow(o){
     dropoffTownship:o.dropoff_township||"", pickupAddress:o.pickup_address||"",
     dropoffAddress:o.dropoff_address||"", customerName:o.customer_name||"",
     customerPhone:o.customer_phone||"", distanceKm:Number(o.distance_km)||0,
+    // #7: ward/street (Part 17 columns; "" when the row predates them).
+    puWard:o.pu_ward||"", puStreet:o.pu_street||"",
+    doWard:o.do_ward||"", doStreet:o.do_street||"",
     isDowntown:!!o.is_downtown, createdAt:o.created_at||new Date().toISOString(),
     puLat:(o.pu_lat==null?null:Number(o.pu_lat)), puLng:(o.pu_lng==null?null:Number(o.pu_lng)),
     doLat:(o.do_lat==null?null:Number(o.do_lat)), doLng:(o.do_lng==null?null:Number(o.do_lng)),
@@ -228,6 +237,12 @@ export function mergeOrderRow(lo, so){
   if(m.doLng==null&&lo.doLng!=null)m.doLng=lo.doLng;
   if(!m.shopPhone&&lo.shopPhone)m.shopPhone=lo.shopPhone;
   if(!m.shopOwnerName&&lo.shopOwnerName)m.shopOwnerName=lo.shopOwnerName;
+  // #7: same keep-local rule for ward/street — a row created before
+  // Part 17 carries NULLs that must not wipe the local values.
+  if(!m.puWard&&lo.puWard)m.puWard=lo.puWard;
+  if(!m.puStreet&&lo.puStreet)m.puStreet=lo.puStreet;
+  if(!m.doWard&&lo.doWard)m.doWard=lo.doWard;
+  if(!m.doStreet&&lo.doStreet)m.doStreet=lo.doStreet;
   if(!m.acceptedAt&&lo.acceptedAt)m.acceptedAt=lo.acceptedAt;
   if(!m.pickedUpAt&&lo.pickedUpAt)m.pickedUpAt=lo.pickedUpAt;
   if(!m.deliveredAt&&lo.deliveredAt)m.deliveredAt=lo.deliveredAt;

@@ -4,10 +4,10 @@
 // Vite Step 3f: ES module. Nothing runs at load; everything
 // runs when called.
 
-import { DAY } from './config.js';
+import { DAY, TS_DATA } from './config.js';
 import { calcRoadKm } from './pricing.js';
 import { escapeHtml, fmtDate, n, renderPhotoStrip, sl } from './utils.js';
-import { cur, orders, saveOrders, sb, subReqs, unreadCount } from './db.js';
+import { cur, getStore, orders, saveOrders, sb, setStore, subReqs, unreadCount } from './db.js';
 import { HERO_STEPS, bulkCarNeeded, bulkDoneCount, bulkGroupActive, bulkGroupStatus, bulkTotalKg, heroOrderId, shopGroups } from './shop.js';
 import { bikerTab, isErr, msg } from './main.js';
 
@@ -23,6 +23,40 @@ export function cancelRate(u){
 }
 export function canAcceptOrder(u){
   return cancelRate(u)<20;
+}
+// #7 (2026-12-08): biker available-board filter — chips
+// [အားလုံး][အရေးပေါ်][အစုလိုက်] + pickup-township dropdown.
+// Remembered in localStorage (yd6_bf) so it survives reload.
+// အရေးပေါ် = same-day orders, အစုလိုက် = bulk batches.
+export var bikerAvailChip="all", bikerAvailTw="all";
+export function saveBikerAvailFilter(){
+  try{ setStore("yd6_bf", JSON.stringify({chip:bikerAvailChip, tw:bikerAvailTw})); }catch(e){}
+}
+export function setBikerAvailChip(v){ bikerAvailChip = v; saveBikerAvailFilter(); }
+export function setBikerAvailTw(v){ bikerAvailTw = v; saveBikerAvailFilter(); }
+try{
+  var __bf = JSON.parse(getStore("yd6_bf")||"null");
+  if(__bf){
+    if(__bf.chip==="all"||__bf.chip==="urgent"||__bf.chip==="bulk") bikerAvailChip = __bf.chip;
+    if(typeof __bf.tw==="string" && (__bf.tw==="all" || TS_DATA.some(function(t){return t.name===__bf.tw;}))) bikerAvailTw = __bf.tw;
+  }
+}catch(e){}
+// #7: board address text — "township · ward · street", falling back to
+// township only when ward/street are empty. Never includes the house
+// number, customer name or phone before acceptance.
+export function boardAddrText(o, which){
+  var tw = which==="pu" ? o.pickupTownship : o.dropoffTownship;
+  var w = which==="pu" ? o.puWard : o.doWard;
+  var s = which==="pu" ? o.puStreet : o.doStreet;
+  var t = tw || "";
+  if(w) t += (t ? " · " : "") + w;
+  if(s) t += (t ? " · " : "") + s;
+  return t;
+}
+// #7: coloured pill label for the pickup/dropoff lines (mockup v3:
+// ယူရန် green, ပို့ရန် orange).
+export function addrPill(label, bg, color){
+  return '<span style="display:inline-block;background:'+bg+';color:'+color+';font-weight:700;border-radius:999px;padding:2px 8px;margin-right:6px">'+label+'</span>';
 }
 // Trial + plans: every biker gets 14 days free from account creation.
 // New accounts get subExpiry set to the trial end at registration;
@@ -195,26 +229,50 @@ var avGroups=shopGroups(avAll).filter(function(g){
         '<p style="font-weight:700;color:#dc2626">🔔 အော်ဒါအသစ် '+unc+' ခု ရှိပါသည်</p>'+
         '<p style="font-size:12px;color:#991b1b">နှိပ်ပြီး ကြည့်ပါ</p></div>';
     }
+    // #7: filter UI (chips + pickup-township dropdown), remembered
+    // in localStorage; count + empty state for the filtered list.
+    h+='<div style="display:flex;gap:6px;margin-bottom:8px">'
+      +'<button type="button" class="fchip bAvailChip'+(bikerAvailChip==="all"?" active":"")+'" data-chip="all">အားလုံး</button>'
+      +'<button type="button" class="fchip bAvailChip'+(bikerAvailChip==="urgent"?" active":"")+'" data-chip="urgent">အရေးပေါ်</button>'
+      +'<button type="button" class="fchip bAvailChip'+(bikerAvailChip==="bulk"?" active":"")+'" data-chip="bulk">အစုလိုက်</button></div>';
+    h+='<select id="bAvailTw" style="width:100%;padding:8px;border-radius:8px;border:1px solid #e5e7eb;margin-bottom:8px"><option value="all">မြို့နယ်အားလုံး (pickup)</option>'
+      +TS_DATA.map(function(t){return '<option value="'+escapeHtml(t.name)+'"'+(bikerAvailTw===t.name?' selected':'')+'>'+escapeHtml(t.name)+'</option>';}).join("")+'</select>';
+    var avFiltered=avGroups.filter(function(g){
+      if(bikerAvailChip==="urgent"&&g.kind!=="same")return false;
+      if(bikerAvailChip==="bulk"&&g.kind!=="bulk")return false;
+      if(bikerAvailTw!=="all"){
+        var puTw=g.kind==="same"?g.order.pickupTownship:(g.legs[0]?g.legs[0].pickupTownship:"");
+        if(puTw!==bikerAvailTw)return false;
+      }
+      return true;
+    });
+    h+='<p style="font-size:12px;color:#6b7280;margin:0 2px 8px">'+avFiltered.length+' ခု တွေ့တယ်</p>';
     if(avGroups.length===0)h+='<div class="card empty">လောလောဆယ် ရနိုင်သော အော်ဒါ မရှိပါ</div>';
-    else avGroups.forEach(function(g){
+    else if(avFiltered.length===0)h+='<div class="card empty">'+(bikerAvailTw!=="all"?'ဒီမြို့နယ်မှာ အော်ဒါ မရှိသေးဘူး':'ဒီအမျိုးအစား အော်ဒါ မရှိသေးပါ')+'</div>';
+    else avFiltered.forEach(function(g){
       if(g.kind==="same"){
         var o=g.order;
         h+='<div class="card"><div class="order-row"><div class="order-info"><p class="oid">'+o.id+' · '+(o.shopCodeId?'['+o.shopCodeId+'] ':'')+escapeHtml(o.shopName)+'</p>';
-        h+='<p>'+escapeHtml(o.pickupTownship)+' → '+escapeHtml(o.dropoffTownship)+' (<b>'+o.distanceKm+' km</b>)</p>';
+        h+='<p>'+addrPill("ယူရန်","#dcfce7","#166534")+escapeHtml(boardAddrText(o,"pu"))+'</p>';
+        h+='<p>'+addrPill("ပို့ရန်","#ffedd5","#9a3412")+escapeHtml(boardAddrText(o,"do"))+' (<b>'+o.distanceKm+' km</b>)</p>';
         h+=kgSizeLine(o);
-        h+='<p>ဆိုင်မှာစိုက်ရမည်: <b>'+n(o.itemPrice)+'</b> · ပို့ခအမြတ်: <b style="color:#16a34a">'+n(o.deliveryFee)+'</b> ကျပ် 🔒</p>';
+        h+='<div class="fee-box" style="margin:8px 0 0"><div class="line"><span>ပို့ခ 🔒</span><span><b style="color:#16a34a">'+n(o.deliveryFee)+'</b> ကျပ်</span></div><div class="line"><span>ကြိုရှင်း</span><span><b>'+n(o.itemPrice)+'</b> ကျပ်</span></div></div>';
         h+='<p style="font-size:11px;color:#9ca3af">လိပ်စာအတိအကျကို လက်ခံပြီးမှ တွေ့ရမည်</p></div>';
         h+='<button class="btn-sm btn-orange ba" data-id="'+o.id+'">လက်ခံမည်</button></div></div>';
       }else{
         var bFee=g.legs.reduce(function(a,l){return a+Number(l.deliveryFee||0);},0);
         var bPre=g.legs.reduce(function(a,l){return a+Number(l.itemPrice||0);},0);
         var bKg=bulkTotalKg(g),bCar=bulkCarNeeded(g);
+        // #7: bulk pickup shows the shop's profile address when usable,
+        // else township only. Bulk legs stay township-only (#18).
+        var bPuText=g.legs[0].pickupTownship+((g.legs[0].pickupAddress)?" · "+g.legs[0].pickupAddress:"");
         h+='<div class="card" style="border-left:4px solid #2563eb"><div class="order-row"><div class="order-info"><p class="oid">📦 '+g.code+' · BULK '+g.tier+' ခု · '+escapeHtml(g.legs[0].shopName)+'</p>';
-        h+='<p>'+escapeHtml(g.legs[0].pickupTownship)+' → မြို့နယ် '+g.legs.length+' ခု ('+escapeHtml(g.legs.map(function(l){return l.dropoffTownship;}).join("၊ "))+')</p>';
+        h+='<p>'+addrPill("ယူရန်","#dcfce7","#166534")+escapeHtml(bPuText)+'</p>';
+        h+='<p>'+addrPill("ပို့ရန်","#ffedd5","#9a3412")+'မြို့နယ် '+g.legs.length+' ခု ('+escapeHtml(g.legs.map(function(l){return l.dropoffTownship;}).join("၊ "))+')</p>';
         g.legs.forEach(function(l){
           h+='<p style="font-size:12px">'+(l.batchLegNo||"")+'. '+escapeHtml(l.dropoffTownship)+' · '+n(l.deliveryFee)+' ကျပ် · '+(Math.round(Number(l.weightKg||0)*10)/10)+' kg'+(l.size==="ကြီး"?' · 🚗':'')+'</p>';
         });
-        h+='<p>ဆိုင်မှာစိုက်ရမည် (ကြိုရှင်း): <b>'+n(bPre)+'</b> · ပို့ခအမြတ်: <b style="color:#16a34a">'+n(bFee)+'</b> ကျပ် 🔒</p>';
+        h+='<div class="fee-box" style="margin:8px 0 0"><div class="line"><span>ပို့ခ ('+g.legs.length+' နေရာ) 🔒</span><span><b style="color:#16a34a">'+n(bFee)+'</b> ကျပ်</span></div><div class="line"><span>ကြိုရှင်း (စုစုပေါင်း)</span><span><b>'+n(bPre)+'</b> ကျပ်</span></div></div>';
         h+='<p>စုစုပေါင်း အလေးချိန်: '+(Math.round(bKg*10)/10)+' kg'+(bCar?' · <b style="color:#dc2626">🚗 ကားလိုသည်</b>':'')+'</p>';
         h+='<p style="font-size:12px;color:#1d4ed8">📅 ရောက်မည့်ရက်: '+(g.deadline?fmtDate(new Date(g.deadline+"T00:00:00").getTime()):"-")+' နောက်ဆုံးထား</p>';
         h+='<p style="font-size:11px;color:#9ca3af">အကုန်လုံး တစ်ခါတည်း ယူရမည် — တစ်ဝက်ပဲ ယူလို့ မရပါ · PIN မပါဘူး (ဓာတ်ပုံ သက်သေနဲ့ ပို့မည်)</p></div>';
