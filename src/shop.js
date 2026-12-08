@@ -106,31 +106,37 @@ export function rShop(u){
     h+='<div class="map-wrap"><div id="mapBox"></div></div>';
     h+='<p id="gpsNote" style="font-size:12px;color:#6b7280;margin:2px 0 8px">'+escapeHtml(formGpsNote)+'</p>';
 
+    // Color-coded sections (approved mockup): green = shop, blue = biker/delivery, orange = customer.
+    h+='<div style="border:1px solid #bbf7d0;border-left:3px solid #16a34a;border-radius:10px;padding:10px;background:#f0fdf4;margin-bottom:10px">';
+    h+='<div style="font-weight:700;font-size:13px;color:#166534;margin-bottom:8px">ဆိုင်ဘက် — ယူရမယ့်နေရာ</div>';
+    h+='<div class="form-group"><label>ယူရမည့် လိပ်စာ</label><select id="fpt">'+TS_DATA.map(function(t){return '<option'+(form.pickupTownship===t.name?' selected':'')+'>'+escapeHtml(t.name)+'</option>'}).join("")+'</select></div>';
+    h+='<div class="form-group"><label>လာယူရမယ့် လိပ်စာ အတိအကျ</label><input id="fpu" type="text" value="'+escapeHtml(form.pickupAddress||u.address||"")+'" placeholder="ဆိုင်လိပ်စာ"></div>';
+    h+='<div class="row"><div class="form-group"><label>ရပ်ကွက် (ဆိုင်ဘက်)</label><input id="fpuw" type="text" value="'+escapeHtml(form.puWard)+'" placeholder="ဥပမာ ၁၈ ရပ်ကွက်"></div>';
+    h+='<div class="form-group"><label>လမ်း (ဆိုင်ဘက်)</label><input id="fpus" type="text" value="'+escapeHtml(form.puStreet)+'" placeholder="ဥပမာ စက်မှုလမ်း"></div></div>';
+    h+='</div>';
+    h+='<div style="border:1px solid #bfdbfe;border-left:3px solid #2563eb;border-radius:10px;padding:10px;background:#eff6ff;margin-bottom:10px">';
+    h+='<div style="font-weight:700;font-size:13px;color:#1e40af;margin-bottom:8px">ပစ္စည်း + ပို့ခ — Biker သိရမယ်</div>';
     h+='<div class="row"><div class="form-group"><label>ပစ္စည်းတန်ဖိုး (ကျပ်)</label><input id="fp" type="number" value="'+form.itemPrice+'"></div>';
     h+='<div class="form-group"><label>အကွာအဝေး (km - Auto)</label><input id="fk" type="number" step="0.1" value="'+form.distanceKm+'" style="background:#eff6ff;font-weight:700;color:#1d4ed8"></div></div>';
     h+='<div class="row"><div class="form-group"><label>အလေးချိန် (kg) *</label><input id="fkg" type="number" step="0.1" min="0" value="'+(form.weightKg||"")+'" placeholder="ဥပမာ 2.5"></div>';
     h+='<div class="form-group"><label>အရွယ်အစား</label><select id="fsz"><option'+(form.size==="သေး"?' selected':'')+'>သေး</option><option'+(form.size==="အလတ်"?' selected':'')+'>အလတ်</option><option'+(form.size==="ကြီး"?' selected':'')+'>ကြီး</option></select></div></div>';
     h+='<p style="font-size:11px;color:#6b7280;margin-top:-8px;margin-bottom:10px">4 kg အထိ ပုံမှန်ဈေး · ကျော်ရင် 1 kg ကို 500 ကျပ် ထပ်ပေါင်းမယ် · ကြီး (တီဗီ/ပရိဘောဂ) ဆို ကား Biker ပဲ မြင်ရမယ်</p>';
     h+='<p style="font-size:11px;color:#6b7280;margin-top:-8px;margin-bottom:10px">'+(u.tier==="new"?"* ဆိုင်အသစ် အများဆုံး ၃၀,၀၀၀ ကျပ် (၅ ကြောင်းပြည့်လျှင် ၁ သိန်းတိုးမည်)":"* Trusted ဆိုင် အများဆုံး ၁၀၀,၀၀၀ ကျပ်")+'</p>';
-
-    h+='<div class="row"><div class="form-group"><label>ယူရမည့် လိပ်စာ</label><select id="fpt">'+TS_DATA.map(function(t){return '<option'+(form.pickupTownship===t.name?' selected':'')+'>'+escapeHtml(t.name)+'</option>'}).join("")+'</select></div>';
-    h+='<div class="form-group"><label>ပို့ပေးရမယ့် လိပ်စာ</label><select id="fdt">'+TS_DATA.map(function(t){return '<option'+(form.dropoffTownship===t.name?' selected':'')+'>'+escapeHtml(t.name)+'</option>'}).join("")+'</select></div></div>';
-
-    h+='<div class="form-group"><label>လာယူရမယ့် လိပ်စာ အတိအကျ</label><input id="fpu" type="text" value="'+escapeHtml(form.pickupAddress||u.address||"")+'" placeholder="ဆိုင်လိပ်စာ"></div>';
-    h+='<div class="row"><div class="form-group"><label>ရပ်ကွက် (ဆိုင်ဘက်)</label><input id="fpuw" type="text" value="'+escapeHtml(form.puWard)+'" placeholder="ဥပမာ ၁၈ ရပ်ကွက်"></div>';
-    h+='<div class="form-group"><label>လမ်း (ဆိုင်ဘက်)</label><input id="fpus" type="text" value="'+escapeHtml(form.puStreet)+'" placeholder="ဥပမာ စက်မှုလမ်း"></div></div>';
-    h+='<div class="form-group"><label>ပို့ပေးရမယ့် လိပ်စာ အတိအကျ</label><input id="fdo" type="text" value="'+escapeHtml(form.dropoffAddress)+'" placeholder="အိမ်နံပါတ်၊ လမ်း၊ ရပ်ကွက်"></div>';
-    h+='<div class="row"><div class="form-group"><label>ရပ်ကွက် (ပို့ရမယ့်ဘက်)</label><input id="fdow" type="text" value="'+escapeHtml(form.doWard)+'" placeholder="ဥပမာ ၁၈ ရပ်ကွက်"></div>';
-    h+='<div class="form-group"><label>လမ်း (ပို့ရမယ့်ဘက်)</label><input id="fdos" type="text" value="'+escapeHtml(form.doStreet)+'" placeholder="ဥပမာ စက်မှုလမ်း"></div></div>';
-    h+='<p style="font-size:11px;color:#6b7280;margin-top:-8px;margin-bottom:10px">ရပ်ကွက်/လမ်း ဖြည့်ထားရင် Biker က နီးလား ဝေးလား ဆုံးဖြတ်လို့ ရမယ် (မဖြည့်လဲ ရတယ် — မြို့နယ်ပဲ ပြမယ်)</p>';
-
-    h+='<div class="row"><div class="form-group"><label>Customer နာမည်</label><input id="fcn" type="text" value="'+escapeHtml(form.customerName)+'" placeholder="အမည်"></div>';
-    h+='<div class="form-group"><label>Customer ဖုန်း</label><input id="fcp" type="text" value="'+escapeHtml(form.customerPhone)+'" placeholder="09xxxxxxxxx"></div></div>';
-
     h+='<div class="fee-box"><div class="line"><span>ပစ္စည်းတန်ဖိုး (Biker ကြိုရှင်းမည်)</span><span id="lblItem">'+n(form.itemPrice)+' ကျပ်</span></div>';
     h+='<div class="line"><span>ပို့ခ (<span id="lblKm">'+form.distanceKm+'</span> km)</span><span id="lblFee">'+n(fd)+' ကျပ်</span></div>';
     h+='<div class="line" id="lblWRow" style="'+(fw>0?'':'display:none')+'"><span>အလေးချိန် ထပ်ပေါင်း (<span id="lblKg">'+(form.weightKg||0)+'</span> kg)</span><span id="lblWFee">'+n(fw)+' ကျပ်</span></div>';
     h+='<div class="total"><span>Customer ထံမှ ကောက်ခံမည့်ငွေ</span><span id="lblTotal">'+n(Number(form.itemPrice)+f)+' ကျပ်</span></div></div>';
+    h+='</div>';
+    h+='<div style="border:1px solid #fed7aa;border-left:3px solid #ea580c;border-radius:10px;padding:10px;background:#fff7ed;margin-bottom:10px">';
+    h+='<div style="font-weight:700;font-size:13px;color:#9a3412;margin-bottom:8px">ဝယ်သူဘက် — ပို့ရမယ့်နေရာ</div>';
+    h+='<div class="form-group"><label>ပို့ပေးရမယ့် လိပ်စာ</label><select id="fdt">'+TS_DATA.map(function(t){return '<option'+(form.dropoffTownship===t.name?' selected':'')+'>'+escapeHtml(t.name)+'</option>'}).join("")+'</select></div>';
+    h+='<div class="form-group"><label>ပို့ပေးရမယ့် လိပ်စာ အတိအကျ</label><input id="fdo" type="text" value="'+escapeHtml(form.dropoffAddress)+'" placeholder="အိမ်နံပါတ်၊ လမ်း၊ ရပ်ကွက်"></div>';
+    h+='<div class="row"><div class="form-group"><label>ရပ်ကွက် (ပို့ရမယ့်ဘက်)</label><input id="fdow" type="text" value="'+escapeHtml(form.doWard)+'" placeholder="ဥပမာ ၁၈ ရပ်ကွက်"></div>';
+    h+='<div class="form-group"><label>လမ်း (ပို့ရမယ့်ဘက်)</label><input id="fdos" type="text" value="'+escapeHtml(form.doStreet)+'" placeholder="ဥပမာ စက်မှုလမ်း"></div></div>';
+    h+='<p style="font-size:11px;color:#6b7280;margin-top:-8px;margin-bottom:10px">ရပ်ကွက်/လမ်း ဖြည့်ထားရင် Biker က နီးလား ဝေးလား ဆုံးဖြတ်လို့ ရမယ် (မဖြည့်လဲ ရတယ် — မြို့နယ်ပဲ ပြမယ်)</p>';
+    h+='<div class="row"><div class="form-group"><label>Customer နာမည်</label><input id="fcn" type="text" value="'+escapeHtml(form.customerName)+'" placeholder="အမည်"></div>';
+    h+='<div class="form-group"><label>Customer ဖုန်း</label><input id="fcp" type="text" value="'+escapeHtml(form.customerPhone)+'" placeholder="09xxxxxxxxx"></div></div>';
+    h+='</div>';
     h+='<button class="btn btn-green" id="co">အော်ဒါတင်မည်</button></div>';
   }
   if(shopTab==="bulk"){
