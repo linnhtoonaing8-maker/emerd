@@ -58,6 +58,42 @@ export function boardAddrText(o, which){
 export function addrPill(label, bg, color){
   return '<span style="display:inline-block;background:'+bg+';color:'+color+';font-weight:700;border-radius:999px;padding:2px 8px;margin-right:6px">'+label+'</span>';
 }
+// #8 (2026-12-08): 5-hour rule — a same-day order must be delivered
+// within 5 hours of ACCEPTANCE (clock starts at acceptedAt, not at
+// posting). Bulk keeps its own 2-day deadline, so bulk legs are
+// excluded here. Returns null when no countdown applies (old order
+// without acceptedAt, bulk leg, or a status that is not in progress).
+// No re-render timer: the countdown refreshes on navigation/realtime
+// updates, so it can go stale for a few minutes on a static screen.
+export function deadlineInfo(o){
+  if(!o||!o.acceptedAt||o.batchCode)return null;
+  if(o.status!=="accepted"&&o.status!=="arrived_shop"&&o.status!=="picked_up")return null;
+  var acc=new Date(o.acceptedAt).getTime();
+  if(!acc||isNaN(acc))return null;
+  var dl=acc+5*60*60*1000;
+  var d=new Date(dl);
+  var at=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+  var rem=dl-Date.now();
+  if(rem>30*60*1000){
+    var mins=Math.floor(rem/60000), hh=Math.floor(mins/60), mm=mins%60;
+    var txt=(hh>0?hh+" နာရီ "+mm+" မိနစ်လို":mm+" မိနစ်လို")+" · အရောက် "+at;
+    return {state:"ok",color:"#0f766e",text:txt,short:(hh>0?hh+" နာရီ "+mm+" မိနစ်လို":mm+" မိနစ်လို")};
+  }
+  if(rem>0){
+    var left=Math.ceil(rem/60000);
+    return {state:"near",color:"#b45309",text:"အချိန်နီးပြီ · "+left+" မိနစ်လို · အရောက် "+at,short:"အချိန်နီးပြီ · "+left+" မိနစ်လို"};
+  }
+  var over=Math.ceil(-rem/60000), oh=Math.floor(over/60), om=over%60;
+  var overTxt=oh>0?(om>0?oh+" နာရီ "+om+" မိနစ်":oh+" နာရီ"):om+" မိနစ်";
+  return {state:"late",color:"#dc2626",text:"နောက်ကျနေပြီ · အရောက် "+at+" · "+overTxt+" ကျော်သွားပြီ",short:"နောက်ကျနေပြီ"};
+}
+// Full countdown line for the my-orders hero card ("" when it does
+// not apply).
+export function deadlineLine(o){
+  var d=deadlineInfo(o);
+  if(!d)return "";
+  return '<p style="font-size:13px;font-weight:700;color:'+d.color+'">'+d.text+'</p>';
+}
 // Trial + plans: every biker gets 14 days free from account creation.
 // New accounts get subExpiry set to the trial end at registration;
 // older accounts whose subExpiry is still 0 get the trial from their
@@ -257,6 +293,7 @@ var avGroups=shopGroups(avAll).filter(function(g){
         h+='<p>'+addrPill("ပို့ရန်","#ffedd5","#9a3412")+escapeHtml(boardAddrText(o,"do"))+' (<b>'+o.distanceKm+' km</b>)</p>';
         h+=kgSizeLine(o);
         h+='<div class="fee-box" style="margin:8px 0 0"><div class="line"><span>ပို့ခ 🔒</span><span><b style="color:#16a34a">'+n(o.deliveryFee)+'</b> ကျပ်</span></div><div class="line"><span>ကြိုရှင်း</span><span><b>'+n(o.itemPrice)+'</b> ကျပ်</span></div></div>';
+        h+='<p style="font-size:12px;color:#0f766e;font-weight:700;margin-top:6px">⏰ လက်ခံပြီး ၅ နာရီအတွင်း ပို့ရမယ်</p>';
         h+='<p style="font-size:11px;color:#9ca3af">လိပ်စာအတိအကျကို လက်ခံပြီးမှ တွေ့ရမည်</p></div>';
         h+='<button class="btn-sm btn-orange ba" data-id="'+o.id+'">လက်ခံမည်</button></div></div>';
       }else{
@@ -326,6 +363,7 @@ var avGroups=shopGroups(avAll).filter(function(g){
       h+=heroTimeline(o);
       h+=heroAmounts(o);
       h+='<div style="padding:10px 14px;font-size:13px;line-height:1.9;border-top:1px solid #f3f4f6">';
+      h+=deadlineLine(o);
       h+=kgSizeLine(o);
       if(o.status==="accepted"){
         h+='<p style="color:#6366f1">📍 '+escapeHtml(o.pickupTownship)+' (ဆိုင်ရောက်ကြောင်း နှိပ်မှ လိပ်စာအတိအကျ ပေါ်မည်)</p>';
@@ -372,7 +410,8 @@ var avGroups=shopGroups(avAll).filter(function(g){
             h+='<div class="mini-row bulkPick" data-code="'+g.code+'" style="border-left:4px solid #2563eb"><div><div class="t1">📦 '+g.code+' · BULK '+g.tier+' ခု</div><div class="t2">ပို့နေသည် '+d3+'/'+g.legs.length+' · ပို့ခ '+n(f3)+' ကျပ်</div></div><span class="badge badge-'+bulkGroupStatus(g)+'">'+(d3===g.legs.length?'ပို့ပြီး':sl(bulkGroupStatus(g)))+'</span></div>';
           }else{
             var x=g.order;
-            h+='<div class="mini-row heroPick" data-id="'+x.id+'" style="border-left:4px solid #16a34a"><div><div class="t1">'+x.id+' · '+escapeHtml(x.shopName)+'</div><div class="t2">'+escapeHtml(x.pickupTownship)+' → '+escapeHtml(x.dropoffTownship)+' · '+n(x.totalAmount)+' ကျပ်</div></div><span class="badge badge-'+x.status+'">'+sl(x.status)+'</span></div>';
+            var dc=deadlineInfo(x);
+            h+='<div class="mini-row heroPick" data-id="'+x.id+'" style="border-left:4px solid #16a34a"><div><div class="t1">'+x.id+' · '+escapeHtml(x.shopName)+'</div><div class="t2">'+escapeHtml(x.pickupTownship)+' → '+escapeHtml(x.dropoffTownship)+' · '+n(x.totalAmount)+' ကျပ်'+(dc?' · <span style="color:'+dc.color+';font-weight:700">'+dc.short+'</span>':'')+'</div></div><span class="badge badge-'+x.status+'">'+sl(x.status)+'</span></div>';
           }
         });
       }
