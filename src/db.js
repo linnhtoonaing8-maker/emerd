@@ -642,9 +642,12 @@ export function addNotif(role, title, body, orderId){
     // FIXED (M7): a failed notification push used to vanish silently. It
     // is still a non-critical side effect (no user-facing alert), but the
     // failure is now logged instead of swallowed.
-    sb.from("notifications").insert({
-      id:nid, role:role, title:title, body:body, order_id:orderId||"", read:false
-    }).then(function(res){ if(res&&res.error)console.log("Notif push failed:",res.error); }).catch(function(e){ console.log("Notif push failed:",e); });
+    // Part 24 (G-06): direct inserts are now blocked server-side, so send
+    // through the send_notification RPC instead. The server checks the
+    // caller is a party to the order, the (role,title) pair is allowed,
+    // and composes the body itself; the client body is only used for the
+    // local bell row and browser popup below.
+    sb.rpc("send_notification",{p_role:role,p_title:title,p_order_id:orderId||"",p_id:nid}).then(function(res){ if(res&&res.error)console.log("Notif push failed:",res.error); }).catch(function(e){ console.log("Notif push failed:",e); });
   }
   if(window.Notification && Notification.permission==="granted"){
     try{new Notification(title,{body:body});}catch(e){}
