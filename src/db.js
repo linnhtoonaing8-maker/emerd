@@ -185,6 +185,18 @@ export async function sbSaveDispute(d){
     return !(res && res.error);
   }catch(e){ return false; }
 }
+// Part 24 follow-up: resolving a dispute must be a pure UPDATE, not an
+// upsert. The upsert's INSERT policy (disputes_insert_reporter) requires
+// by_id = the caller, so an admin resolving someone ELSE's dispute was
+// blocked even though the UPDATE policy allows admins. Only the status
+// changes here; every other column stays as filed.
+export async function sbResolveDispute(id){
+  if(!sb) return false;
+  try{
+    var res = await sb.from("disputes").update({status:"resolved"}).eq("id", id);
+    return !(res && res.error);
+  }catch(e){ return false; }
+}
 export function mapSubReqRow(r){
   return {
     id:r.id, bikerId:r.biker_id||"", bikerName:r.biker_name||"",
