@@ -4,7 +4,7 @@
 // registration-form object literal; the auth actions live inside bind() in
 // main.js for now (see the script header).
 
-import { TS_DATA } from './config.js';
+import { TS_DATA, KYC_EXTRA_PHOTOS } from './config.js';
 import { escapeHtml } from './utils.js';
 import { sb, users, saveUsers, cur, setCur, findProfileByEmail, mapUserRow, recoveryMode, showChangePass, setHasAuthSession } from './db.js';
 import { render, msg, isErr, proofModal, viewPhotoUrl, detailUserId } from './main.js';
@@ -186,7 +186,7 @@ export function rRegister(){
     (reg.nrcFile ? '✅ ရွေးပြီးပါပြီ: ' + escapeHtml(reg.nrcFile.name) : 'NRC အရှေ့ဘက်ခြမ်း ရိုက်ပါ · JPG / PNG') + '</p>'+
     (reg.nrcPreviewUrl ? '<img src="' + escapeHtml(reg.nrcPreviewUrl) + '" class="proof-thumb" style="margin-top:8px" alt="KYC">' : '') + '</div>';
 
-  h+='<div class="kyc-upload-box"><label>🪪 မှတ်ပုံတင် (NRC) — အနောက်ဘက်ခြမ်း *</label>'+
+  if(KYC_EXTRA_PHOTOS) h+='<div class="kyc-upload-box"><label>🪪 မှတ်ပုံတင် (NRC) — အနောက်ဘက်ခြမ်း *</label>'+
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">'+
     '<label class="btn-sm btn-indigo" style="display:inline-block;cursor:pointer">📷 ကင်မရာ<input type="file" id="rNrcBackFileCam" accept="image/*" capture="environment" style="display:none"></label>'+
     '<label class="btn-sm btn-gray" style="display:inline-block;cursor:pointer">📁 Gallery<input type="file" id="rNrcBackFileGal" accept="image/*" style="display:none"></label>'+
@@ -204,7 +204,7 @@ export function rRegister(){
     (reg.selfieFile ? '✅ ရွေးပြီးပါပြီ: ' + escapeHtml(reg.selfieFile.name) : 'မျက်နှာ ရှင်းရှင်းလင်းလင်း မြင်ရအောင် ရိုက်ပါ') + '</p>'+
     (reg.selfiePreviewUrl ? '<img src="' + escapeHtml(reg.selfiePreviewUrl) + '" class="proof-thumb" style="margin-top:8px" alt="KYC">' : '') + '</div>';
 
-  h+='<div class="kyc-upload-box"><label>🤳 NRC ကိုင်ပြီး Selfie *</label>'+
+  if(KYC_EXTRA_PHOTOS) h+='<div class="kyc-upload-box"><label>🤳 NRC ကိုင်ပြီး Selfie *</label>'+
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">'+
     '<label class="btn-sm btn-indigo" style="display:inline-block;cursor:pointer">📷 ကင်မရာ<input type="file" id="rHoldNrcFileCam" accept="image/*" capture="user" style="display:none"></label>'+
     '<label class="btn-sm btn-gray" style="display:inline-block;cursor:pointer">📁 Gallery<input type="file" id="rHoldNrcFileGal" accept="image/*" style="display:none"></label>'+

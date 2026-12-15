@@ -4,6 +4,11 @@
 export const SUPABASE_URL = "https://ebwmktazweyxytpbbprt.supabase.co";
 export const SUPABASE_KEY = "sb_publishable_Ub5LjpxtpDwFkW3m_nOo6A_Zbt2lt7I";
 export const USER_COLS = "id,code_id,name,phone,email,role,shop_name,address,tier,completed_orders,cancel_count,is_verified,is_suspended,sub_expiry,created_at,auth_user_id,nrc_photo_path,selfie_photo_path,nrc_back_photo_path,hold_nrc_photo_path,rating,dob,nrc,vehicle,lat,lng,admin_note";
+// KYC signup photos (2026-12-15, Htoo): sign-up asks for NRC front + selfie
+// only. The NRC-back and hold-NRC boxes are hidden while this is false;
+// set it back to true to bring all 4 photos back. Existing users' photos
+// and the DB columns are untouched either way.
+export const KYC_EXTRA_PHOTOS = false;
 export const DAY=86400000;
 export const SEED=[];
 export const TS_DATA=[

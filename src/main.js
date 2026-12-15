@@ -10,7 +10,7 @@
 // pagination, public tracking and boot. Step 5, extraction 10;
 // Vite Step 3i: ES module (entry point).
 import './style.css';
-import { DAY, PAGE_SIZE, TS_DATA, USER_COLS } from './config.js';
+import { DAY, KYC_EXTRA_PHOTOS, PAGE_SIZE, TS_DATA, USER_COLS } from './config.js';
 import { bulkFee5, bulkOrigins, bulkStopFee, bulkTsByName, calcRoadKm, fee, nearestTownship, weightFee } from './pricing.js';
 import { sl, escapeHtml, n, fmtDate, compressImage, effectiveCap } from './utils.js';
 import { addNotif, adoptRow, blacklist, cur, disputes, findProfileByEmail, hasAuthSession, initRealtime, initRetryWatch, isBlacklisted, notifs, orders, recoveryMode, retryUnsyncedOrders, saveBlacklist, saveDisputes, saveNotifs, saveOrders, saveSubReqs, saveUsers, sb, sbSaveDispute, sbResolveDispute, sbSaveOrder, sbSaveSubReq, sbSaveUser, seed, setCur, setHasAuthSession, setRecoveryMode, setShowChangePass, showChangePass, subReqs, syncBlacklistFromSupabase, syncDisputesFromSupabase, syncNotifsFromSupabase, syncOrdersFromSupabase, syncSubReqsFromSupabase, syncUsersFromSupabase, unreadCount, users } from './db.js';
@@ -1056,7 +1056,11 @@ export function bind(){
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || /\.local$/i.test(email)){alert("တကယ့် Gmail လိပ်စာ ထည့်ပါ"); showMsg("တကယ့် Gmail လိပ်စာ ထည့်ပါ", true);return;}
     if(pass.length<6){alert("စကားဝှက် အနည်းဆုံး ၆ လုံး ထားပါ"); showMsg("စကားဝှက် အနည်းဆုံး ၆ လုံး ထားပါ", true);return;}
     if(pass!==reg.password2){alert("စကားဝှက် ၂ ခု မတူပါ — ထပ်စစ်ပေးပါ"); showMsg("စကားဝှက် ၂ ခု မတူပါ — ထပ်စစ်ပေးပါ", true);return;}
-    if(!reg.nrcFile||!reg.nrcBackFile||!reg.selfieFile||!reg.holdNrcFile){alert("KYC ဓာတ်ပုံ ၄ ပုံ လုံး တင်ပေးပါ — NRC အရှေ့၊ NRC အနောက်၊ Selfie၊ NRC ကိုင်ပြီး Selfie"); showMsg("KYC ဓာတ်ပုံ ၄ ပုံ လုံး တင်ပေးပါ — NRC အရှေ့၊ NRC အနောက်၊ Selfie၊ NRC ကိုင်ပြီး Selfie", true);return;}
+    if(KYC_EXTRA_PHOTOS){
+      if(!reg.nrcFile||!reg.nrcBackFile||!reg.selfieFile||!reg.holdNrcFile){alert("KYC ဓာတ်ပုံ ၄ ပုံ လုံး တင်ပေးပါ — NRC အရှေ့၊ NRC အနောက်၊ Selfie၊ NRC ကိုင်ပြီး Selfie"); showMsg("KYC ဓာတ်ပုံ ၄ ပုံ လုံး တင်ပေးပါ — NRC အရှေ့၊ NRC အနောက်၊ Selfie၊ NRC ကိုင်ပြီး Selfie", true);return;}
+    }else if(!reg.nrcFile||!reg.selfieFile){
+      alert("KYC ဓာတ်ပုံ ၂ ပုံ တင်ပေးပါ — NRC အရှေ့နဲ့ Selfie"); showMsg("KYC ဓာတ်ပုံ ၂ ပုံ တင်ပေးပါ — NRC အရှေ့နဲ့ Selfie", true);return;
+    }
     if(!reg.otpSent||reg.otpEmail!==email){alert("Gmail အတွက် OTP Code အရင်ပို့ပါ"); showMsg("Gmail အတွက် OTP Code အရင်ပို့ပါ", true);return;}
     if(!reg.otpInput.trim()){alert("Gmail OTP Code ထည့်ပါ"); showMsg("Gmail OTP Code ထည့်ပါ", true);return;}
     if(!sb){alert("Supabase မချိတ်နိုင်ပါ"); showMsg("Supabase မချိတ်နိုင်ပါ", true);return;}
@@ -1101,9 +1105,9 @@ export function bind(){
       var nrcPath="", nrcBackPath="", selfiePath="", holdNrcPath="";
       try{
         nrcPath = await uploadKycPhoto(reg.nrcFile, newId, "nrc");
-        nrcBackPath = await uploadKycPhoto(reg.nrcBackFile, newId, "nrc_back");
+        if(reg.nrcBackFile) nrcBackPath = await uploadKycPhoto(reg.nrcBackFile, newId, "nrc_back");
         selfiePath = await uploadKycPhoto(reg.selfieFile, newId, "selfie");
-        holdNrcPath = await uploadKycPhoto(reg.holdNrcFile, newId, "hold_nrc");
+        if(reg.holdNrcFile) holdNrcPath = await uploadKycPhoto(reg.holdNrcFile, newId, "hold_nrc");
       }catch(e){
         alert("KYC ဓာတ်ပုံ တင်၍ မရပါ: "+(e&&e.message?e.message:String(e))+" — Supabase မှာ private 'kyc' bucket ဖန်တီးပြီး Storage policy ထားပါ။");
         showMsg("KYC ဓာတ်ပုံ တင်၍ မရပါ", true); return;
