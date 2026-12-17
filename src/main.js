@@ -13,7 +13,7 @@ import './style.css';
 import { DAY, KYC_EXTRA_PHOTOS, PAGE_SIZE, TS_DATA, USER_COLS } from './config.js';
 import { bulkFee5, bulkOrigins, bulkStopFee, bulkTsByName, calcRoadKm, fee, nearestTownship, weightFee } from './pricing.js';
 import { sl, escapeHtml, n, fmtDate, compressImage, effectiveCap } from './utils.js';
-import { addNotif, adoptRow, blacklist, cur, disputes, findProfileByEmail, hasAuthSession, initRealtime, initRetryWatch, isBlacklisted, notifs, orders, recoveryMode, retryUnsyncedOrders, saveBlacklist, saveDisputes, saveNotifs, saveOrders, saveSubReqs, saveUsers, sb, sbSaveDispute, sbResolveDispute, sbSaveOrder, sbSaveSubReq, sbSaveUser, seed, setCur, setHasAuthSession, setRecoveryMode, setShowChangePass, showChangePass, subReqs, syncBlacklistFromSupabase, syncDisputesFromSupabase, syncNotifsFromSupabase, syncOrderCustomers, syncOrdersFromSupabase, syncSubReqsFromSupabase, syncUsersFromSupabase, unreadCount, users } from './db.js';
+import { addNotif, adoptRow, blacklist, cur, disputes, findProfileByEmail, hasAuthSession, initRealtime, initRetryWatch, isBlacklisted, notifs, orders, recoveryMode, retryUnsyncedOrders, saveBlacklist, saveDisputes, saveNotifs, saveOrders, saveSubReqs, saveUsers, sb, sbSaveDispute, sbResolveDispute, sbSaveOrder, sbSaveSubReq, sbResolveSubReq, sbSaveUser, seed, setCur, setHasAuthSession, setRecoveryMode, setShowChangePass, showChangePass, subReqs, syncBlacklistFromSupabase, syncDisputesFromSupabase, syncNotifsFromSupabase, syncOrderCustomers, syncOrdersFromSupabase, syncSubReqsFromSupabase, syncUsersFromSupabase, unreadCount, users } from './db.js';
 import { authErrText, authRedirectUrl, clearStoredPassword, forgotEmail, forgotPhone, otpCooldownSec, otpCooldownTimer, otpSending, rChangePassModal, rForgotModal, rLogin, rRecoveryModal, rRegister, reg, restoreAuthSession, showForgotPass, setShowForgotPass, setOtpSending, setOtpCooldownSec, setOtpCooldownTimer, setForgotOtpSent, setForgotPhone, setForgotEmail, setForgotOtpInput, setForgotNewPass, setForgotOtpStatus, setForgotOtpSentTo, setReg } from './auth.js';
 import { bulkCollectInfo, bulkDateISO, bulkLegs, bulkResizeLegs, bulkTier, defaultForm, form, rShop, setFormAutoGpsDone, setFormGpsNote, setBulkTier, setBulkOrigin, setForm, setBulkLegs, setHeroOrderId, setShopHeroOrderId, setShopOrderFilter } from './shop.js';
 import { activeBikerOrders, canAcceptOrder, cancelRate, genPin, isSubActive, livePushPaused, manageLivePush, orderPins, pinMode, rBiker, requestNearbyBoard, saveOrderPin, setBikerAvailChip, setBikerAvailTw, subLabel, syncOrderPins, trialUntil, verifyDeliveryPin, setPinMode, setLivePushPaused } from './biker.js';
@@ -2319,7 +2319,7 @@ export function bind(){
       // FIXED (Batch D, item 2): push the approval AND the biker's new
       // subExpiry through the checked save helpers — both used to be
       // fire-and-forget, so a failed push silently reverted on sync.
-      var reqOk=await sbSaveSubReq(r);
+      var reqOk=await sbResolveSubReq(r.id, "approved");
       var userOk=bk?await sbSaveUser(bk):true;
       if(reqOk&&userOk){showMsg(r.bikerName+" ၏ Subscription "+r.days+" ရက် တိုးပြီးပါပြီ");}
       else{
@@ -2337,7 +2337,7 @@ export function bind(){
       if(!r)return;
       // FIXED (Batch D, item 2): push the rejection + revert on failure.
       r.status="rejected";saveSubReqs(reqs);
-      var ok=await sbSaveSubReq(r);
+      var ok=await sbResolveSubReq(r.id, "rejected");
       if(ok){showMsg("ငြင်းပယ်ပြီးပါပြီ");}
       else{r.status="pending";saveSubReqs(reqs);showMsg("Supabase သို့ မပို့နိုင်ပါ — ငြင်းပယ်မှု မအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
     };

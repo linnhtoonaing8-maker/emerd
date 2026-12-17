@@ -235,6 +235,19 @@ export async function sbSaveSubReq(r){
     return !(res && res.error);
   }catch(e){ return false; }
 }
+// FIXED (2026-12-17): admin approve/reject must be a pure UPDATE.
+// sbSaveSubReq upserts, and the INSERT policy subreqs_insert_biker
+// requires biker_id = my_profile_id() with no admin exception, so
+// an admin approval always failed (same bug class as the Dec 10
+// dispute-resolve fix). Biker-side creation still uses the upsert.
+export async function sbResolveSubReq(id, status){
+  if(!sb) return false;
+  try{
+    var res = await sb.from("subscription_requests")
+      .update({status:status}).eq("id",id).select("id");
+    return !(res && res.error) && !!(res.data && res.data.length>0);
+  }catch(e){ return false; }
+}
 export var rtChannel = null;
 export function mapOrderRow(o){
   return {
