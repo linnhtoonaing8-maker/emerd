@@ -821,7 +821,11 @@ export function bind(){
         await syncSubReqsFromSupabase();
         await syncBlacklistFromSupabase();
         retryUnsyncedOrders();
-        adoptRow(row);
+        // G-04 (Part 27): profile_for_phone returns only id/email/role
+        // now — adopt the full synced profile, not the shrunk RPC row
+        // (adoptRow would overwrite local fields with defaults).
+        var syncedMe = users().find(function(x){return x.id===row.id});
+        if(syncedMe){ setCur(syncedMe); render(); } else adoptRow(row);
         resetPushBanner(); // Fresh login: let the banner show again.
         initPush(); // Push Step 2: banner / re-subscribe after fresh login.
         return;
@@ -1962,13 +1966,22 @@ export function bind(){
     // findProfileByEmail runs while signed out, so RLS returns 0 rows and
     // a valid account was told "not found". Falls back to the direct
     // select if the RPC is not installed yet (SQL not run).
-    var profiles=[];
+    // G-04 (Part 27): pair-match boolean RPC — the server confirms
+    // email+phone belong to one account without returning the
+    // profile. Falls back to the old 1-arg shape until Part 27 runs.
+    var match=null;
     try{
-      var rpcRes=await sb.rpc("profile_for_email",{p_email:em});
-      if(!rpcRes.error && rpcRes.data){ profiles=[rpcRes.data]; }
+      var rpcRes=await sb.rpc("profile_for_email",{p_email:em,p_phone:ph});
+      if(!rpcRes.error && rpcRes.data===true){ match={}; }
+      else if(rpcRes.error){
+        var oldRes=await sb.rpc("profile_for_email",{p_email:em});
+        if(!oldRes.error && oldRes.data && (oldRes.data.phone||"")===ph){ match=oldRes.data; }
+      }
     }catch(e){}
-    if(profiles.length===0){ profiles=await findProfileByEmail(em); }
-    var match=profiles.find(function(x){ return (x.phone||"")===ph; });
+    if(!match){
+      var profiles=await findProfileByEmail(em);
+      match=profiles.find(function(x){ return (x.phone||"")===ph; });
+    }
     if(!match){
       setForgotOtpStatus("error");
       render();
