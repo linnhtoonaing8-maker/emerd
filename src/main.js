@@ -13,7 +13,7 @@ import './style.css';
 import { DAY, KYC_EXTRA_PHOTOS, PAGE_SIZE, TS_DATA, USER_COLS } from './config.js';
 import { bulkFee5, bulkOrigins, bulkStopFee, bulkTsByName, calcRoadKm, fee, nearestTownship, weightFee } from './pricing.js';
 import { sl, escapeHtml, n, fmtDate, compressImage, effectiveCap } from './utils.js';
-import { addNotif, adoptRow, blacklist, cur, disputes, findProfileByEmail, hasAuthSession, initRealtime, initRetryWatch, isBlacklisted, notifs, orders, recoveryMode, retryUnsyncedOrders, saveBlacklist, saveDisputes, saveNotifs, saveOrders, saveSubReqs, saveUsers, sb, sbSaveDispute, sbResolveDispute, sbSaveOrder, sbSaveSubReq, sbSaveUser, seed, setCur, setHasAuthSession, setRecoveryMode, setShowChangePass, showChangePass, subReqs, syncBlacklistFromSupabase, syncDisputesFromSupabase, syncNotifsFromSupabase, syncOrdersFromSupabase, syncSubReqsFromSupabase, syncUsersFromSupabase, unreadCount, users } from './db.js';
+import { addNotif, adoptRow, blacklist, cur, disputes, findProfileByEmail, hasAuthSession, initRealtime, initRetryWatch, isBlacklisted, notifs, orders, recoveryMode, retryUnsyncedOrders, saveBlacklist, saveDisputes, saveNotifs, saveOrders, saveSubReqs, saveUsers, sb, sbSaveDispute, sbResolveDispute, sbSaveOrder, sbSaveSubReq, sbSaveUser, seed, setCur, setHasAuthSession, setRecoveryMode, setShowChangePass, showChangePass, subReqs, syncBlacklistFromSupabase, syncDisputesFromSupabase, syncNotifsFromSupabase, syncOrderCustomers, syncOrdersFromSupabase, syncSubReqsFromSupabase, syncUsersFromSupabase, unreadCount, users } from './db.js';
 import { authErrText, authRedirectUrl, clearStoredPassword, forgotEmail, forgotPhone, otpCooldownSec, otpCooldownTimer, otpSending, rChangePassModal, rForgotModal, rLogin, rRecoveryModal, rRegister, reg, restoreAuthSession, showForgotPass, setShowForgotPass, setOtpSending, setOtpCooldownSec, setOtpCooldownTimer, setForgotOtpSent, setForgotPhone, setForgotEmail, setForgotOtpInput, setForgotNewPass, setForgotOtpStatus, setForgotOtpSentTo, setReg } from './auth.js';
 import { bulkCollectInfo, bulkDateISO, bulkLegs, bulkResizeLegs, bulkTier, defaultForm, form, rShop, setFormAutoGpsDone, setFormGpsNote, setBulkTier, setBulkOrigin, setForm, setBulkLegs, setHeroOrderId, setShopHeroOrderId, setShopOrderFilter } from './shop.js';
 import { activeBikerOrders, canAcceptOrder, cancelRate, genPin, isSubActive, livePushPaused, manageLivePush, orderPins, pinMode, rBiker, requestNearbyBoard, saveOrderPin, setBikerAvailChip, setBikerAvailTw, subLabel, syncOrderPins, trialUntil, verifyDeliveryPin, setPinMode, setLivePushPaused } from './biker.js';
@@ -1616,6 +1616,9 @@ export function bind(){
       }
       saveOrders(os);
       setCur(u);bikerTab="my";showMsg("အော်ဒါ "+o.id+" လက်ခံပြီးပါပြီ");addNotif("shop","Biker လက်ခံပြီး",o.id+" ကို "+u.name+" လက်ခံပါပြီ",o.id);addNotif("admin","အော်ဒါလက်ခံ",o.id+" လက်ခံပြီး",o.id);
+      // G-05 (Part 25): now assigned — pull private contact data.
+      try{await syncOrderCustomers();}catch(e){}
+      render();
     };
   });
 
@@ -1665,6 +1668,8 @@ export function bind(){
     setCur(u);bikerTab="my";showMsg("အစုလိုက် "+code+" ("+legs.length+" ခု) လက်ခံပြီးပါပြီ — ကြိုရှင်းမည် "+n(pre)+" ကျပ်");
     addNotif("shop","Biker လက်ခံပြီး",code+" ကို "+u.name+" လက်ခံပါပြီ",legs[0].id);
     addNotif("admin","အစုလိုက် အော်ဒါလက်ခံ",code+" လက်ခံပြီး",legs[0].id);
+    // G-05 (Part 25): now assigned — pull private contact data.
+    try{await syncOrderCustomers();}catch(e){}
     render();
   }
   document.querySelectorAll(".bBulkAccept").forEach(function(b){

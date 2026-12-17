@@ -158,6 +158,25 @@ export async function sbSaveOrder(o){
       var res2 = await sb.from("orders").upsert(legacy);
       if(res2 && res2.error) return false;
     }
+    // G-05 (Part 25, 2026-12-17): customer/shop contact PII also goes to
+    // the private order_customers table (party-only RLS). Dual-write
+    // during the transition: the orders columns above are nulled by a
+    // DB trigger once Part 25 runs, and this write is the one that
+    // counts. Only the owning shop writes it (biker/admin saves skip).
+    // A missing table (Part 25 not run yet) is tolerated; any other
+    // failure fails the save so the order is retried, not half-saved.
+    var me = cur();
+    if(me && me.id===o.shopId && (o.customerName||o.customerPhone||o.pickupAddress||o.dropoffAddress||o.shopPhone)){
+      var priv = await sb.from("order_customers").upsert({
+        order_id:o.id, customer_name:o.customerName||null,
+        customer_phone:o.customerPhone||null,
+        pickup_address:o.pickupAddress||null,
+        dropoff_address:o.dropoffAddress||null,
+        shop_phone:o.shopPhone||null,
+        shop_owner_name:o.shopOwnerName||null
+      });
+      if(priv && priv.error && !/PGRST205|42P01|Could not find the table|does not exist/i.test((priv.error.code||"")+" "+(priv.error.message||""))) return false;
+    }
     return true;
   }catch(e){ return false; }
 }
@@ -254,6 +273,12 @@ export function mergeOrderRow(lo, so){
   if(m.doLng==null&&lo.doLng!=null)m.doLng=lo.doLng;
   if(!m.shopPhone&&lo.shopPhone)m.shopPhone=lo.shopPhone;
   if(!m.shopOwnerName&&lo.shopOwnerName)m.shopOwnerName=lo.shopOwnerName;
+  // G-05 (Part 25): PII lives in order_customers, so orders rows carry
+  // NULLs there — never let a sync/realtime row wipe local PII.
+  if(!m.customerName&&lo.customerName)m.customerName=lo.customerName;
+  if(!m.customerPhone&&lo.customerPhone)m.customerPhone=lo.customerPhone;
+  if(!m.pickupAddress&&lo.pickupAddress)m.pickupAddress=lo.pickupAddress;
+  if(!m.dropoffAddress&&lo.dropoffAddress)m.dropoffAddress=lo.dropoffAddress;
   // #7: same keep-local rule for ward/street — a row created before
   // Part 17 carries NULLs that must not wipe the local values.
   if(!m.puWard&&lo.puWard)m.puWard=lo.puWard;
@@ -291,9 +316,39 @@ export async function syncOrdersFromSupabase(){
       saveOrders(merged);
     }
   }catch(e){ console.log("Sync orders err", e); }
+  // G-05 (Part 25): merge private customer/shop contact data (RLS
+  // returns only rows this user is a party to).
+  await syncOrderCustomers();
   // FIXED (Batch D, item 3): re-push anything that failed to upload
   // before — order creation marks it unsynced instead of pretending.
   retryUnsyncedOrders();
+}
+// G-05 (Part 25, 2026-12-17): fetch order_customers rows visible to
+// this user (owning shop / assigned biker / admin) and merge the PII
+// fields into the local order objects. Tolerates the table not
+// existing yet (Part 25 SQL not run) — orders columns still carry
+// the data until then.
+export async function syncOrderCustomers(){
+  if(!sb)return;
+  try{
+    var r = await sb.from("order_customers").select("*");
+    if(r.error || !Array.isArray(r.data) || !r.data.length) return;
+    var byId = {};
+    r.data.forEach(function(p){ byId[p.order_id]=p; });
+    var os = orders(), changed=false;
+    os.forEach(function(o){
+      var p = byId[o.id];
+      if(!p) return;
+      if(p.customer_name) o.customerName=p.customer_name;
+      if(p.customer_phone) o.customerPhone=p.customer_phone;
+      if(p.pickup_address) o.pickupAddress=p.pickup_address;
+      if(p.dropoff_address) o.dropoffAddress=p.dropoff_address;
+      if(p.shop_phone) o.shopPhone=p.shop_phone;
+      if(p.shop_owner_name) o.shopOwnerName=p.shop_owner_name;
+      changed=true;
+    });
+    if(changed) saveOrders(os);
+  }catch(e){ console.log("Sync order customers err", e); }
 }
 // FIXED (Batch D, item 2): pull disputes + subscription requests from
 // Supabase after login, merged remote-wins over the local cache (same
