@@ -112,7 +112,7 @@ export function rAdmin(u){
   }
 
   if(adminTab==="shops"){
-    h+='<div class="search-bar"><span class="search-icon">🔍</span><input id="shopSearchInput" type="text" value="'+shopSearch+'" placeholder="SHP-001, ဆိုင်အမည်, ဖုန်း, NRC ဖြင့် ရှာရန်..."></div>';
+    h+='<div class="search-bar"><span class="search-icon">🔍</span><input id="shopSearchInput" type="text" value="'+escapeHtml(shopSearch)+'" placeholder="SHP-001, ဆိုင်အမည်, ဖုန်း, NRC ဖြင့် ရှာရန်..."></div>';
     h+='<div class="filter-row">'+
       '<button type="button" class="fchip'+(shopFilter==="all"?" active":"")+'" data-sf="all">အားလုံး ('+sh.length+')</button>'+
       '<button type="button" class="fchip'+(shopFilter==="pending"?" active":"")+'" data-sf="pending">Pending KYC ('+sh.filter(function(x){return !x.isVerified}).length+')</button>'+
@@ -144,7 +144,7 @@ export function rAdmin(u){
   }
 
   if(adminTab==="bikers"){
-    h+='<div class="search-bar"><span class="search-icon">🔍</span><input id="bikerSearchInput" type="text" value="'+bikerSearch+'" placeholder="BKR-001, နာမည်, ဖုန်း, NRC, ယာဉ် ဖြင့် ရှာရန်..."></div>';
+    h+='<div class="search-bar"><span class="search-icon">🔍</span><input id="bikerSearchInput" type="text" value="'+escapeHtml(bikerSearch)+'" placeholder="BKR-001, နာမည်, ဖုန်း, NRC, ယာဉ် ဖြင့် ရှာရန်..."></div>';
     h+='<div class="filter-row">'+
       '<button type="button" class="fchip'+(bikerFilter==="all"?" active":"")+'" data-bf="all">အားလုံး ('+bk.length+')</button>'+
       '<button type="button" class="fchip'+(bikerFilter==="pending"?" active":"")+'" data-bf="pending">Pending KYC ('+bk.filter(function(x){return !x.isVerified}).length+')</button>'+
