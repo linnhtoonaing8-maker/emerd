@@ -243,16 +243,21 @@ export async function syncOrderPins(){
     }
   }catch(e){}
 }
+// G-12 (2026-12-18): fail closed. Returns true (PIN ok), false
+// (wrong PIN / locked), "offline" (provably no connection — the
+// documented tradeoff: let the biker finish, server still gates
+// on sync), or "error" (online but the check could not run —
+// caller must NOT deliver). Previously any error returned true.
 export async function verifyDeliveryPin(oid,pin){
-  if(!sb)return true;
+  if(typeof navigator!=="undefined"&&navigator.onLine===false)return "offline";
+  if(!sb)return "error";
   try{
     var r=await sb.rpc("verify_delivery_pin",{p_order_id:oid,p_pin:pin||""});
-    if(r&&r.error){
-      if(/PGRST202|Could not find the function/i.test(r.error.message||""))return true;
-      return false;
-    }
+    if(r&&r.error)return "error";
     return r.data===true;
-  }catch(e){return true;}
+  }catch(e){
+    return (typeof navigator!=="undefined"&&navigator.onLine===false)?"offline":"error";
+  }
 }
 // Hero-card helpers (biker design 1 / shop design A): 4-step timeline.
 export var HERO_STEP_LABELS=["လက်ခံပြီး","ဆိုင်ရောက်","ပစ္စည်းယူပြီး","ပို့ပြီး"];

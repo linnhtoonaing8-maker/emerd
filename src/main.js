@@ -1847,7 +1847,8 @@ export function bind(){
         var pinEl=document.getElementById("proofPin");
         var pin=(proofModal.pin||(pinEl?pinEl.value:"")||"").replace(/[^0-9]/g,"").slice(0,4);
         var ok=await verifyDeliveryPin(oid,pin);
-        if(!ok){showMsg("PIN မကိုက်ညီပါ — Customer ကို ပြန်မေးပါ",true);return;}
+        if(ok==="error"){showMsg("PIN စစ်ရန် Internet လိုအပ်ပါတယ် — ချိတ်ဆက်မှု စစ်ပြီး ထပ်ကြိုးစားပါ",true);return;}
+        if(ok!==true&&ok!=="offline"){showMsg("PIN မကိုက်ညီပါ — Customer ကို ပြန်မေးပါ",true);return;}
       }
       proofModal=null;
       applyOrderStatus(oid,ns,photo);
