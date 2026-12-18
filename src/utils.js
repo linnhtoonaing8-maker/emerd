@@ -9,6 +9,14 @@ export function sl(s){return{pending:"စောင့်ဆိုင်းဆဲ
 export function escapeHtml(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 
 export function n(x){return Number(x).toLocaleString()}
+// G-24 (2026-12-18): photo URLs go into img src/data-src attributes.
+// Only allow inline images and https URLs; anything else (a stored
+// string like x" onerror="...) renders as nothing. Callers also
+// escapeHtml() the result — validation + escaping, both.
+export function safePhotoUrl(u){
+  var s=String(u==null?"":u);
+  return (/^data:image\//i.test(s)||/^https:\/\//i.test(s)) ? s : "";
+}
 // #10: effective item-price cap for a shop. cap_limit (set by the admin
 // cap raise) overrides the tier default; null means tier default
 // (new 30,000 / trusted 100,000). Safe default 30,000 for unknown tiers.
@@ -53,7 +61,8 @@ export function renderPhotoStrip(o){
   var px="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
   function proofImg(path, photo, label, alt){
     if(path) return '<div class="proof-item"><img class="proof-thumb vphoto proof-photo" data-path="'+escapeHtml(path)+'" src="'+px+'" alt="'+alt+'"><div>'+label+'</div></div>';
-    if(photo) return '<div class="proof-item"><img class="proof-thumb vphoto" data-src="'+photo+'" src="'+photo+'" alt="'+alt+'"><div>'+label+'</div></div>';
+    var safe=safePhotoUrl(photo);
+    if(safe) return '<div class="proof-item"><img class="proof-thumb vphoto" data-src="'+escapeHtml(safe)+'" src="'+escapeHtml(safe)+'" alt="'+alt+'"><div>'+label+'</div></div>';
     return "";
   }
   h+=proofImg(o.pickupPhotoPath,o.pickupPhoto,"📦 ပစ္စည်းယူပုံ","Pickup");

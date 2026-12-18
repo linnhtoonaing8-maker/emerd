@@ -12,7 +12,7 @@
 import './style.css';
 import { DAY, KYC_EXTRA_PHOTOS, PAGE_SIZE, TS_DATA, USER_COLS } from './config.js';
 import { bulkFee5, bulkOrigins, bulkStopFee, bulkTsByName, calcRoadKm, fee, nearestTownship, weightFee } from './pricing.js';
-import { sl, escapeHtml, n, fmtDate, compressImage, effectiveCap } from './utils.js';
+import { sl, escapeHtml, n, fmtDate, compressImage, effectiveCap, safePhotoUrl } from './utils.js';
 import { addNotif, adoptRow, blacklist, cur, disputes, findProfileByEmail, hasAuthSession, initRealtime, initRetryWatch, isBlacklisted, notifs, orders, recoveryMode, retryUnsyncedOrders, saveBlacklist, saveDisputes, saveNotifs, saveOrders, saveSubReqs, saveUsers, sb, sbSaveDispute, sbResolveDispute, sbSaveOrder, sbSaveSubReq, sbResolveSubReq, sbSaveUser, seed, setCur, setHasAuthSession, setRecoveryMode, setShowChangePass, showChangePass, subReqs, syncBlacklistFromSupabase, syncDisputesFromSupabase, syncNotifsFromSupabase, syncOrderCustomers, syncOrdersFromSupabase, syncSubReqsFromSupabase, syncUsersFromSupabase, unreadCount, users } from './db.js';
 import { authErrText, authRedirectUrl, clearStoredPassword, forgotEmail, forgotPhone, otpCooldownSec, otpCooldownTimer, otpSending, rChangePassModal, rForgotModal, rLogin, rRecoveryModal, rRegister, reg, restoreAuthSession, showForgotPass, setShowForgotPass, setOtpSending, setOtpCooldownSec, setOtpCooldownTimer, setForgotOtpSent, setForgotPhone, setForgotEmail, setForgotOtpInput, setForgotNewPass, setForgotOtpStatus, setForgotOtpSentTo, setReg } from './auth.js';
 import { bulkCollectInfo, bulkDateISO, bulkLegs, bulkResizeLegs, bulkTier, defaultForm, form, rShop, setFormAutoGpsDone, setFormGpsNote, setBulkTier, setBulkOrigin, setForm, setBulkLegs, setHeroOrderId, setShopHeroOrderId, setShopOrderFilter } from './shop.js';
@@ -401,7 +401,7 @@ export function rModals(){
         '</div>'+
         '<input type="file" id="proofFile" accept="image/*" style="margin-top:8px;width:100%">'+
       '</div>'+
-      (proofModal.tempPhoto?'<img class="modal-preview" src="'+proofModal.tempPhoto+'" alt="Preview">':'<div class="modal-preview" style="display:flex;align-items:center;justify-content:center;height:130px;color:#9ca3af;font-size:13px">ဓာတ်ပုံ ရွေးချယ်ထားခြင်း မရှိသေးပါ</div>')+
+      (safePhotoUrl(proofModal.tempPhoto)?'<img class="modal-preview" src="'+escapeHtml(safePhotoUrl(proofModal.tempPhoto))+'" alt="Preview">':'<div class="modal-preview" style="display:flex;align-items:center;justify-content:center;height:130px;color:#9ca3af;font-size:13px">ဓာတ်ပုံ ရွေးချယ်ထားခြင်း မရှိသေးပါ</div>')+
       (proofModal.targetStatus==="delivered"?'<div class="form-group" style="margin-top:12px"><label>🔑 Delivery PIN (Customer ပြောတဲ့ ၄ လုံး)</label><input id="proofPin" type="text" inputmode="numeric" maxlength="4" placeholder="ဥပမာ - 4821" value="'+escapeHtml(proofModal.pin||"")+'"><p style="font-size:11px;color:#6b7280;margin-top:4px">PIN မရှိတဲ့ အော်ဒါအဟောင်းဆို ဖြည့်စရာ မလိုပါ</p></div>':'')+
       '<div class="row" style="margin-top:12px">'+
       '<button class="btn-sm btn-gray" id="cancelProof" style="flex:1;padding:11px">မလုပ်တော့ပါ</button>'+
@@ -411,7 +411,7 @@ export function rModals(){
   if(viewPhotoUrl){
     h+='<div class="modal-backdrop" id="viewPhotoBackdrop" style="z-index:3000"><div class="modal-card" style="text-align:center">'+
       '<h3 style="font-weight:700;font-size:15px;margin-bottom:8px">ဓာတ်ပုံ ကြည့်ရန်</h3>'+
-      '<img src="'+viewPhotoUrl+'" style="width:100%;max-height:65vh;object-fit:contain;border-radius:12px" alt="Full">'+
+      '<img src="'+escapeHtml(safePhotoUrl(viewPhotoUrl))+'" style="width:100%;max-height:65vh;object-fit:contain;border-radius:12px" alt="Full">'+
       '<button class="btn btn-blue" id="closeViewPhoto" style="margin-top:12px">ပိတ်ရန်</button>'+
       '</div></div>';
   }
