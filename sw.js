@@ -16,7 +16,7 @@ self.addEventListener('push', (event) => {
   }
   const title = data.title || 'EmerD';
   const body = data.body || 'အော်ဒါအသစ် ရှိပါတယ်';
-  const url = data.url || './';
+  const url = './'; // N-3: never trust a URL from the push payload
   event.waitUntil(
     self.registration.showNotification(title, {
       body: body,
@@ -30,7 +30,7 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || './';
+  const url = './';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       for (const client of clients) {
