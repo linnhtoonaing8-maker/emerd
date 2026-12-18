@@ -119,7 +119,15 @@ export function randSuffix(){ return (Math.random().toString(36)+"0000").slice(2
 export async function uploadKycPhoto(file, userId, kind){
   if(!file||!sb) throw new Error("KYC Storage မချိတ်ရသေးပါ");
   var ext=(file.name&&file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
-  var path=userId+"/"+kind+"-"+Date.now()+"."+ext;
+  // G-09 (2026-12-18): KYC uploads happen before the profile row
+  // exists, so the storage policy cannot check a profile folder.
+  // Upload under pending/<auth.uid()>/ instead — the policy allows
+  // exactly that prefix for the caller, own profile folder, and
+  // proofs/<own order>/; everything else is rejected server-side.
+  var sess=await sb.auth.getSession();
+  var uid=sess&&sess.data&&sess.data.session&&sess.data.session.user&&sess.data.session.user.id;
+  if(!uid) throw new Error("KYC upload အတွက် login session လိုအပ်ပါသည်");
+  var path="pending/"+uid+"/"+kind+"-"+Date.now()+"."+ext;
   var up=await sb.storage.from("kyc").upload(path, file, {cacheControl:"3600", upsert:false, contentType:file.type||"image/jpeg"});
   if(up.error) throw new Error(up.error.message||"KYC upload မအောင်မြင်ပါ");
   return path;
