@@ -864,7 +864,7 @@ export function bind(){
   if(goReg)goReg.onclick=function(){authMode="register";msg="";isErr=false;render();};
   var availNotif=document.getElementById("availNotif");
   if(availNotif)availNotif.onclick=function(){
-    showNotif=true;
+    bikerTab="notif";
     var u=cur();
     if(u){
       var ns=notifs();
@@ -876,7 +876,7 @@ export function bind(){
   var bell=document.getElementById("bell");
   if(bell)bell.onclick=function(){
     var bu=cur();
-    if(bu&&bu.role==="shop")shopTab="notif";else showNotif=true;
+    if(bu&&bu.role==="shop")shopTab="notif";else if(bu&&bu.role==="biker")bikerTab="notif";else showNotif=true;
     var u=cur();
     if(u){
       var ns=notifs();
@@ -1518,13 +1518,21 @@ export function bind(){
         // Shop UI declutter (2026-12-19): real separate screens.
         if(nav==="home"||nav==="orders"||nav==="track"||nav==="profile"){shopTab=nav;render();window.scrollTo(0,0);}
       }else if(u.role==="biker"){
-        if(nav==="avail"){bikerTab="available";render();}
-        else if(nav==="my"){bikerTab="my";render();}
-        else if(nav==="history"){bikerTab="history";render();}
-        else if(nav==="sub"){bikerTab="sub";render();}
+        // Biker UI declutter (2026-12-19): real separate screens.
+        if(nav==="avail"){bikerTab="available";render();window.scrollTo(0,0);}
+        else if(nav==="my"){bikerTab="my";render();window.scrollTo(0,0);}
+        else if(nav==="earn"){bikerTab="earn";render();window.scrollTo(0,0);}
+        else if(nav==="profile"){bikerTab="profile";render();window.scrollTo(0,0);}
       }
     };
   });
+  document.querySelectorAll(".bikerBack").forEach(function(b){
+    b.onclick=function(){bikerTab=(bikerTab==="sub"?"profile":"available");render();window.scrollTo(0,0);};
+  });
+  var openFilter=document.getElementById("openFilter");
+  if(openFilter)openFilter.onclick=function(){bikerTab="filter";render();window.scrollTo(0,0);};
+  var activeAlert=document.getElementById("activeAlert");
+  if(activeAlert)activeAlert.onclick=function(){bikerTab="my";render();window.scrollTo(0,0);};
   var goSub=document.getElementById("goSub");
   if(goSub)goSub.onclick=function(){bikerTab="sub";render()};
   // Location: shop live-tracking + biker route view + live-push toggle.
@@ -1765,7 +1773,7 @@ export function bind(){
       var chip=el.getAttribute("data-chip");
       if(chip==="home"){
         var me=cur();
-        if(!me||!me.homeTownship){showMsg("အိမ်မြို့နယ် မထားရသေးဘူး — Profile မှာ ရွေးပေးပါ",true);return;}
+        if(!me||!me.homeTownship){showMsg("အိမ်မြို့နယ် မထားရသေးဘူး — ⚙ စစ်ထုတ်ရန် မှာ ရွေးပေးပါ",true);return;}
         setBikerAvailChip("home");render();return;
       }
       if(chip==="nearby"){requestNearbyBoard();return;}
