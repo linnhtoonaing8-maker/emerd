@@ -32,7 +32,7 @@ if ('serviceWorker' in navigator) {
 export function showMsg(m,err){msg=m;isErr=!!err;window.__lastEmerdMsg=msg;window.__lastEmerdErr=isErr;render();setTimeout(()=>{const el=document.querySelector(".msg,.alert,.err,.toast,[id*=msg]");if(el)el.scrollIntoView({behavior:"smooth",block:"center"});else window.scrollTo({top:0,behavior:"smooth"});},50);setTimeout(function(){msg="";isErr=false;render()},3500)}
 
 export var msg="", isErr=false;
-export var shopTab="list";
+export var shopTab="home";
 export var bikerTab="available";
 export var showNotif=false,showTerms=false,showRateCard=false,rateCardTab="same",rateCardOrigin="လှိုင်သာယာ";
 export var adminTab="orders";
@@ -875,7 +875,8 @@ export function bind(){
   };
   var bell=document.getElementById("bell");
   if(bell)bell.onclick=function(){
-    showNotif=true;
+    var bu=cur();
+    if(bu&&bu.role==="shop")shopTab="notif";else showNotif=true;
     var u=cur();
     if(u){
       var ns=notifs();
@@ -1229,7 +1230,7 @@ export function bind(){
   if(lo)lo.onclick=async function(){
     try{ if(sb) await sb.auth.signOut(); }catch(e){}
     setHasAuthSession(false);
-    setCur(null);
+    setCur(null);shopTab="home";
     // N-1 (2026-12-18): clear cached users/orders/notifications from
     // this phone on logout — a shared phone must not leak the last
     // account's data to the next person. Fresh data syncs on login.
@@ -1241,22 +1242,27 @@ export function bind(){
   if(tf)tf.onclick=function(){
     var u=cur();
     if(u&&u.isSuspended){showMsg("သင့်အကောင့်ကို ရပ်ဆိုင်းထားသဖြင့် အော်ဒါတင်၍ မရပါ",true);return;}
-    if(shopTab!=="form"&&u&&u.lat){
+    if(u&&u.lat){
       form.puLat=u.lat;form.puLng=u.lng;
       var t1=nearestTownship(u.lat,u.lng);form.pickupTownship=t1.name;
       form.distanceKm=calcRoadKm(form.puLat,form.puLng,form.doLat,form.doLng);
     }
     setFormAutoGpsDone(false);setFormGpsNote("");
-    shopTab=shopTab==="form"?"list":"form";render();
+    shopTab="form";render();window.scrollTo(0,0);
   };
 
   var tfb=document.getElementById("tfb");
   if(tfb)tfb.onclick=function(){
     var u=cur();
     if(u&&u.isSuspended){showMsg("သင့်အကောင့်ကို ရပ်ဆိုင်းထားသဖြင့် အော်ဒါတင်၍ မရပါ",true);return;}
-    shopTab=shopTab==="bulk"?"list":"bulk";render();
+    shopTab="bulk";render();window.scrollTo(0,0);
     updateBulkFeePreview();
   };
+  document.querySelectorAll(".shopBack").forEach(function(b){
+    b.onclick=function(){shopTab="home";render();window.scrollTo(0,0);};
+  });
+  var statDone=document.getElementById("statDone");
+  if(statDone)statDone.onclick=function(){setShopOrderFilter("done");shopTab="orders";render();window.scrollTo(0,0);};
   document.querySelectorAll(".blkTier").forEach(function(b){
     b.onclick=function(){setBulkTier(Number(b.getAttribute("data-tier"))||5);bulkResizeLegs();render();updateBulkFeePreview();};
   });
@@ -1379,7 +1385,7 @@ export function bind(){
       if(!orderSaved){
         o.unsynced=true;saveOrders(os);
         setForm(JSON.parse(JSON.stringify(defaultForm)));
-        shopTab="list";
+        shopTab="home";
         showMsg("အော်ဒါ "+o.id+" ကို ဖုန်းထဲမှာ သိမ်းပြီးပါပြီ — ဒါပေမဲ့ Supabase သို့ မပို့နိုင်သေးပါ။ Biker တွေ မမြင်ရသေးပါ။ အင်တာနက် စစ်ပြီး စာမျက်နှာ ပြန်ဖွင့်ပါ။",true);
         return;
       }
@@ -1397,7 +1403,7 @@ export function bind(){
     }
     if(pin){ orderPins[o.id]=pin; }
     else { pin=genPin(); await saveOrderPin(o.id,pin); }
-    shopTab="list";showMsg("အော်ဒါ "+o.id+" တင်ပြီးပါပြီ! 🔑 Delivery PIN: "+pin+" — Customer ကို ပြောထားပါ");addNotif("biker","အော်ဒါအသစ်",o.shopName+" · "+o.pickupTownship+" → "+o.dropoffTownship,o.id);addNotif("admin","အော်ဒါအသစ်",o.id+" တင်ပြီး",o.id);
+    shopTab="home";showMsg("အော်ဒါ "+o.id+" တင်ပြီးပါပြီ! 🔑 Delivery PIN: "+pin+" — Customer ကို ပြောထားပါ");addNotif("biker","အော်ဒါအသစ်",o.shopName+" · "+o.pickupTownship+" → "+o.dropoffTownship,o.id);addNotif("admin","အော်ဒါအသစ်",o.id+" တင်ပြီး",o.id);
   };
 
   var cob=document.getElementById("cob");
@@ -1448,13 +1454,13 @@ export function bind(){
       if(savedCount<made.length){
         made.forEach(function(m){m.unsynced=true;});saveOrders(os);
         setBulkLegs([]);bulkResizeLegs();
-        shopTab="list";
+        shopTab="home";
         showMsg("အစုလိုက် "+batchCode+" ကို ဖုန်းထဲမှာ သိမ်းပြီးပါပြီ — ဒါပေမဲ့ Supabase သို့ ("+savedCount+"/"+made.length+" ခု) သာ ပို့နိုင်ခဲ့သည်။ Biker တွေ အကုန် မမြင်ရသေးပါ။ အင်တာနက် စစ်ပြီး စာမျက်နှာ ပြန်ဖွင့်ပါ။",true);
         render();return;
       }
     }
     setBulkLegs([]);bulkResizeLegs();
-    shopTab="list";
+    shopTab="home";
     showMsg("အစုလိုက် အော်ဒါ "+batchCode+" တင်ပြီးပါပြီ! ("+bulkTier+" ခု · ပို့ခ "+n(totalFee)+" ကျပ် · Biker ကြိုရှင်းမည် "+n(totalPrepay)+" ကျပ်)"+(needCar?" · 🚗 ကားလိုသည်":"")+" — PIN မပါဘူး, ဓာတ်ပုံ သက်သေနဲ့ ပို့မည်");
     addNotif("biker","အစုလိုက် အော်ဒါအသစ်",u.shopName+" · "+batchCode+" ("+bulkTier+" ခု)",made[0].id);
     addNotif("admin","အစုလိုက် အော်ဒါ အသစ်",batchCode+" တင်ပြီး",made[0].id);
@@ -1509,16 +1515,8 @@ export function bind(){
       var nav=b.getAttribute("data-nav"), u=cur();
       if(!u)return;
       if(u.role==="shop"){
-        if(nav==="home"){shopTab="list";render();}
-        else if(nav==="orders"){
-          if(u.isSuspended){showMsg("သင့်အကောင့်ကို ရပ်ဆိုင်းထားသဖြင့် အော်ဒါတင်၍ မရပါ",true);return;}
-          setFormAutoGpsDone(false);setFormGpsNote("");shopTab="form";render();
-        }
-        else if(nav==="track"){
-          var box=document.getElementById("shopTrackBox");
-          if(box){box.style.display="block";box.scrollIntoView({behavior:"smooth"});}
-        }
-        else if(nav==="profile"){detailUserId=u.id;render();}
+        // Shop UI declutter (2026-12-19): real separate screens.
+        if(nav==="home"||nav==="orders"||nav==="track"||nav==="profile"){shopTab=nav;render();window.scrollTo(0,0);}
       }else if(u.role==="biker"){
         if(nav==="avail"){bikerTab="available";render();}
         else if(nav==="my"){bikerTab="my";render();}

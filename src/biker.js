@@ -6,13 +6,18 @@
 
 import { DAY, TS_DATA } from './config.js';
 import { calcRoadKm } from './pricing.js';
-import { escapeHtml, fmtDate, n, renderPhotoStrip, sl } from './utils.js';
-import { cur, getStore, orders, saveOrders, sb, setStore, subReqs, unreadCount } from './db.js';
+import { escapeHtml, fmtDate, n, renderPhotoStrip, sl, avatarHtml } from './utils.js';
+import { cur, getStore, orders, saveOrders, sb, setStore, subReqs, unreadCount, users } from './db.js';
 import { HERO_STEPS, bulkCarNeeded, bulkDoneCount, bulkGroupActive, bulkGroupStatus, bulkTotalKg, heroOrderId, shopGroups } from './shop.js';
 import { bikerTab, isErr, msg, render, showMsg } from './main.js';
 
 export var pinMode="dropoff";
 export function setPinMode(v){ pinMode = v; }
+// Shop-owner selfie avatar on order cards (2026-12-19).
+export function shopAvatar(o,size){
+  var su=users().find(function(x){return x.id===o.shopId;});
+  return avatarHtml(su?(su.selfiePhotoPath||su.selfiePhoto||""):"",o.shopName,size||26);
+}
 export var liveWatchId=null,liveLoc=null,livePushTimer=null,livePushPaused=false,lastPushAt=0,lastPushLatLng=null;
 export function setLiveLoc(v){ liveLoc = v; }
 export function setLivePushPaused(v){ livePushPaused = v; }
@@ -296,7 +301,7 @@ var avGroups=shopGroups(avAll).filter(function(g){
   return !bulkCarNeeded(g)||u.vehicle==="ကား";
 });
   var subOk=isSubActive(u);
-  var h='<div class="header"><div><h1><span class="id-chip">'+(u.codeId||"")+'</span>'+escapeHtml(u.name)+(u.isVerified?" ✅":" ⏳")+'</h1><p>Delivery Partner</p></div><button id="bell" style="background:none;font-size:18px;position:relative">🔔<span id="bellBadge" style="position:absolute;top:-4px;right:-6px;background:#dc2626;color:#fff;font-size:10px;border-radius:10px;padding:1px 4px;display:none">0</span></button><button id="chgPw" style="color:#fff;font-size:12px;background:rgba(255,255,255,.18);font-weight:600;padding:6px 8px;border-radius:8px;margin-right:8px">စကားဝှက်</button><button id="lo" style="color:#dc2626;font-size:13px;background:none;font-weight:600">ထွက်ရန်</button></div><div class="container">';
+  var h='<div class="header"><div style="display:flex;align-items:center;gap:10px">'+avatarHtml(u.selfiePhotoPath||u.selfiePhoto||"",u.name,40)+'<div><h1><span class="id-chip">'+(u.codeId||"")+'</span>'+escapeHtml(u.name)+(u.isVerified?" ✅":" ⏳")+'</h1><p>Delivery Partner</p></div></div><button id="bell" style="background:none;font-size:18px;position:relative">🔔<span id="bellBadge" style="position:absolute;top:-4px;right:-6px;background:#dc2626;color:#fff;font-size:10px;border-radius:10px;padding:1px 4px;display:none">0</span></button><button id="chgPw" style="color:#fff;font-size:12px;background:rgba(255,255,255,.18);font-weight:600;padding:6px 8px;border-radius:8px;margin-right:8px">စကားဝှက်</button><button id="lo" style="color:#dc2626;font-size:13px;background:none;font-weight:600">ထွက်ရန်</button></div><div class="container">';
   if(msg)h+='<div class="msg'+(isErr?" msg-err":"")+'">'+escapeHtml(msg)+'</div>';
 
   if(u.isSuspended){
@@ -391,7 +396,7 @@ var avGroups=shopGroups(avAll).filter(function(g){
     else avFiltered.forEach(function(g){
       if(g.kind==="same"){
         var o=g.order;
-        h+='<div class="card"><div class="order-row"><div class="order-info"><p class="oid">'+o.id+' · '+(o.shopCodeId?'['+o.shopCodeId+'] ':'')+escapeHtml(o.shopName)+'</p>';
+        h+='<div class="card"><div class="order-row"><div class="order-info"><p class="oid" style="display:flex;align-items:center;gap:6px">'+shopAvatar(o)+o.id+' · '+(o.shopCodeId?'['+o.shopCodeId+'] ':'')+escapeHtml(o.shopName)+'</p>';
         h+='<p>'+addrPill("ယူရန်","#dcfce7","#166534")+escapeHtml(boardAddrText(o,"pu"))+'</p>';
         h+='<p>'+addrPill("ပို့ရန်","#ffedd5","#9a3412")+escapeHtml(boardAddrText(o,"do"))+' (<b>'+o.distanceKm+' km</b>)</p>';
         // #11: nearby view shows the pickup distance; the return-route
@@ -477,7 +482,7 @@ var avGroups=shopGroups(avAll).filter(function(g){
       var gmapPu=o.puLat?'https://www.google.com/maps/search/?api=1&query='+o.puLat+','+o.puLng:'';
       var gmapDo=o.doLat?'https://www.google.com/maps/search/?api=1&query='+o.doLat+','+o.doLng:'';
       h+='<div style="font-size:12px;font-weight:700;color:#6b7280;margin-bottom:8px">'+heroTitle+'</div>';
-      h+='<div class="card" style="overflow:hidden"><div style="background:#eff6ff;padding:12px 14px;border-bottom:1px solid #dbeafe"><div style="font-size:11px;font-weight:700;color:#1d4ed8">'+(stepIdx>=0?sl(o.status)+' · အဆင့် '+(stepIdx+1)+'/4':sl(o.status))+'</div><p class="oid" style="margin-top:2px">'+o.id+' · '+(o.shopCodeId?'['+o.shopCodeId+'] ':'')+escapeHtml(o.shopName)+'</p></div>';
+      h+='<div class="card" style="overflow:hidden"><div style="background:#eff6ff;padding:12px 14px;border-bottom:1px solid #dbeafe"><div style="font-size:11px;font-weight:700;color:#1d4ed8">'+(stepIdx>=0?sl(o.status)+' · အဆင့် '+(stepIdx+1)+'/4':sl(o.status))+'</div><p class="oid" style="margin-top:2px;display:flex;align-items:center;gap:6px">'+shopAvatar(o)+o.id+' · '+(o.shopCodeId?'['+o.shopCodeId+'] ':'')+escapeHtml(o.shopName)+'</p></div>';
       h+=heroTimeline(o);
       h+=heroAmounts(o);
       h+='<div style="padding:10px 14px;font-size:13px;line-height:1.9;border-top:1px solid #f3f4f6">';

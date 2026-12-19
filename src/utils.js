@@ -86,3 +86,15 @@ export function matchSearch(obj,q){
   ].join(" ").toLowerCase();
   return hay.indexOf(s)!==-1;
 }
+
+// Profile avatar = KYC selfie (2026-12-19, Htoo): circular photo
+// with an initial-letter fallback behind it. The img carries
+// class kyc-photo + data-path so resolveKycPhotos() fills the
+// signed URL after render; if that fails (no selfie, or storage
+// policy not yet allowing counterpart reads) the letter shows.
+export function avatarHtml(path, name, size){
+  size=size||40;
+  var letter=escapeHtml(String(name||"?").trim().charAt(0)||"?");
+  var img=path?'<img class="kyc-photo" data-path="'+escapeHtml(path)+'" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%">':'';
+  return '<span style="position:relative;display:inline-flex;align-items:center;justify-content:center;width:'+size+'px;height:'+size+'px;min-width:'+size+'px;border-radius:50%;background:#0f766e;color:#fff;font-weight:700;font-size:'+Math.round(size*0.45)+'px;overflow:hidden;vertical-align:middle">'+letter+img+'</span>';
+}
