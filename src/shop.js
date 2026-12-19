@@ -6,7 +6,7 @@
 import { TS_DATA } from './config.js';
 import { bulkTsByName, fee, nearestTownship, weightFee } from './pricing.js';
 import { escapeHtml, fmtDate, n, renderPhotoStrip, sl, effectiveCap, avatarHtml } from './utils.js';
-import { orders, users, notifs } from './db.js';
+import { orders, users, notifs, counterpartCache } from './db.js';
 import { heroAmounts, heroTimeline, kgSizeLine, orderPins, pinMode } from './biker.js';
 import { msg, isErr, shopTab } from './main.js';
 
@@ -135,7 +135,7 @@ function shopGroupCard(g){
     h+='<div style="padding:10px 14px;font-size:13px;line-height:1.9;border-top:1px solid #f3f4f6">';
     h+=kgSizeLine(o);
     h+='<p>'+escapeHtml(o.pickupTownship)+' → '+escapeHtml(o.dropoffTownship)+' (<b>'+o.distanceKm+' km</b>)</p>';
-    if(o.bikerName){var _bk=users().find(function(x){return x.id===o.bikerId;});h+='<p style="color:#2563eb;font-weight:500;display:flex;align-items:center;gap:6px">'+avatarHtml(_bk?(_bk.selfiePhotoPath||_bk.selfiePhoto||""):"",o.bikerName,26)+'Biker: '+(o.bikerCodeId?'['+o.bikerCodeId+'] ':'')+escapeHtml(o.bikerName)+'</p>';}
+    if(o.bikerName){var _bk=users().find(function(x){return x.id===o.bikerId;})||counterpartCache[o.bikerId];h+='<p style="color:#2563eb;font-weight:500;display:flex;align-items:center;gap:6px">'+avatarHtml(_bk?(_bk.selfiePhotoPath||_bk.selfiePhoto||""):"",o.bikerName,26)+'Biker: '+(o.bikerCodeId?'['+o.bikerCodeId+'] ':'')+escapeHtml(o.bikerName)+'</p>';}
     if(o.customerPhone)h+='<p>📞 Customer: '+escapeHtml(o.customerName)+' · <a href="tel:'+escapeHtml(o.customerPhone)+'" style="color:var(--primary);font-weight:700;text-decoration:underline">'+escapeHtml(o.customerPhone)+'</a></p>';
     if(orderPins[o.id])h+='<p style="color:#92400e;font-weight:700">🔑 Delivery PIN: '+escapeHtml(orderPins[o.id])+' <span style="font-weight:400;font-size:12px">(Customer ကို ပြောထားပါ)</span></p>';
     if(o.status==="delivered"&&o.deliveredAt)h+='<p style="color:#15803d;font-weight:700">✅ ပို့ပြီး · '+fmtDate(new Date(o.deliveredAt).getTime())+' '+new Date(o.deliveredAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+' ရောက်</p>';

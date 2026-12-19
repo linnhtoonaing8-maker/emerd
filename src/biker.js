@@ -7,7 +7,7 @@
 import { DAY, TS_DATA } from './config.js';
 import { calcRoadKm } from './pricing.js';
 import { escapeHtml, fmtDate, n, renderPhotoStrip, sl, avatarHtml } from './utils.js';
-import { cur, getStore, notifs, orders, saveOrders, sb, setStore, subReqs, unreadCount, users } from './db.js';
+import { cur, getStore, notifs, orders, saveOrders, sb, setStore, subReqs, unreadCount, users, counterpartCache } from './db.js';
 import { HERO_STEPS, bulkCarNeeded, bulkDoneCount, bulkGroupStatus, bulkTotalKg, heroOrderId, shopGroups } from './shop.js';
 import { bikerTab, isErr, msg, render, showMsg } from './main.js';
 
@@ -15,7 +15,7 @@ export var pinMode="dropoff";
 export function setPinMode(v){ pinMode = v; }
 // Shop-owner selfie avatar on order cards (2026-12-19).
 export function shopAvatar(o,size){
-  var su=users().find(function(x){return x.id===o.shopId;});
+  var su=users().find(function(x){return x.id===o.shopId;})||counterpartCache[o.shopId];
   return avatarHtml(su?(su.selfiePhotoPath||su.selfiePhoto||""):"",o.shopName,size||26);
 }
 export var liveWatchId=null,liveLoc=null,livePushTimer=null,livePushPaused=false,lastPushAt=0,lastPushLatLng=null;
@@ -602,7 +602,7 @@ export function rBiker(u){
     else avFiltered.forEach(function(g){
       if(g.kind==="same"){
         var o=g.order;
-        var su=users().find(function(x){return x.id===o.shopId;});
+        var su=users().find(function(x){return x.id===o.shopId;})||counterpartCache[o.shopId];
         h+='<div class="card"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div style="display:flex;align-items:center;gap:10px;min-width:0">'+shopAvatar(o,40)+'<div style="min-width:0"><p style="font-weight:700">'+escapeHtml(o.shopName)+'</p><p style="font-size:12px;color:#6b7280">'+o.id+(o.shopCodeId?' · ['+o.shopCodeId+']':'')+(su?' · '+(su.tier==="trusted"?"⭐ Trusted":"New"):'')+'</p></div></div>';
         h+='<span style="background:#dcfce7;color:#15803d;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap">⚡ နေ့ချင်း</span></div>';
         h+='<div style="margin-top:10px;line-height:1.9;font-size:14px">';

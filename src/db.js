@@ -332,6 +332,7 @@ export async function syncOrdersFromSupabase(){
   // G-05 (Part 25): merge private customer/shop contact data (RLS
   // returns only rows this user is a party to).
   await syncOrderCustomers();
+  await syncCounterpartProfiles();
   // FIXED (Batch D, item 3): re-push anything that failed to upload
   // before — order creation marks it unsynced instead of pretending.
   retryUnsyncedOrders();
@@ -341,6 +342,40 @@ export async function syncOrdersFromSupabase(){
 // fields into the local order objects. Tolerates the table not
 // existing yet (Part 25 SQL not run) — orders columns still carry
 // the data until then.
+// Counterpart selfie avatars (2026-12-19): users RLS is own/admin
+// only, so shop/biker rows for the other party come from the
+// counterpart_profiles RPC (Part 35, public fields only).
+export var counterpartCache = {};
+export async function syncCounterpartProfiles(){
+  if(!sb) return;
+  try{
+    var ids = {};
+    orders().forEach(function(o){
+      if(o.shopId) ids[o.shopId]=1;
+      if(o.bikerId) ids[o.bikerId]=1;
+    });
+    var want = Object.keys(ids).filter(function(id){
+      return !counterpartCache[id] && !users().some(function(u){return u.id===id;});
+    });
+    if(!want.length) return;
+    var r = await sb.rpc("counterpart_profiles", {p_ids: want});
+    if(r.error || !Array.isArray(r.data)) return;
+    var changed = false;
+    r.data.forEach(function(row){
+      counterpartCache[row.id] = {
+        id: row.id, codeId: row.code_id||"", name: row.name||"",
+        shopName: row.shop_name||"", role: row.role||"", tier: row.tier||"",
+        rating: row.rating, completedOrders: row.completed_orders||0,
+        vehicle: row.vehicle||"", isVerified: !!row.is_verified,
+        selfiePhotoPath: row.selfie_photo_path||""
+      };
+      changed = true;
+    });
+    // Mark misses so we do not refetch every sync.
+    want.forEach(function(id){ if(!counterpartCache[id]) counterpartCache[id] = {id:id, selfiePhotoPath:""}; });
+    if(changed) render();
+  }catch(e){ console.log("Counterpart sync err", e); }
+}
 export async function syncOrderCustomers(){
   if(!sb)return;
   try{
