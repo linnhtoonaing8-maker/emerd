@@ -18,6 +18,7 @@ import { authErrText, authRedirectUrl, clearStoredPassword, forgotEmail, forgotP
 import { bulkCollectInfo, bulkDateISO, bulkLegs, bulkResizeLegs, bulkTier, defaultForm, form, rShop, setFormAutoGpsDone, setFormGpsNote, setBulkTier, setBulkOrigin, setForm, setBulkLegs, setHeroOrderId, setShopHeroOrderId, setShopOrderFilter } from './shop.js';
 import { activeBikerOrders, canAcceptOrder, cancelRate, genPin, isSubActive, livePushPaused, manageLivePush, orderPins, pinMode, rBiker, requestNearbyBoard, saveOrderPin, setBikerAvailChip, setBikerAvailTw, subLabel, syncOrderPins, trialUntil, verifyDeliveryPin, setPinMode, setLivePushPaused } from './biker.js';
 import { adminExpandedBatch, initAdminLiveMap, rAdmin, setAdminExpandedBatch } from './admin.js';
+import { initPixelMap, stopPixelMap } from './pixelmap.js';
 import { doMarker, initMap, initPublicTrackMap, initRouteMap, initTrackMap, mapInst, puMarker, publicTrackData, publicTrackFetching, publicTrackTimer, routeLine, routeMapInst, routeOrderId, trackMapInst, trackOrderId, setTrackMapInst, setTrackBikerMarker, setTrackMapFor, setTrackOrderId, setRouteMapInst, setRouteBikerMarker, setRouteMapFor, setRouteOrderId, setPublicTrackData, setPublicTrackFetching, setPublicTrackTimer } from './map.js';
 import { initPush, resetPushBanner, removePushSubscription } from './push.js';
 
@@ -541,6 +542,7 @@ export function render(){
   if(!u&&publicTrackId()&&publicTrackData&&!publicTrackData.error&&!publicTrackData.notfound)initPublicTrackMap();
   if(routeOrderId)initRouteMap();
   if(u&&u.role==="admin"&&adminTab==="livemap")initAdminLiveMap();
+  if(u&&u.role==="admin"&&adminTab==="pixel")initPixelMap(); else stopPixelMap();
   manageLivePush();
 }
 

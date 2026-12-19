@@ -8,6 +8,7 @@ import { escapeHtml, fmtDate, matchSearch, n, renderPhotoStrip, sl, effectiveCap
 import { blacklist, disputes, orders, subReqs, users } from './db.js';
 import { bulkDoneCount, bulkGroupStatus, shopGroups } from './shop.js';
 import { cancelRate, isSubActive, liveAgeText, orderPins, subLabel } from './biker.js';
+import { pixelMapHtml } from './pixelmap.js';
 import { adminTab, bikerFilter, bikerSearch, blacklistPrefill, isErr, msg, pagerHtml, pgPage, pgSlice, shopFilter, shopSearch } from './main.js';
 
 export var adminLiveMapInst=null,adminLiveMarkers={};
@@ -76,7 +77,7 @@ export function rAdmin(u){
   h+='<button class="tab'+(adminTab==="bikers"?" active":"")+'" data-t="bikers">Biker များ ('+bk.length+')</button>';
   h+='<button class="tab'+(adminTab==="blacklist"?" active":"")+'" data-t="blacklist">🚫 Blacklist ('+blacklist().length+')</button>';
   h+='<button class="tab'+(adminTab==="subs"?" active":"")+'" data-t="subs">Subscription တောင်းဆိုမှု</button>';
-  h+='<button class="tab'+(adminTab==="track"?" active":"")+'" data-t="track">Tracking</button>';h+='<button class="tab'+(adminTab==="livemap"?" active":"")+'" data-t="livemap">🗺️ Live Map</button>';h+='<button class="tab'+(adminTab==="disp"?" active":"")+'" data-t="disp">Dispute</button></div>';
+  h+='<button class="tab'+(adminTab==="track"?" active":"")+'" data-t="track">Tracking</button>';h+='<button class="tab'+(adminTab==="livemap"?" active":"")+'" data-t="livemap">🗺️ Live Map</button>';h+='<button class="tab'+(adminTab==="pixel"?" active":"")+'" data-t="pixel">🎮 Pixel Map</button>';h+='<button class="tab'+(adminTab==="disp"?" active":"")+'" data-t="disp">Dispute</button></div>';
   h+='<p style="text-align:right;margin:8px 2px 0"><button type="button" class="openRateCard" style="background:none;border:none;color:#2563eb;font-size:13px;font-weight:700;cursor:pointer">📋 ပို့ခဇယား ကြည့်ရန် ›</button></p>';
 
   if(adminTab==="orders"){
@@ -251,6 +252,11 @@ export function rAdmin(u){
     h+='<p style="font-size:12px;color:#6b7280;margin-bottom:8px">ပို့ဆောင်နေတဲ့ Biker တွေရဲ့ တိုက်ရိုက် တည်နေရာ — Biker app ဖွင့်ထားပြီး ပို့ဆောင်နေချိန်မှ ပေါ်မည် (၁၅ စက္ကန့်တခါ အသစ်ဖြစ်မည်)</p>';
     h+='<div id="adminLiveMapBox"></div>';
     h+='<div id="adminLiveList" style="margin-top:10px"></div></div>';
+  }
+
+  if(adminTab==="pixel"){
+    h+='<p style="font-size:12px;color:#6b7280;margin-bottom:8px">🎮 အော်ဒါအခြေအနေအလိုက် pixel biker တွေ မြို့နယ်တစ်ခုမှ တစ်ခုသို့ ရွေ့နေတာ — realtime update ဖြစ်မည် (မြို့နယ်ပဲ ပြသည်၊ customer အချက်အလက် မပါ)</p>';
+    h+=pixelMapHtml();
   }
 
   return h+'</div>';

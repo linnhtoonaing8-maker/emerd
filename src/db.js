@@ -8,6 +8,7 @@ import { SUPABASE_URL, SUPABASE_KEY, USER_COLS, SEED } from './config.js';
 import { render, showMsg, adminTab, detailUserId, proofModal, viewPhotoUrl } from './main.js';
 import { showForgotPass, setShowForgotPass } from './auth.js';
 import { updateAdminLiveMap } from './admin.js';
+import { refreshPixelMap } from './pixelmap.js';
 import { updateTrackMarker, routeOrderId, trackOrderId } from './map.js';
 
 export var sb = null;
@@ -714,6 +715,8 @@ export function initRealtime(){
           if(tOrd)updateTrackMarker(tOrd);
         }else if(cur()&&cur().role==="admin"&&adminTab==="livemap"&&document.getElementById("adminLiveMapBox")){
           updateAdminLiveMap(false);
+        }else if(cur()&&cur().role==="admin"&&adminTab==="pixel"&&document.getElementById("pixelCity")){
+          refreshPixelMap();
         }else if(!proofModal && !viewPhotoUrl && !detailUserId && !routeOrderId && !recoveryMode && !showForgotPass && !showChangePass) render();
       })
       .on("postgres_changes", {event:"INSERT", schema:"public", table:"notifications"}, function(payload){
