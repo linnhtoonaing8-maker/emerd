@@ -331,7 +331,7 @@ export function rDetailModal(){
     '<p><b>Gmail:</b> '+escapeHtml(target.email||"-")+'</p>'+
     '<p><b>မွေးသက္ကရာဇ် (DOB):</b> '+escapeHtml(target.dob||"-")+'</p>'+
     '<p><b>မှတ်ပုံတင် (NRC):</b> '+escapeHtml(target.nrc||"-")+'</p>'+
-    '<p><b>စကားဝှက်:</b> <span style="color:#065f46">Supabase Auth မှာ hash လုပ်ထားသည် · မြင်၍မရပါ</span></p>'+
+    '<p><b>စကားဝှက်:</b> <span style="color:#065f46">လုံခြုံစွာ သိမ်းထားသည် · မြင်၍မရပါ</span></p>'+
     (target.role==="shop"
       ?'<p><b>ပြီးမြောက်အော်ဒါ:</b> '+(target.completedOrders||0)+' ကြောင်း</p>'
       :'<p><b>Subscription:</b> '+subLabel(target)+'</p>')+
@@ -644,7 +644,6 @@ export function rcBulkHtml(){
     h+='<p style="margin-bottom:8px"><b>'+n(b)+' ကျပ်</b> <span style="color:#6b7280;font-size:12px">(၁၀ ခု: '+n(b-500)+')</span><br><span style="font-size:13px">'+(groups[b].length?escapeHtml(groups[b].join("၊ ")):"— မရှိ")+'</span></p>';
   });
   h+='<div style="background:#eff6ff;border-radius:8px;padding:10px 12px;font-size:13px;margin-top:8px">ဒီနေ့ကောက် → <b>မနက်ဖန် ဒါမှမဟုတ် တဘက်ခါ ရောက်</b> · နေ့ချင်း မပါဘူး<br>Biker က ပစ္စည်းဖိုး အကုန် ကြိုရှင်းပေးမည်</div>';
-  h+='<p style="font-size:12px;color:#6b7280;margin-top:10px">✅ မြို့နယ် ၄ ခု (လမ်းမတော်၊ ရွှေပြည်သာ၊ အရှေ့ဒဂုံ၊ ဒဂုံဆိပ်ကမ်း) coordinate အတည်ပြုပြီး။</p>';
   return h;
 }
 export function rRateCardModal(){
@@ -810,7 +809,7 @@ export function bind(){
       }
       var email=(row.email||"").trim().toLowerCase();
       if(!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || /\.local$/i.test(email)){
-        alert("ဒီအကောင့်မှာ တကယ့် Gmail မရှိသေးပါ။ Supabase Auth ကို .local စမ်းသပ်အီးမေးလ်နဲ့ သုံးလို့မရပါ။");
+        alert("ဒီအကောင့်မှာ တကယ့် Gmail မရှိသေးပါ။");
         return;
       }
       var sign = await sb.auth.signInWithPassword({ email: email, password: w });

@@ -111,7 +111,7 @@ export function rChangePassModal(){
     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">'+
     '<h3 style="font-weight:700;font-size:16px">စကားဝှက် ပြောင်းရန်</h3>'+
     '<button class="btn-sm btn-gray" id="closeChangePass">✕</button></div>'+
-    '<p style="font-size:12px;color:#4b5563;margin-bottom:10px">အဟောင်းကို စစ်ပြီးမှ အသစ်ကို Supabase Auth ထဲ hash လုပ်သိမ်းပါမယ်။</p>'+
+    '<p style="font-size:12px;color:#4b5563;margin-bottom:10px">စကားဝှက်အဟောင်း မှန်မှ အသစ်ကို လုံခြုံစွာ သိမ်းပေးပါမယ်။</p>'+
     '<div class="form-group"><label>စကားဝှက် အဟောင်း</label><input id="cpOld" type="password" placeholder="••••••••" autocomplete="current-password"></div>'+
     '<div class="form-group"><label>စကားဝှက် အသစ်</label><input id="cpNew" type="password" placeholder="အနည်းဆုံး ၆ လုံး" autocomplete="new-password"></div>'+
     '<button class="btn btn-green" id="cpSave">သိမ်းမည်</button>'+
