@@ -309,6 +309,7 @@ export function rShop(u){
     h+='<div id="trackResult" style="margin-top:12px"></div></div>';
   }else if(shopTab==="profile"){
     h+='<div class="card" style="text-align:center;padding:20px 14px">'+avatarHtml(u.selfiePhotoPath||u.selfiePhoto||"",u.shopName||u.name,84);
+    h+='<div style="margin-top:10px"><label for="selfieFile" style="display:inline-block;background:#0f766e;color:#fff;border-radius:999px;padding:8px 18px;font-size:13px;font-weight:700;cursor:pointer">📷 Selfie ပုံ ပြောင်းရန်</label><input type="file" id="selfieFile" accept="image/*" capture="user" style="display:none"><p style="font-size:11px;color:#6b7280;margin-top:6px">မျက်နှာပုံ အစစ်ပဲ တင်ပါ — တစ်ဖက်လူ မြင်ရမည်</p></div>';
     h+='<h2 style="font-weight:700;font-size:18px;margin-top:10px">'+escapeHtml(u.shopName)+'</h2>';
     h+='<p style="font-size:12px;color:#6b7280"><span class="id-chip">'+(u.codeId||"")+'</span> '+(u.isVerified?"✅ Verified":"⏳ Pending KYC")+' · '+(u.tier==="trusted"?"Trusted":"New")+' · ပြီးမြောက် '+(u.completedOrders||0)+' ကြောင်း</p>';
     if(u.name)h+='<p style="font-size:13px;margin-top:6px">ဆိုင်ရှင်: '+escapeHtml(u.name)+'</p>';

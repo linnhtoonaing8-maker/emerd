@@ -2020,6 +2020,23 @@ export function bind(){
     if(btn){}
   };
 
+  var selfieFile=document.getElementById("selfieFile");
+  if(selfieFile)selfieFile.onchange=async function(){
+    var f=selfieFile.files&&selfieFile.files[0];
+    if(!f)return;
+    var u=cur();
+    try{
+      showMsg("Selfie ပုံ တင်နေပါသည်...");
+      var path=await uploadKycPhoto(f,u.id,"selfie");
+      var r=await sb.from("users").update({selfie_photo_path:path}).eq("id",u.id);
+      if(r.error)throw new Error(r.error.message);
+      u.selfiePhotoPath=path;u.selfiePhoto=path;
+      var us=users();var me=us.find(function(x){return x.id===u.id;});
+      if(me){me.selfiePhotoPath=path;me.selfiePhoto=path;saveUsers(us);}
+      showMsg("✅ Selfie ပုံ ပြောင်းပြီးပါပြီ");
+      render();
+    }catch(e){ showMsg("Selfie ပုံ တင်၍ မရပါ — "+(e&&e.message?e.message:e),true); }
+  };
   var chgPw=document.getElementById("chgPw");
   if(chgPw)chgPw.onclick=function(){
     if(!hasAuthSession){
