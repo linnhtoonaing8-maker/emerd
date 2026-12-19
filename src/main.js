@@ -13,13 +13,13 @@ import './style.css';
 import { DAY, KYC_EXTRA_PHOTOS, PAGE_SIZE, TS_DATA, USER_COLS } from './config.js';
 import { bulkFee5, bulkOrigins, bulkStopFee, bulkTsByName, calcRoadKm, fee, nearestTownship, weightFee } from './pricing.js';
 import { sl, escapeHtml, n, fmtDate, compressImage, compressImageBlob, effectiveCap, safePhotoUrl } from './utils.js';
-import { addNotif, adoptRow, blacklist, cur, disputes, findProfileByEmail, hasAuthSession, initRealtime, initRetryWatch, isBlacklisted, notifs, orders, recoveryMode, retryUnsyncedOrders, saveBlacklist, saveDisputes, saveNotifs, saveOrders, saveSubReqs, saveUsers, sb, sbSaveDispute, sbResolveDispute, sbSaveOrder, sbSaveSubReq, sbResolveSubReq, sbSaveUser, seed, setCur, setHasAuthSession, setRecoveryMode, setShowChangePass, showChangePass, subReqs, syncBlacklistFromSupabase, syncDisputesFromSupabase, syncNotifsFromSupabase, syncOrderCustomers, syncOrdersFromSupabase, syncSubReqsFromSupabase, syncUsersFromSupabase, unreadCount, users, delStore, counterpartCache } from './db.js';
+import { addNotif, adoptRow, blacklist, cur, disputes, findProfileByEmail, hasAuthSession, initRealtime, initRetryWatch, isBlacklisted, notifs, orders, recoveryMode, retryUnsyncedOrders, saveBlacklist, saveDisputes, saveNotifs, saveOrders, saveSubReqs, saveUsers, sb, sbSaveDispute, sbResolveDispute, sbSaveOrder, sbSaveSubReq, sbResolveSubReq, sbSaveUser, sbUpdateUserFields, markNotifsRead, seed, setCur, setHasAuthSession, setRecoveryMode, setShowChangePass, showChangePass, subReqs, syncBlacklistFromSupabase, syncDisputesFromSupabase, syncNotifsFromSupabase, syncOrderCustomers, syncOrdersFromSupabase, syncSubReqsFromSupabase, syncUsersFromSupabase, unreadCount, users, delStore, counterpartCache } from './db.js';
 import { authErrText, authRedirectUrl, clearStoredPassword, forgotEmail, forgotPhone, otpCooldownSec, otpCooldownTimer, otpSending, rChangePassModal, rForgotModal, rLogin, rRecoveryModal, rRegister, reg, restoreAuthSession, showForgotPass, setShowForgotPass, setOtpSending, setOtpCooldownSec, setOtpCooldownTimer, setForgotOtpSent, setForgotPhone, setForgotEmail, setForgotOtpInput, setForgotNewPass, setForgotOtpStatus, setForgotOtpSentTo, setReg } from './auth.js';
 import { bulkCollectInfo, bulkDateISO, bulkLegs, bulkResizeLegs, bulkTier, defaultForm, form, rShop, setFormAutoGpsDone, setFormGpsNote, setBulkTier, setBulkOrigin, setForm, setBulkLegs, setHeroOrderId, setShopHeroOrderId, setShopOrderFilter } from './shop.js';
 import { activeBikerOrders, canAcceptOrder, cancelRate, genPin, isSubActive, livePushPaused, manageLivePush, orderPins, pinMode, rBiker, requestNearbyBoard, saveOrderPin, setBikerAvailChip, setBikerAvailTw, subLabel, syncOrderPins, trialUntil, verifyDeliveryPin, setPinMode, setLivePushPaused } from './biker.js';
 import { adminExpandedBatch, initAdminLiveMap, rAdmin, setAdminExpandedBatch } from './admin.js';
 import { doMarker, initMap, initPublicTrackMap, initRouteMap, initTrackMap, mapInst, puMarker, publicTrackData, publicTrackFetching, publicTrackTimer, routeLine, routeMapInst, routeOrderId, trackMapInst, trackOrderId, setTrackMapInst, setTrackBikerMarker, setTrackMapFor, setTrackOrderId, setRouteMapInst, setRouteBikerMarker, setRouteMapFor, setRouteOrderId, setPublicTrackData, setPublicTrackFetching, setPublicTrackTimer } from './map.js';
-import { initPush, resetPushBanner } from './push.js';
+import { initPush, resetPushBanner, removePushSubscription } from './push.js';
 
 // PWA (Push Step 1): register the service worker (push + install prompt).
 // Non-fatal: if registration fails, the app still works, just without push.
@@ -217,6 +217,27 @@ export async function applyOrderStatus(oid,ns,photoDataUrl,extra){
   var u=cur(),os=orders(),o=os.find(function(x){return x.id===oid});
   if(!o)return false;
   var photoWarn=false;
+  // Audit 2026-12-19: snapshot for rollback — if the server update
+  // fails, local state must revert instead of silently flipping
+  // back on the next sync.
+  var __old={status:o.status,pickedUpAt:o.pickedUpAt,deliveredAt:o.deliveredAt,
+    pickupPhotoPath:o.pickupPhotoPath,deliveryPhotoPath:o.deliveryPhotoPath,
+    pickupPhoto:o.pickupPhoto,deliveryPhoto:o.deliveryPhoto,
+    bikerId:o.bikerId,bikerCodeId:o.bikerCodeId,bikerName:o.bikerName};
+  var __shopOld=null;
+  function __rollback(){
+    o.status=__old.status;o.pickedUpAt=__old.pickedUpAt;o.deliveredAt=__old.deliveredAt;
+    o.pickupPhotoPath=__old.pickupPhotoPath;o.deliveryPhotoPath=__old.deliveryPhotoPath;
+    o.pickupPhoto=__old.pickupPhoto;o.deliveryPhoto=__old.deliveryPhoto;
+    o.bikerId=__old.bikerId;o.bikerCodeId=__old.bikerCodeId;o.bikerName=__old.bikerName;
+    if(__shopOld){
+      var us2=users();var si2=us2.findIndex(function(x){return x.id===o.shopId});
+      if(si2>=0){us2[si2].completedOrders=__shopOld.completedOrders;us2[si2].tier=__shopOld.tier;saveUsers(us2);}
+    }
+    saveOrders(os);
+    showMsg("အင်တာနက် ပြဿနာကြောင့် အခြေအနေ မပြောင်းနိုင်ပါ — အရင်အတိုင်း ပြန်ထားလိုက်ပါပြီ။ ချိတ်ဆက်မှု စစ်ပြီး ထပ်ကြိုးစားပါ",true);
+    render();
+  }
   o.status=ns;
   if(ns==="picked_up"){
     o.pickedUpAt=new Date().toISOString();
@@ -240,7 +261,7 @@ export async function applyOrderStatus(oid,ns,photoDataUrl,extra){
     }
     var us=users();var i=us.findIndex(function(x){return x.id===u.id});us[i]=u;
     var si=us.findIndex(function(x){return x.id===o.shopId});
-    if(si>=0){us[si].completedOrders=(us[si].completedOrders||0)+1;if(us[si].completedOrders>=5&&us[si].tier==="new")us[si].tier="trusted"}
+    if(si>=0){__shopOld={completedOrders:us[si].completedOrders,tier:us[si].tier};us[si].completedOrders=(us[si].completedOrders||0)+1;if(us[si].completedOrders>=5&&us[si].tier==="new")us[si].tier="trusted"}
     saveUsers(us);
     // The shop's completed-orders/tier bump goes via the bump_shop_completed RPC below —
     // RLS does not let a biker update the shop's row directly.
@@ -262,9 +283,9 @@ export async function applyOrderStatus(oid,ns,photoDataUrl,extra){
           if(/PGRST202|Could not find the function/i.test(rr.error.message||"")){
             // RPC not installed yet (SQL not run) — fall back to a plain status push.
             var fb=await sb.from("orders").update({status:ns}).eq("id",o.id);
-            if(fb&&fb.error){ showMsg("Order ပြန်လွှတ်ရာတွင် အမှားရှိနေသည်",true); return false; }
-          }else{ showMsg("Order ပြန်လွှတ်ရာတွင် အမှားရှိနေသည်",true); return false; }
-        }else if(!rr||rr.data!==true){ showMsg("Order ပြန်လွှတ်ရာတွင် အမှားရှိနေသည်",true); return false; }
+            if(fb&&fb.error){ __rollback(); return false; }
+          }else{ __rollback(); return false; }
+        }else if(!rr||rr.data!==true){ __rollback(); return false; }
       }else{
         var upd={status:ns}; if(extra){for(var k in extra)upd[k]=extra[k];}
         // FIXED (M5): push the pickup/delivery timestamps and proof-photo
@@ -277,15 +298,21 @@ export async function applyOrderStatus(oid,ns,photoDataUrl,extra){
           var upd2={status:ns}; if(extra){for(var k in extra)upd2[k]=extra[k];}
           res=await sb.from("orders").update(upd2).eq("id",o.id);
         }
-        if(res&&res.error){ showMsg("Order အခြေအနေ သိမ်းရာတွင် အမှားရှိနေသည်",true); return false; }
+        if(res&&res.error){ __rollback(); return false; }
       }
       if(ns==="delivered"){
         // FIXED (C1): bump the shop's completed-orders/tier via RPC (see above).
         // A missing RPC (SQL not run yet) is ignored — the local state is still right.
         try{ await sb.rpc("bump_shop_completed",{p_shop_id:o.shopId}); }catch(e){}
       }
-    }catch(e){ showMsg("Order အခြေအနေ သိမ်းရာတွင် အမှားရှိနေသည်",true); return false; }
+    }catch(e){ __rollback(); return false; }
   }
+  // Audit 2026-12-19: arrived/delivered shop notifications. The
+  // send_notification RPC allow-list gains these titles in Part 38;
+  // until Htoo runs it the RPC rejects and addNotif only logs —
+  // the status flow is never blocked.
+  if(ns==="arrived_shop")addNotif("shop","Biker ဆိုင်ရောက်ပြီ",o.id+" အတွက် Biker ဆိုင်ရောက်ပါပြီ",o.id);
+  if(ns==="delivered")addNotif("shop","ပို့ပြီးပါပြီ",o.id+" ကို ပို့ပြီးပါပြီ",o.id);
   showMsg("အခြေအနေ: "+sl(ns)+" (ဓာတ်ပုံသက်သေ မှတ်တမ်းတင်ပြီး)"+(photoWarn?" — ဓာတ်ပုံကို အွန်လိုင်းသို့ မတင်နိုင်ပါ၊ ဖုန်းထဲမှာပဲ သိမ်းထားသည်":""));
   return true;
 }
@@ -455,9 +482,36 @@ export function rModals(){
   return h;
 }
 
+// Audit 2026-12-19: form inputs were lost on re-render (realtime
+// sync / showMsg timer rebuilds #app while the user is typing).
+// Track fields the user actually typed in; snapshot their values
+// before the rebuild and restore them after. Fields that vanish
+// (submit success, tab switch away) are forgotten, so stale values
+// never resurrect. Password/file fields are never preserved.
+var __dirtyInputs={};
+if(!window.__emerdDirtyTracked){
+  window.__emerdDirtyTracked=true;
+  document.addEventListener("input",function(e){
+    var t=e.target;
+    if(t&&t.id&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.tagName==="SELECT")&&t.type!=="password"&&t.type!=="file")__dirtyInputs[t.id]=true;
+  },true);
+  document.addEventListener("change",function(e){
+    var t=e.target;
+    if(t&&t.id&&t.tagName==="SELECT")__dirtyInputs[t.id]=true;
+  },true);
+}
 export function render(){
   var u=cur();
   var app=document.getElementById("app");
+  var __snap={},__focusId=null,__selStart=null,__selEnd=null;
+  try{
+    Object.keys(__dirtyInputs).forEach(function(id){
+      var el=document.getElementById(id);
+      if(el)__snap[id]=(el.type==="checkbox"||el.type==="radio")?{checked:el.checked}:{value:el.value};
+    });
+    var ae=document.activeElement;
+    if(ae&&ae.id&&__snap[ae.id]){__focusId=ae.id;try{__selStart=ae.selectionStart;__selEnd=ae.selectionEnd;}catch(e){}}
+  }catch(e){}
   document.body.className = u ? ("theme-" + u.role) : "";
   var html="";
   if(!u&&publicTrackId())html=rPublicTrack();
@@ -467,6 +521,18 @@ export function render(){
   else if(u.role==="admin")html=rAdmin(u);
   if(!u&&publicTrackId()&&publicTrackData===null&&!publicTrackFetching){setPublicTrackFetching(true);fetchPublicTrack();}
   app.innerHTML=(showTerms?rTermsModal():"")+(showRateCard?rRateCardModal():"")+rConfirmModal()+(u?rNotifPanel(u.role):"")+html+rModals();
+  try{
+    Object.keys(__snap).forEach(function(id){
+      var el=document.getElementById(id);
+      if(!el){delete __dirtyInputs[id];return;}
+      if("checked" in __snap[id])el.checked=__snap[id].checked;
+      else if(el.value!==__snap[id].value)el.value=__snap[id].value;
+    });
+    if(__focusId){
+      var fel=document.getElementById(__focusId);
+      if(fel){fel.focus();try{if(__selStart!=null)fel.setSelectionRange(__selStart,__selEnd);}catch(e){}}
+    }
+  }catch(e){}
   bind();
   resolveKycPhotos();
   resolveProofPhotos();
@@ -871,11 +937,7 @@ export function bind(){
   if(availNotif)availNotif.onclick=function(){
     bikerTab="notif";
     var u=cur();
-    if(u){
-      var ns=notifs();
-      ns.forEach(function(n){if(n.role===u.role)n.read=true;});
-      saveNotifs(ns);
-    }
+    if(u)markNotifsRead(u.role);
     render();
   };
   var bell=document.getElementById("bell");
@@ -883,11 +945,7 @@ export function bind(){
     var bu=cur();
     if(bu&&bu.role==="shop")shopTab="notif";else if(bu&&bu.role==="biker")bikerTab="notif";else showNotif=true;
     var u=cur();
-    if(u){
-      var ns=notifs();
-      ns.forEach(function(n){if(n.role===u.role)n.read=true;});
-      saveNotifs(ns);
-    }
+    if(u)markNotifsRead(u.role);
     if(window.Notification && Notification.permission==="default"){
       Notification.requestPermission();
     }
@@ -1082,19 +1140,36 @@ export function bind(){
     if(!reg.otpSent||reg.otpEmail!==email){alert("Gmail အတွက် OTP Code အရင်ပို့ပါ"); showMsg("Gmail အတွက် OTP Code အရင်ပို့ပါ", true);return;}
     if(!reg.otpInput.trim()){alert("Gmail OTP Code ထည့်ပါ"); showMsg("Gmail OTP Code ထည့်ပါ", true);return;}
     if(!sb){alert("ချိတ်ဆက်၍ မရပါ — အင်တာနက် စစ်ပါ"); showMsg("ချိတ်ဆက်၍ မရပါ — အင်တာနက် စစ်ပါ", true);return;}
+    // Audit 2026-12-19: duplicate phone/email checks run BEFORE the
+    // OTP is verified — verifying consumes the code, so discovering
+    // a duplicate afterwards burned the OTP and left a live session
+    // with no profile. (Signed-out RLS may hide rows; the DB unique
+    // constraints remain the backstop, handled by abortAfterOtp.)
+    var usPre=users();
+    if(usPre.some(function(x){return x.phone===phone})){alert("ဤဖုန်းနံပါတ်ဖြင့် အကောင့်ရှိပြီးသား ဖြစ်ပါသည်"); showMsg("ဤဖုန်းနံပါတ်ဖြင့် အကောင့်ရှိပြီးသား ဖြစ်ပါသည်", true);return;}
+    try{
+      var remotePhonePre = await sb.from("users").select("id").eq("phone", phone);
+      if(remotePhonePre.data && remotePhonePre.data.length){alert("ဤဖုန်းနံပါတ်ဖြင့် အကောင့်ရှိပြီးသား ဖြစ်ပါသည်"); showMsg("ဤဖုန်းနံပါတ်ဖြင့် အကောင့်ရှိပြီးသား ဖြစ်ပါသည်", true);return;}
+      var sameEmailPre = await findProfileByEmail(email);
+      if(sameEmailPre.length){alert("ဒီ Gmail နဲ့ အကောင့်ရှိပြီးသား ဖြစ်ပါသည်။ Gmail တစ်ခုကို အကောင့်တစ်ခုပဲ သုံးပါ။"); showMsg("ဒီ Gmail နဲ့ အကောင့်ရှိပြီးသား ဖြစ်ပါသည်။ Gmail တစ်ခုကို အကောင့်တစ်ခုပဲ သုံးပါ။", true);return;}
+    }catch(e){}
     // FIXED: OTP is verified server-side by Supabase Auth. The code is never generated or compared in this file.
     var otpRes = await sb.auth.verifyOtp({email: email, token: reg.otpInput.trim(), type: "email"});
     if(otpRes.error){alert("Gmail OTP Code မှားနေပါသည်"); showMsg("Gmail OTP Code မှားနေပါသည်", true);return;}
     reg.otpVerified = true;
     setHasAuthSession( !!(otpRes.data && otpRes.data.session));
     var us=users();
-    if(us.some(function(x){return x.phone===phone})){alert("ဤဖုန်းနံပါတ်ဖြင့် အကောင့်ရှိပြီးသား ဖြစ်ပါသည်"); showMsg("ဤဖုန်းနံပါတ်ဖြင့် အကောင့်ရှိပြီးသား ဖြစ်ပါသည်", true);return;}
     submitReg.disabled=true;
+    // Audit 2026-12-19: any abort after OTP verification signs the
+    // leftover session out and resets OTP state, so a retry starts
+    // clean (fresh OTP) instead of a half-registered session.
+    async function abortAfterOtp(m){
+      try{ await sb.auth.signOut(); }catch(e){}
+      setHasAuthSession(false);
+      reg.otpVerified=false; reg.otpSent=false; reg.otpInput="";
+      alert(m); showMsg(m, true); render();
+    }
     try{
-      var remotePhone = await sb.from("users").select("id").eq("phone", phone);
-      if(remotePhone.data && remotePhone.data.length){alert("ဤဖုန်းနံပါတ်ဖြင့် အကောင့်ရှိပြီးသား ဖြစ်ပါသည်"); showMsg("ဤဖုန်းနံပါတ်ဖြင့် အကောင့်ရှိပြီးသား ဖြစ်ပါသည်", true);return;}
-      var sameEmail = await findProfileByEmail(email);
-      if(sameEmail.length){alert("ဒီ Gmail နဲ့ အကောင့်ရှိပြီးသား ဖြစ်ပါသည်။ Gmail တစ်ခုကို အကောင့်တစ်ခုပဲ သုံးပါ။"); showMsg("ဒီ Gmail နဲ့ အကောင့်ရှိပြီးသား ဖြစ်ပါသည်။ Gmail တစ်ခုကို အကောင့်တစ်ခုပဲ သုံးပါ။", true);return;}
 
       // FIXED (N3): refresh the user list from Supabase before picking the
       // next SHP-/BKR- code — the local list was loaded at page load (while
@@ -1127,19 +1202,19 @@ export function bind(){
         selfiePath = await uploadKycPhoto(reg.selfieFile, newId, "selfie");
         if(reg.holdNrcFile) holdNrcPath = await uploadKycPhoto(reg.holdNrcFile, newId, "hold_nrc");
       }catch(e){
-        alert("KYC ဓာတ်ပုံ တင်၍ မရပါ: "+(e&&e.message?e.message:String(e))+"");
-        showMsg("KYC ဓာတ်ပုံ တင်၍ မရပါ", true); return;
+        await abortAfterOtp("KYC ဓာတ်ပုံ တင်၍ မရပါ: "+(e&&e.message?e.message:String(e))+" — OTP အသစ် ပြန်တောင်းပြီး ထပ်ကြိုးစားပါ");
+        return;
       }
       // FIXED: verifyOtp above already created the Auth user and session. Do not call signUp again.
       // Set the password on that Auth user instead.
       var sign = {data: otpRes.data, error: null};
       if(hasAuthSession){
         var pwRes = await sb.auth.updateUser({password: pass});
-        if(pwRes.error){alert(authErrText(pwRes.error)); showMsg(authErrText(pwRes.error), true);return;}
+        if(pwRes.error){await abortAfterOtp(authErrText(pwRes.error));return;}
       } else {
         // Fallback only if Email OTP returned no session (sign-in-only OTP setup).
         var su = await sb.auth.signUp({email: email, password: pass, options:{data:{profile_id:newId, phone:phone, role:reg.role, name:name}}});
-        if(su.error){alert(authErrText(su.error)); showMsg(authErrText(su.error), true);return;}
+        if(su.error){await abortAfterOtp(authErrText(su.error));return;}
         sign = su;
       }
 
@@ -1170,8 +1245,8 @@ export function bind(){
       // #9: final blacklist re-check immediately before the users
       // INSERT (defense in depth — the DB trigger is the last
       // backstop if this check is ever skipped).
-      if(await isBlacklisted(phone, null)){alert("⛔ ဒီဖုန်းနံပါတ်နဲ့ အကောင့်ဖွင့်လို့ မရပါဘူး — Admin ကို ဆက်သွယ်ပါ"); showMsg("⛔ ဒီဖုန်းနံပါတ်နဲ့ အကောင့်ဖွင့်လို့ မရပါဘူး — Admin ကို ဆက်သွယ်ပါ", true);return;}
-      if(await isBlacklisted(null, nrc)){alert("⛔ ဒီ မှတ်ပုံတင်နဲ့ အကောင့်ဖွင့်လို့ မရပါဘူး — Admin ကို ဆက်သွယ်ပါ"); showMsg("⛔ ဒီ မှတ်ပုံတင်နဲ့ အကောင့်ဖွင့်လို့ မရပါဘူး — Admin ကို ဆက်သွယ်ပါ", true);return;}
+      if(await isBlacklisted(phone, null)){await abortAfterOtp("⛔ ဒီဖုန်းနံပါတ်နဲ့ အကောင့်ဖွင့်လို့ မရပါဘူး — Admin ကို ဆက်သွယ်ပါ");return;}
+      if(await isBlacklisted(null, nrc)){await abortAfterOtp("⛔ ဒီ မှတ်ပုံတင်နဲ့ အကောင့်ဖွင့်လို့ မရပါဘူး — Admin ကို ဆက်သွယ်ပါ");return;}
       us.push(newUser);saveUsers(us);
       var profileSaved=await sbSaveUser(newUser);
       if(!profileSaved){
@@ -1203,8 +1278,8 @@ export function bind(){
         // a shop/biker that was never saved on the server.
         var li3=us.findIndex(function(x){return x.id===newUser.id});
         if(li3>=0){ us.splice(li3,1); saveUsers(us); }
-        alert("Profile သိမ်းမရပါ — ID တူနေလို့ ဖြစ်နိုင်ပါတယ်။ ထပ်ကြိုးစားပါ");
-        showMsg("Profile သိမ်းမရပါ — ထပ်ကြိုးစားပါ", true); return;
+        await abortAfterOtp("Profile သိမ်းမရပါ — ID/ဖုန်း/Gmail တူနေလို့ ဖြစ်နိုင်ပါတယ်။ OTP အသစ် ပြန်တောင်းပြီး ထပ်ကြိုးစားပါ");
+        return;
       }
       setReg({role:"shop",shopName:"",name:"",phone:"",email:"",password:"",password2:"",dob:"",nrc:"",township:"ဗဟန်း",address:"",vehicle:"ဆိုင်ကယ်",nrcFile:null,nrcBackFile:null,selfieFile:null,holdNrcFile:null,nrcPreviewUrl:null,nrcBackPreviewUrl:null,selfiePreviewUrl:null,holdNrcPreviewUrl:null,nrcPhotoPath:"",nrcBackPhotoPath:"",selfiePhotoPath:"",holdNrcPhotoPath:"",otpSent:false,otpEmail:"",otpInput:"",otpVerified:false,agreed:false});
       if(sign.data && sign.data.session){
@@ -1221,6 +1296,8 @@ export function bind(){
     render();
   }
   }catch(err){
+    // Audit 2026-12-19: never leave a profile-less session behind.
+    try{ if(!cur()){ await sb.auth.signOut(); setHasAuthSession(false); reg.otpVerified=false; reg.otpSent=false; reg.otpInput=""; } }catch(e){}
     var em="အကောင့်ဖွင့်ရာတွင် Error ဖြစ်ပါသည်: "+(err&&err.message?err.message:String(err));
     alert(em);
     showMsg(em, true);
@@ -1233,6 +1310,10 @@ export function bind(){
   // FIXED: Quick demo login removed. Login is only through Supabase Auth.
   var lo=document.getElementById("lo");
   if(lo)lo.onclick=async function(){
+    // Audit 2026-12-19: remove this device's push subscription while
+    // the session still exists (RLS), or the previous account's
+    // pushes keep arriving on a shared phone.
+    try{ var __me=cur(); if(__me)await removePushSubscription(__me.id); }catch(e){}
     try{ if(sb) await sb.auth.signOut(); }catch(e){}
     try{ if(sb) await sb.removeAllChannels(); }catch(e){}
     try{ Object.keys(counterpartCache).forEach(function(k){delete counterpartCache[k];}); }catch(e){}
@@ -1656,8 +1737,14 @@ export function bind(){
 
   async function bulkAcceptGo(code){
     var u=cur();
-    var os=orders(),legs=os.filter(function(x){return x.batchCode===code;});
-    if(legs.length===0||legs.some(function(l){return l.status!=="pending";})){
+    var os=orders(),allLegs=os.filter(function(x){return x.batchCode===code;});
+    // Audit 2026-12-19: a cancelled leg must not block the whole
+    // batch. Claim the pending legs; cancelled legs are skipped
+    // (claim_batch in Part 38 does the same server-side). A leg
+    // taken by another biker still blocks — all-or-nothing.
+    var legs=allLegs.filter(function(l){return l.status==="pending";});
+    var cancelledCount=allLegs.filter(function(l){return l.status==="cancelled";}).length;
+    if(legs.length===0||allLegs.some(function(l){return l.status!=="pending"&&l.status!=="cancelled";})){
       showMsg("ဒီအစုလိုက်အော်ဒါကို တခြား Biker ယူသွားပါပြီ",true);
       try{await syncOrdersFromSupabase();}catch(e){}
       render();return;
@@ -1687,7 +1774,10 @@ export function bind(){
       }catch(e){showMsg("အစုလိုက် အော်ဒါ လက်ခံရာတွင် အမှားရှိနေသည်",true);render();return;}
     }
     if(!claimed){
-      showMsg("ဒီအစုလိုက်အော်ဒါကို တခြား Biker ယူသွားပါပြီ",true);
+      // Until Part 38 runs, claim_batch still rejects batches with a
+      // cancelled leg — say so plainly instead of "already taken".
+      if(cancelledCount>0)showMsg("ဒီအစုလိုက်မှာ ပယ်ဖျက်ထားတဲ့ ပစ္စည်း "+cancelledCount+" ခု ပါနေလို့ လက်ခံလို့ မရသေးပါ — ဆိုင်ကို အသစ် ပြန်တင်ခိုင်းပါ",true);
+      else showMsg("ဒီအစုလိုက်အော်ဒါကို တခြား Biker ယူသွားပါပြီ",true);
       try{await syncOrdersFromSupabase();}catch(e){}
       render();return;
     }
@@ -1717,8 +1807,9 @@ export function bind(){
       // with any job in progress cannot take a batch. Checked here
       // (before the confirm dialog) and enforced by claim_batch().
       if(activeBikerOrders().length>0){showMsg("ပို့နေဆဲ အော်ဒါ ရှိသေးတယ် — အဲဒါ ပြီးမှ နောက်တစ်ခု လက်ခံနိုင်မယ်",true);render();return;}
-      var os=orders(),legs=os.filter(function(x){return x.batchCode===code;});
-      if(legs.length===0||legs.some(function(l){return l.status!=="pending";})){
+      var os=orders(),allLegs2=os.filter(function(x){return x.batchCode===code;});
+      var legs=allLegs2.filter(function(l){return l.status==="pending";});
+      if(legs.length===0||allLegs2.some(function(l){return l.status!=="pending"&&l.status!=="cancelled";})){
         showMsg("ဒီအစုလိုက်အော်ဒါကို တခြား Biker ယူသွားပါပြီ",true);
         try{await syncOrdersFromSupabase();}catch(e){}
         render();return;
@@ -1736,11 +1827,19 @@ export function bind(){
       var os=orders(),legs=os.filter(function(x){return x.batchCode===code&&x.status==="accepted";});
       if(legs.length===0)return;
       legs.forEach(function(l){l.status="arrived_shop";});saveOrders(os);render();
+      var __failed=[];
       if(sb){
         for(var i=0;i<legs.length;i++){
-          try{var res=await sb.from("orders").update({status:"arrived_shop"}).eq("id",legs[i].id);if(res&&res.error)showMsg("Order အခြေအနေ သိမ်းရာတွင် အမှားရှိနေသည်",true);}catch(e){showMsg("Order အခြေအနေ သိမ်းရာတွင် အမှားရှိနေသည်",true);}
+          try{var res=await sb.from("orders").update({status:"arrived_shop"}).eq("id",legs[i].id);if(res&&res.error)__failed.push(legs[i]);}catch(e){__failed.push(legs[i]);}
         }
       }
+      if(__failed.length){
+        // Audit 2026-12-19: roll back legs the server rejected.
+        __failed.forEach(function(l){l.status="accepted";});saveOrders(os);render();
+        showMsg("အင်တာနက် ပြဿနာကြောင့် "+__failed.length+" ခု အခြေအနေ မပြောင်းနိုင်ပါ — ထပ်ကြိုးစားပါ",true);
+        return;
+      }
+      addNotif("shop","Biker ဆိုင်ရောက်ပြီ",code+" အတွက် Biker ဆိုင်ရောက်ပါပြီ",legs[0].id);
       showMsg("ဆိုင်ရောက်ပြီး — "+legs.length+" ခု");
     };
   });
@@ -1801,7 +1900,7 @@ export function bind(){
     if(idx<0)return;
     var old=us[idx].homeTownship||"";
     us[idx].homeTownship=homeTw.value||"";saveUsers(us);
-    var ok=await sbSaveUser(us[idx]);
+    var ok=await sbUpdateUserFields(us[idx].id,{home_township:us[idx].homeTownship||null});
     if(ok){showMsg("အိမ်မြို့နယ် သိမ်းပြီးပါပြီ");render();}
     else{us[idx].homeTownship=old;saveUsers(us);showMsg("ပို့၍ မရသေးပါ — အင်တာနက် စစ်ပြီး ထပ်ကြိုးစားပါ။",true);}
   };
@@ -1934,7 +2033,7 @@ export function bind(){
     var noteVal=document.getElementById("dNote").value.trim();
     var us=users();var idx=us.findIndex(function(x){return x.id===uid});
     // FIXED (C1): push the note to Supabase, or the next sync wipes it.
-    if(idx>=0){us[idx].adminNote=noteVal;saveUsers(us);var ok=await sbSaveUser(us[idx]);if(ok)showMsg("Admin မှတ်ချက် သိမ်းပြီးပါပြီ");}
+    if(idx>=0){var __oldNote=us[idx].adminNote;us[idx].adminNote=noteVal;saveUsers(us);var ok=await sbUpdateUserFields(us[idx].id,{admin_note:noteVal||null});if(ok)showMsg("Admin မှတ်ချက် သိမ်းပြီးပါပြီ");else{us[idx].adminNote=__oldNote;saveUsers(us);showMsg("ပို့၍ မရသေးပါ — မှတ်ချက် မသိမ်းရသေးပါ။ ထပ်ကြိုးစားပါ",true);}}
   };
 
   var resetDPass=document.getElementById("resetDPass");
@@ -2125,7 +2224,7 @@ export function bind(){
     // the next sync would undo the Verify without telling the admin.
     // (RLS + the Part 1B trigger let an admin change is_verified.)
     us[idx].isVerified=true;saveUsers(us);
-    var ok=await sbSaveUser(us[idx]);
+    var ok=await sbUpdateUserFields(us[idx].id,{is_verified:true});
     if(ok){showMsg("["+(us[idx].codeId||uid)+"] ကို KYC Verify လုပ်ပြီးပါပြီ");}
     else{us[idx].isVerified=false;saveUsers(us);showMsg("ပို့၍ မရသေးပါ — အင်တာနက် စစ်ပြီး Verify မအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
   };
@@ -2138,7 +2237,7 @@ export function bind(){
     // FIXED (Batch D, item 1): sbSaveUser + revert on failure (see dVerify).
     var oldTier=us[idx].tier;
     us[idx].tier="trusted";saveUsers(us);
-    var ok=await sbSaveUser(us[idx]);
+    var ok=await sbUpdateUserFields(us[idx].id,{tier:"trusted"});
     if(ok){showMsg("["+(us[idx].codeId||uid)+"] ကို Trusted ပြောင်းပြီးပါပြီ");}
     else{us[idx].tier=oldTier;saveUsers(us);showMsg("ပို့၍ မရသေးပါ — အင်တာနက် စစ်ပြီး Trusted ပြောင်းမအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
   };
@@ -2161,7 +2260,7 @@ export function bind(){
     var oldCap=s.capLimit;
     var next=Math.min(cap+50000,200000);
     s.capLimit=next;saveUsers(us);
-    var ok=await sbSaveUser(s);
+    var ok=await sbUpdateUserFields(s.id,{cap_limit:next});
     if(ok){showMsg("["+(s.codeId||uid)+"] ရဲ့ cap ကို "+n(next)+" ကျပ် တိုးပေးပြီးပါပြီ");}
     else{s.capLimit=oldCap;saveUsers(us);showMsg("ပို့၍ မရသေးပါ — အင်တာနက် စစ်ပြီး Cap တိုးမအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
   };
@@ -2175,7 +2274,7 @@ export function bind(){
     // FIXED (Batch D, item 1): sbSaveUser + revert on failure (see dVerify).
     var newVal=!us[idx].isSuspended;
     us[idx].isSuspended=newVal;saveUsers(us);
-    var ok=await sbSaveUser(us[idx]);
+    var ok=await sbUpdateUserFields(us[idx].id,{is_suspended:newVal});
     if(ok){showMsg("["+(us[idx].codeId||uid)+"] ကို "+(newVal?"Suspend လုပ်ပြီး":"ပြန်ဖွင့်ပြီး")+"ပါပြီ");}
     else{us[idx].isSuspended=!newVal;saveUsers(us);showMsg("ပို့၍ မရသေးပါ — အင်တာနက် စစ်ပြီး ထပ်ကြိုးစားပါ။",true);}
   };
@@ -2229,7 +2328,7 @@ export function bind(){
     if(hit&&!hit.isSuspended){
       hit.isSuspended=true;saveUsers(us);
       var suspOk=true;
-      try{ suspOk=await sbSaveUser(hit); }catch(e){ suspOk=false; }
+      try{ suspOk=await sbUpdateUserFields(hit.id,{is_suspended:true}); }catch(e){ suspOk=false; }
       if(suspOk)suspNote=" — ["+(hit.codeId||hit.id)+"] ကို Suspend လည်း လုပ်ပြီးပါပြီ";
       else{hit.isSuspended=false;saveUsers(us);}
     }
@@ -2259,11 +2358,12 @@ export function bind(){
       // FIXED (C2): push the release to Supabase via applyOrderStatus (the
       // release_order RPC clears biker_id), or the next sync reverts it.
       var orderOk=await applyOrderStatus(oid,"pending",null,{biker_id:null});
+      if(!orderOk){render();return;}
       o.status="pending";delete o.bikerId;delete o.bikerCodeId;delete o.bikerName;saveOrders(os);
       u.cancelCount=(u.cancelCount||0)+1;
       var us2=users();var i2=us2.findIndex(function(x){return x.id===u.id});if(i2>=0)us2[i2]=u;saveUsers(us2);
       // FIXED (C1): push the cancel-count change, or the next sync wipes it.
-      var userOk=await sbSaveUser(u);
+      var userOk=await sbUpdateUserFields(u.id,{cancel_count:u.cancelCount||0});
       setCur(u);
       if(orderOk&&userOk)showMsg("အော်ဒါ "+o.id+" ပြန်လွှတ်ပြီးပါပြီ (Cancel Rate: "+cancelRate(u)+"%)");
     });
@@ -2315,6 +2415,7 @@ export function bind(){
       var retFee=Math.round(o.deliveryFee*0.5);
       // FIXED (C2): push the return to Supabase, or the next sync reverts it to picked_up.
       var orderOk=await applyOrderStatus(oid,"returned");
+      if(!orderOk){render();return;}
       o.status="returned";
       saveOrders(os);setCur(u);
       if(orderOk)showMsg("ဆိုင်သို့ ပစ္စည်းပြန်အမ်းပြီး Return Fee "+n(retFee)+" ကျပ် ရရှိပါသည်");
@@ -2331,7 +2432,7 @@ export function bind(){
       // FIXED (Batch D, item 1): sbSaveUser + revert on failure (see dVerify).
       var oldTier=s.tier;
       s.tier="trusted";saveUsers(us);
-      var ok=await sbSaveUser(s);
+      var ok=await sbUpdateUserFields(s.id,{tier:"trusted"});
       if(ok){showMsg(s.shopName+" ကို Trusted လုပ်ပြီးပါပြီ");}
       else{s.tier=oldTier;saveUsers(us);showMsg("ပို့၍ မရသေးပါ — အင်တာနက် စစ်ပြီး Trusted ပြောင်းမအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
     };
@@ -2342,7 +2443,7 @@ export function bind(){
       if(!s)return;
       // FIXED (Batch D, item 1): sbSaveUser + revert on failure (see dVerify).
       s.isVerified=true;saveUsers(us);
-      var ok=await sbSaveUser(s);
+      var ok=await sbUpdateUserFields(s.id,{is_verified:true});
       if(ok){showMsg(s.shopName+" KYC ကို Verify လုပ်ပြီးပါပြီ");}
       else{s.isVerified=false;saveUsers(us);showMsg("ပို့၍ မရသေးပါ — အင်တာနက် စစ်ပြီး Verify မအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
     };
@@ -2353,7 +2454,7 @@ export function bind(){
       if(!bk)return;
       // FIXED (Batch D, item 1): sbSaveUser + revert on failure (see dVerify).
       bk.isVerified=true;saveUsers(us);
-      var ok=await sbSaveUser(bk);
+      var ok=await sbUpdateUserFields(bk.id,{is_verified:true});
       if(ok){showMsg(bk.name+" KYC ကို Verify လုပ်ပြီးပါပြီ");}
       else{bk.isVerified=false;saveUsers(us);showMsg("ပို့၍ မရသေးပါ — အင်တာနက် စစ်ပြီး Verify မအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
     };
@@ -2381,7 +2482,7 @@ export function bind(){
       // subExpiry through the checked save helpers — both used to be
       // fire-and-forget, so a failed push silently reverted on sync.
       var reqOk=await sbResolveSubReq(r.id, "approved");
-      var userOk=bk?await sbSaveUser(bk):true;
+      var userOk=bk?await sbUpdateUserFields(bk.id,{sub_expiry:bk.subExpiry}):true;
       if(reqOk&&userOk){showMsg(r.bikerName+" ၏ Subscription "+r.days+" ရက် တိုးပြီးပါပြီ");}
       else{
         r.status="pending";saveSubReqs(reqs);

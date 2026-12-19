@@ -98,6 +98,18 @@ export async function sbSaveUser(u){
     return true;
   }catch(e){ showMsg("Profile သိမ်းရာတွင် အမှားရှိနေသည်", true); return false; }
 }
+// Audit 2026-12-19: admin actions must be targeted pure UPDATEs of
+// only the changed fields. Full-row upserts (sbSaveUser) can clobber
+// a concurrent change with a stale local copy, and the legacy/safe
+// fallbacks could report success while dropping the intended field.
+// Returns true only when a row actually changed.
+export async function sbUpdateUserFields(id, fields){
+  if(!sb||!id||!fields) return false;
+  try{
+    var res = await sb.from("users").update(fields).eq("id", id).select("id");
+    return !(res && res.error) && !!(res.data && res.data.length>0);
+  }catch(e){ return false; }
+}
 export async function sbOrders(){
   var r = await sb.from("orders").select("*").order("created_at",{ascending:false});
   return (r.data||[]).map(function(o){
@@ -663,7 +675,21 @@ export async function syncNotifsFromSupabase(){
           orderId:n.order_id||"", read:!!n.read, createdAt:n.created_at||new Date().toISOString()
         };
       });
-      if(mapped.length>0) saveNotifs(mapped);
+      // Audit 2026-12-19: read-state used to resurrect — the server
+      // row's read=false overwrote the local read=true on every sync.
+      // Merge instead: read if EITHER side says read; keep local-only
+      // rows (unsynced sends) instead of dropping them.
+      var local = notifs();
+      var byId = {};
+      local.forEach(function(n){ byId[String(n.id)] = n; });
+      mapped.forEach(function(n){
+        var l = byId[String(n.id)];
+        if(l && l.read) n.read = true;
+        delete byId[String(n.id)];
+      });
+      Object.keys(byId).forEach(function(k){ mapped.push(byId[k]); });
+      mapped.sort(function(a,b){ return String(b.createdAt).localeCompare(String(a.createdAt)); });
+      saveNotifs(mapped.slice(0,50));
     }
   }catch(e){ console.log("Sync notifs err", e); }
 }
@@ -775,6 +801,18 @@ export function addNotif(role, title, body, orderId){
   }
   if(window.Notification && Notification.permission==="granted"){
     try{new Notification(title,{body:body});}catch(e){}
+  }
+}
+// Mark a role's notifications read locally AND on the server
+// (best-effort: if the UPDATE policy blocks it, the merge in
+// syncNotifsFromSupabase still keeps them read on this device).
+export function markNotifsRead(role){
+  var ns = notifs(), changed = false;
+  ns.forEach(function(n){ if(n.role===role && !n.read){ n.read=true; changed=true; } });
+  if(changed) saveNotifs(ns);
+  if(sb){
+    sb.from("notifications").update({read:true}).eq("role", role).eq("read", false)
+      .then(function(){}).catch(function(){});
   }
 }
 export function unreadCount(role){

@@ -147,6 +147,10 @@ function shopGroupCard(g){
     if(o.status==="pending")h+='<button class="btn-sm btn-red bsc" data-id="'+o.id+'" style="padding:10px 12px;font-size:13px">ပယ်ဖျက်</button>';
     if(o.status==="accepted"||o.status==="arrived_shop"||o.status==="picked_up")h+='<button class="btn-sm btn-blue bTrackLive" data-id="'+o.id+'" style="padding:10px 12px;font-size:13px">📍 Live ကြည့်ရန်</button>';
     if(o.status!=="cancelled")h+='<button class="btn-sm btn-blue bCopyTrack" data-id="'+o.id+'" style="padding:10px 12px;font-size:13px">🔗 Tracking Link ကူးယူရန်</button>';
+    // Audit 2026-12-19: shops could not file disputes (only bikers
+    // had the button). RLS already allows any reporter (by_id =
+    // caller), so this is UI-only.
+    if(o.status==="delivered"||o.status==="returned"||o.status==="picked_up")h+='<button class="btn-sm btn-red openDisp" data-id="'+o.id+'" style="padding:10px 12px;font-size:13px">Dispute တင်မည်</button>';
     h+='</div></div>';
   }
   return h;

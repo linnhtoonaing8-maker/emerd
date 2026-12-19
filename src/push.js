@@ -66,6 +66,25 @@ export async function ensurePushSubscription() {
   }
 }
 
+// Audit 2026-12-19: logout must remove this device's push
+// subscription (row + browser subscription), or pushes for the
+// previous account keep arriving on a shared phone. Call BEFORE
+// signOut (RLS needs the session) with the outgoing user id.
+export async function removePushSubscription(userId) {
+  try {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    var reg = await navigator.serviceWorker.ready;
+    var sub = await reg.pushManager.getSubscription();
+    if (sub) {
+      if (sb && userId) {
+        try { await sb.from('push_subscriptions').delete().eq('user_id', userId).eq('endpoint', sub.endpoint); } catch (e) {}
+      }
+      try { await sub.unsubscribe(); } catch (e) {}
+    }
+  } catch (e) { console.log('Push remove failed:', e); }
+  resetPushBanner();
+}
+
 export function initPush() {
   try {
     if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
