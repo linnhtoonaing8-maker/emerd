@@ -12,7 +12,7 @@
 import './style.css';
 import { DAY, KYC_EXTRA_PHOTOS, PAGE_SIZE, TS_DATA, USER_COLS } from './config.js';
 import { bulkFee5, bulkOrigins, bulkStopFee, bulkTsByName, calcRoadKm, fee, nearestTownship, weightFee } from './pricing.js';
-import { sl, escapeHtml, n, fmtDate, compressImage, effectiveCap, safePhotoUrl } from './utils.js';
+import { sl, escapeHtml, n, fmtDate, compressImage, compressImageBlob, effectiveCap, safePhotoUrl } from './utils.js';
 import { addNotif, adoptRow, blacklist, cur, disputes, findProfileByEmail, hasAuthSession, initRealtime, initRetryWatch, isBlacklisted, notifs, orders, recoveryMode, retryUnsyncedOrders, saveBlacklist, saveDisputes, saveNotifs, saveOrders, saveSubReqs, saveUsers, sb, sbSaveDispute, sbResolveDispute, sbSaveOrder, sbSaveSubReq, sbResolveSubReq, sbSaveUser, seed, setCur, setHasAuthSession, setRecoveryMode, setShowChangePass, showChangePass, subReqs, syncBlacklistFromSupabase, syncDisputesFromSupabase, syncNotifsFromSupabase, syncOrderCustomers, syncOrdersFromSupabase, syncSubReqsFromSupabase, syncUsersFromSupabase, unreadCount, users, delStore } from './db.js';
 import { authErrText, authRedirectUrl, clearStoredPassword, forgotEmail, forgotPhone, otpCooldownSec, otpCooldownTimer, otpSending, rChangePassModal, rForgotModal, rLogin, rRecoveryModal, rRegister, reg, restoreAuthSession, showForgotPass, setShowForgotPass, setOtpSending, setOtpCooldownSec, setOtpCooldownTimer, setForgotOtpSent, setForgotPhone, setForgotEmail, setForgotOtpInput, setForgotNewPass, setForgotOtpStatus, setForgotOtpSentTo, setReg } from './auth.js';
 import { bulkCollectInfo, bulkDateISO, bulkLegs, bulkResizeLegs, bulkTier, defaultForm, form, rShop, setFormAutoGpsDone, setFormGpsNote, setBulkTier, setBulkOrigin, setForm, setBulkLegs, setHeroOrderId, setShopHeroOrderId, setShopOrderFilter } from './shop.js';
@@ -127,8 +127,10 @@ export async function uploadKycPhoto(file, userId, kind){
   var sess=await sb.auth.getSession();
   var uid=sess&&sess.data&&sess.data.session&&sess.data.session.user&&sess.data.session.user.id;
   if(!uid) throw new Error("KYC upload အတွက် login session လိုအပ်ပါသည်");
+  var toUpload=await compressImageBlob(file);
+  if(toUpload!==file)ext="jpg";
   var path="pending/"+uid+"/"+kind+"-"+Date.now()+"."+ext;
-  var up=await sb.storage.from("kyc").upload(path, file, {cacheControl:"3600", upsert:false, contentType:file.type||"image/jpeg"});
+  var up=await sb.storage.from("kyc").upload(path, toUpload, {cacheControl:"3600", upsert:false, contentType:toUpload.type||"image/jpeg"});
   if(up.error) throw new Error(up.error.message||"KYC upload မအောင်မြင်ပါ");
   return path;
 }
@@ -166,8 +168,10 @@ export async function uploadProofPhoto(blob, orderId, kind){
   var ext="jpg";
   var m=blob&&blob.type?/^image\/([a-z0-9]+)/i.exec(blob.type):null;
   if(m)ext=(m[1].toLowerCase().replace(/[^a-z0-9]/g,""))||"jpg";
+  var toUpload=await compressImageBlob(blob);
+  if(toUpload!==blob)ext="jpg";
   var path="proofs/"+orderId+"/"+kind+"-"+Date.now()+"."+ext;
-  var up=await sb.storage.from("kyc").upload(path, blob, {cacheControl:"3600", upsert:false, contentType:(blob&&blob.type)||"image/jpeg"});
+  var up=await sb.storage.from("kyc").upload(path, toUpload, {cacheControl:"3600", upsert:false, contentType:(toUpload&&toUpload.type)||"image/jpeg"});
   if(up.error) throw new Error(up.error.message||"Proof upload မအောင်မြင်ပါ");
   return path;
 }
@@ -486,7 +490,7 @@ export function rTermsModal(){
     '<p style="margin-bottom:8px"><b>၅။ ငွေပေးချေမှု နှင့် ကြိုရှင်း</b><br>Biker က ဆိုင်မှာ ပစ္စည်းဖိုး <b>ကြိုရှင်း</b>ပေးရမယ်။ ဖောက်သည်ဆီက ပစ္စည်းဖိုး + ပို့ခ ပြန်ကောက်မယ်။ ပစ္စည်း တန်ဖိုး <b>၁၀၀,၀၀၀ ကျပ်နှင့် အထက်</b> အော်ဒါများ လက်မခံပါ။ ငွေကို ဆိုင်နှင့် Biker တိုက်ရိုက် ပေးကြတယ် — EmerD က ငွေ ကိုင်မထားဘူး။</p>'+
     '<p style="margin-bottom:8px"><b>၆။ ပစ္စည်း စစ်ဆေးခြင်း</b><br>Biker က ကောက်တဲ့အခါ ပစ္စည်း ဖွင့်စစ်ရမယ်။ ဆိုင်က စစ်ဆေးခွင့် မပေးရင် <b>အော်ဒါကို မယူရဘူး</b>။ ဖော်ပြထားတဲ့ အလေးချိန်/အရွယ်အစား နှင့် မကိုက်ရင် အော်ဒါ ပြန်အပ်မယ် / တိုင်လို့ ရမယ်။</p>'+
     '<p style="margin-bottom:8px"><b>၇။ Delivery PIN</b><br>Same-day အော်ဒါတိုင်း PIN ၄ လုံး ပါတယ်။ ဆိုင်က ဖောက်သည်ကို PIN ပြောပေးရမယ်။ Biker က ဖောက်သည် ပြောတဲ့ PIN ကိုက်မှ ပို့ပြီးလို့ သတ်မှတ်မယ်။ Bulk (၅/၁၀ ခု) မှာ PIN မပါဘူး — ဓာတ်ပုံ သက်သေနဲ့ အတည်ပြုမယ်။</p>'+
-    '<p style="margin-bottom:8px"><b>၈။ ဓာတ်ပုံ သက်သေ</b><br>ကောက်တဲ့အခါ နှင့် ပို့တဲ့အခါ ဓာတ်ပုံ ရိုက်ရမယ်။ ဓာတ်ပုံ မရှိရင် ပို့ပြီးလို့ မသတ်မှတ်ဘူး။</p>'+
+    '<p style="margin-bottom:8px"><b>၈။ ဓာတ်ပုံ သက်သေ</b><br>ကောက်တဲ့အခါ နှင့် ပို့တဲ့အခါ ဓာတ်ပုံ ရိုက်ရမယ်။ ဓာတ်ပုံ မရှိရင် ပို့ပြီးလို့ မသတ်မှတ်ဘူး။ <b>အငြင်းပွားမှုကို ပို့ပြီး ၁၄ ရက်အတွင်း တင်ရမယ်</b> — သက်သေဓာတ်ပုံတွေကို ပို့ပြီး ၁၄ ရက် ကျော်ရင် အလိုအလျောက် ဖျက်ပါတယ်။</p>'+
     '<p style="margin-bottom:8px"><b>၉။ ပြန်အမ်းခြင်း (Return)</b><br>ဖောက်သည် လက်မခံရင် နောက်နေ့ ပြန်ပို့မယ်။ ပြန်လာတဲ့ ပစ္စည်း: ဆိုင်က ပစ္စည်းဖိုး <b>အပြည့် ပြန်အမ်းရမယ်</b>၊ ပြန်ပို့ခကို ဆိုင်က <b>တစ်ဝက်</b> ပေးရမယ်။ (Bulk ပြန်ပို့ခ — ဆုံးဖြတ်ဖို့ ကျန်တယ်။)</p>'+
     '<p style="margin-bottom:8px"><b>၁၀။ အစုလိုက် (Bulk)</b><br>၅ ခု / ၁၀ ခု။ ဒီနေ့ ကောက်၊ မနက်ဖြန် သို့မဟုတ် တဘက်ခါ ရောက်။ Same-day မပါဘူး။ ပို့ခ မြို့နယ်အလိုက် ဈေးအသေ (ပို့ခဇယား ကြည့်ပါ)။ Biker က ပစ္စည်းဖိုး အကုန် ကြိုရှင်းမယ်။ ဆိုင်မှာ လိပ်စာ အတည်ပြုနိုင်တဲ့ အိမ်/ဆိုင် ရှိရမယ်။ ဖောက်သည် လက်မခံရင် ဆိုင်က ပစ္စည်းဖိုး အပြည့် ပြန်အမ်းရမယ်။</p>'+
     '<p style="margin-bottom:8px;background:#fef2f2;padding:10px;border-radius:8px;border-left:4px solid #dc2626"><b>၁၁။ ကာကွယ်မှု (Protection) — အရေးကြီး</b><br>App ထဲက တင်တဲ့ အော်ဒါမှာ ပြဿနာ ဖြစ်ရင် EmerD က ကူညီမယ်: Biker/ဆိုင် ရဲ့ အတည်ပြုထားတဲ့ အချက်အလက် (နာမည်၊ ဖုန်း) ပေးမယ်၊ Admin က ကြားဝင် ညှိနှိုင်းပေးမယ်၊ မှားတဲ့ Biker/ဆိုင် ကို ရပ်ဆိုင်းမယ် / အကောင့် ပိတ်မယ်၊ ဓာတ်ပုံ + PIN သက်သေနဲ့ ဘယ်သူ မှားလဲ ဆုံးဖြတ်မယ်။<br><br><b>ငွေ အပြည့် ပြန်လျော်ပေးတာ မဟုတ်ဘူး</b> — ကူညီမှု၊ သတင်းအချက်အလက်၊ ကြားဝင်ဖြေရှင်းမှုနှင့် အရေးယူမှုသာ ဖြစ်တယ်။ App အပြင်မှာ တိုက်ရိုက် ချိတ်ပြီး ပြဿနာ ဖြစ်ရင် EmerD က ဘာမှ ကူညီပေးလို့ မရဘူး။</p>'+

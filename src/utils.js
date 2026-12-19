@@ -50,8 +50,48 @@ export function compressImage(file,maxDim,quality,cb){
   reader.readAsDataURL(file);
 }
 
+// Image compression before upload (2026-12-19, Htoo): phone photos
+// are 2-8 MB; storage free tier is 1 GB. Resize to max 1280px,
+// JPEG q0.8 (~150-300 KB). Small files and any failure upload the
+// original unchanged. EXIF orientation honoured via createImageBitmap.
+export async function compressImageBlob(file){
+  try{
+    if(!file || file.size < 300*1024) return file;
+    var bmp = null;
+    if(window.createImageBitmap){
+      try{ bmp = await createImageBitmap(file, {imageOrientation:"from-image"}); }
+      catch(e){ try{ bmp = await createImageBitmap(file); }catch(e2){} }
+    }
+    if(!bmp){
+      bmp = await new Promise(function(res, rej){
+        var img = new Image();
+        img.onload = function(){ res(img); };
+        img.onerror = rej;
+        img.src = URL.createObjectURL(file);
+      });
+    }
+    var w = bmp.width, h = bmp.height, maxDim = 1280;
+    if(w > maxDim || h > maxDim){
+      var scale = maxDim / Math.max(w, h);
+      w = Math.round(w*scale); h = Math.round(h*scale);
+    }
+    var canvas = document.createElement("canvas");
+    canvas.width = w; canvas.height = h;
+    canvas.getContext("2d").drawImage(bmp, 0, 0, w, h);
+    var blob = await new Promise(function(res){ canvas.toBlob(res, "image/jpeg", 0.8); });
+    if(!blob || blob.size >= file.size) return file;
+    return blob;
+  }catch(e){ return file; }
+}
+
 export function renderPhotoStrip(o){
-  if(!o.pickupPhoto&&!o.deliveryPhoto&&!o.pickupPhotoPath&&!o.deliveryPhotoPath)return "";
+  if(!o.pickupPhoto&&!o.deliveryPhoto&&!o.pickupPhotoPath&&!o.deliveryPhotoPath){
+    // Proof photos auto-deleted 14 days after delivery (2026-12-19).
+    var doneAt = o.deliveredAt ? new Date(o.deliveredAt).getTime() : 0;
+    if((o.status==="delivered"||o.status==="returned") && doneAt && (Date.now()-doneAt) > 14*24*3600*1000)
+      return '<p style="font-size:11px;color:#9ca3af;margin-top:6px">သက်သေပုံ သက်တမ်းကုန်ပြီ (၁၄ ရက်)</p>';
+    return "";
+  }
   var h='<div class="proof-strip">';
   // FIXED (M8): a Storage path is rendered with data-path and resolved to
   // a signed URL by resolveProofPhotos() after render (KYC pattern). The
