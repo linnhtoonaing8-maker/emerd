@@ -303,7 +303,7 @@ export function renderKycPhotos(x){
   h+=kycImg(x.nrcBackPhotoPath||x.nrcBackPhoto||"","🪪 NRC အနောက်","NRC back");
   h+=kycImg(x.selfiePhotoPath||x.selfiePhoto||"","🤳 Selfie","Selfie");
   h+=kycImg(x.holdNrcPhotoPath||x.holdNrcPhoto||"","🤳 NRC ကိုင်ပြီး Selfie","Hold NRC");
-  if(h.indexOf("kyc-photo")===-1) return '<p style="font-size:11px;color:#9ca3af;margin-top:6px">KYC ဓာတ်ပုံကို Storage မှာ မတွေ့ပါ။ Supabase မှာ private \'kyc\' bucket ရှိမရှိ စစ်ပါ။</p>';
+  if(h.indexOf("kyc-photo")===-1) return '<p style="font-size:11px;color:#9ca3af;margin-top:6px">KYC ဓာတ်ပုံ မတွေ့ပါ။</p>';
   return h+'</div>';
 }
 
@@ -355,7 +355,7 @@ export function rDetailModal(){
 
     h+='<div style="margin-top:10px;padding-top:10px;border-top:1px dashed #e5e7eb">'+
       '<label style="font-size:12px;font-weight:600;color:#374151">စကားဝှက် ပြန်သတ်မှတ်ရန်</label>'+
-      '<p style="font-size:12px;color:#6b7280;margin:4px 0 8px">Admin က စကားဝှက်ကို မမြင်၊ မသတ်မှတ်နိုင်ပါ။ User ရဲ့ Gmail သို့ Supabase reset link ပို့ပါ။</p>'+
+      '<p style="font-size:12px;color:#6b7280;margin:4px 0 8px">Admin က စကားဝှက်ကို မမြင်၊ မသတ်မှတ်နိုင်ပါ။ User ရဲ့ Gmail သို့ reset link ပို့ပါ။</p>'+
       '<button class="btn-sm btn-orange" id="resetDPass" data-email="'+escapeHtml(target.email||"")+'" style="white-space:nowrap">Reset link ပို့မည်</button>'+
       '</div>';
 
@@ -484,14 +484,14 @@ export function rTermsModal(){
     '<h2 style="font-weight:700;margin-bottom:10px">စည်းမျဉ်းစည်းကမ်းများ</h2>'+
     '<div style="font-size:13px;line-height:1.55;color:#374151;max-height:55vh;overflow-y:auto">'+
     '<p style="margin-bottom:8px"><b>၁။ Platform အသုံးပြုခြင်း</b><br>EmerD သည် ရန်ကုန်မြို့ same-day delivery ချိတ်ဆက်ပေးတဲ့ platform ဖြစ်ပါတယ်။ ဆိုင်ရှင်၊ Biker နှင့် Admin သုံးမျိုး ရှိပါတယ်။</p>'+
-    '<p style="margin-bottom:8px"><b>၂။ အကောင့်ဖွင့်ခြင်း နှင့် KYC</b><br>အကောင့်ဖွင့်တဲ့အခါ ဖုန်း + Gmail OTP နဲ့ အတည်ပြုရမယ်။ NRC ဓာတ်ပုံ (အရှေ့ + အနောက်) နှင့် Selfie တင်ရမယ်။ Admin က အတည်ပြုပြီးမှ အလုပ်လုပ်လို့ ရမယ်။ အချက်အလက် အမှား/အတု တင်ရင် အကောင့် ပိတ်နိုင်တယ်။</p>'+
-    '<p style="margin-bottom:8px"><b>၃။ Biker Subscription</b><br>Biker အကောင့်အသစ်တိုင်း <b>၁၄ ရက် အခမဲ့</b> စမ်းသုံးနိုင်တယ်။ ပြီးရင် တစ်ပတ် <b>၅,၀၀၀ ကျပ်</b> (၇ ရက်) ဒါမှမဟုတ် တစ်လ <b>၁၅,၀၀၀ ကျပ်</b> (၃၀ ရက်) ပေးရမယ်။ သက်တမ်းကုန်ရင် အော်ဒါ အသစ် လက်ခံလို့ မရဘူး (လက်ခံပြီးသား အော်ဒါတွေတော့ ဆက်ပို့လို့ ရတယ်)။ ဆိုင်ဘက်က အခမဲ့ သုံးနိုင်တယ် (Bulk subscription က နောက်မှ — Pilot အရင် free)။</p>'+
+    '<p style="margin-bottom:8px"><b>၂။ အကောင့်ဖွင့်ခြင်း နှင့် KYC</b><br>အကောင့်ဖွင့်တဲ့အခါ ဖုန်း + Gmail OTP နဲ့ အတည်ပြုရမယ်။ မှတ်ပုံတင် (NRC) အရှေ့ဘက် ဓာတ်ပုံ နှင့် မျက်နှာ Selfie တင်ရမယ်။ Selfie ပုံကို တစ်ဖက်လူ (ဆိုင်/Biker) က profile ပုံအဖြစ် မြင်ရမယ်။ Admin က အတည်ပြုပြီးမှ အလုပ်လုပ်လို့ ရမယ်။ အချက်အလက် အမှား/အတု တင်ရင် အကောင့် ပိတ်နိုင်တယ်။</p>'+
+    '<p style="margin-bottom:8px"><b>၃။ Biker Subscription</b><br>Biker အကောင့်အသစ်တိုင်း <b>၁၄ ရက် အခမဲ့</b> စမ်းသုံးနိုင်တယ်။ ပြီးရင် တစ်ပတ် <b>၅,၀၀၀ ကျပ်</b> (၇ ရက်) ဒါမှမဟုတ် တစ်လ <b>၁၅,၀၀၀ ကျပ်</b> (၃၀ ရက်) ပေးရမယ်။ သက်တမ်းကုန်ရင် အော်ဒါ အသစ် လက်ခံလို့ မရဘူး (လက်ခံပြီးသား အော်ဒါတွေတော့ ဆက်ပို့လို့ ရတယ်)။ ဆိုင်ဘက်က လက်ရှိ အခမဲ့ သုံးနိုင်တယ်။</p>'+
     '<p style="margin-bottom:8px"><b>၄။ ပို့ခ</b><br><b>Same-day:</b> ၂.၅ km အထိ ၄,၀၀၀ ကျပ်၊ နောက် km တိုင်း +၅၀၀ ကျပ် (km အပြည့် မဟုတ်လည်း အပြည့် တွက်တယ်)။ ၄ kg ကျော်ရင် kg တိုင်း +၅၀၀ ကျပ်။ ပို့ခကို တင်ချိန်မှာ တွက်ပြီး <b>သော့ခတ်ထားတယ်</b> — ပို့ဆောင်နေစဉ် ဈေး လုံးဝ မပြောင်းဘူး။ <b>Bulk:</b> မြို့နယ်အလိုက် ဈေးအသေ (ပို့ခဇယား ကြည့်ပါ)။ မြို့ထဲ အပိုကြေး မရှိဘူး။</p>'+
-    '<p style="margin-bottom:8px"><b>၅။ ငွေပေးချေမှု နှင့် ကြိုရှင်း</b><br>Biker က ဆိုင်မှာ ပစ္စည်းဖိုး <b>ကြိုရှင်း</b>ပေးရမယ်။ ဖောက်သည်ဆီက ပစ္စည်းဖိုး + ပို့ခ ပြန်ကောက်မယ်။ ပစ္စည်း တန်ဖိုး <b>၁၀၀,၀၀၀ ကျပ်နှင့် အထက်</b> အော်ဒါများ လက်မခံပါ။ ငွေကို ဆိုင်နှင့် Biker တိုက်ရိုက် ပေးကြတယ် — EmerD က ငွေ ကိုင်မထားဘူး။</p>'+
+    '<p style="margin-bottom:8px"><b>၅။ ငွေပေးချေမှု နှင့် ကြိုရှင်း</b><br>Biker က ဆိုင်မှာ ပစ္စည်းဖိုး <b>ကြိုရှင်း</b>ပေးရမယ်။ ဖောက်သည်ဆီက ပစ္စည်းဖိုး + ပို့ခ ပြန်ကောက်မယ်။ နေ့ချင်းအော်ဒါမှာ ဆိုင်၏ ကြိုရှင်း ကန့်သတ်ပမာဏ (ဆိုင်အသစ် <b>၃၀,၀၀၀ ကျပ်</b>၊ ယုံကြည်ရတဲ့ဆိုင် <b>၁၀၀,၀၀၀ ကျပ်</b>၊ Admin က တိုးပေးပါက <b>၂၀၀,၀၀၀ ကျပ်</b> အထိ) အတွင်းသာ တင်နိုင်တယ်။ အစုလိုက် (Bulk) အော်ဒါမှာ ပမာဏ ကန့်သတ်ချက် မရှိဘူး။ ငွေကို ဆိုင်နှင့် Biker တိုက်ရိုက် ပေးကြတယ် — EmerD က ငွေ ကိုင်မထားဘူး။</p>'+
     '<p style="margin-bottom:8px"><b>၆။ ပစ္စည်း စစ်ဆေးခြင်း</b><br>Biker က ကောက်တဲ့အခါ ပစ္စည်း ဖွင့်စစ်ရမယ်။ ဆိုင်က စစ်ဆေးခွင့် မပေးရင် <b>အော်ဒါကို မယူရဘူး</b>။ ဖော်ပြထားတဲ့ အလေးချိန်/အရွယ်အစား နှင့် မကိုက်ရင် အော်ဒါ ပြန်အပ်မယ် / တိုင်လို့ ရမယ်။</p>'+
     '<p style="margin-bottom:8px"><b>၇။ Delivery PIN</b><br>Same-day အော်ဒါတိုင်း PIN ၄ လုံး ပါတယ်။ ဆိုင်က ဖောက်သည်ကို PIN ပြောပေးရမယ်။ Biker က ဖောက်သည် ပြောတဲ့ PIN ကိုက်မှ ပို့ပြီးလို့ သတ်မှတ်မယ်။ Bulk (၅/၁၀ ခု) မှာ PIN မပါဘူး — ဓာတ်ပုံ သက်သေနဲ့ အတည်ပြုမယ်။</p>'+
     '<p style="margin-bottom:8px"><b>၈။ ဓာတ်ပုံ သက်သေ</b><br>ကောက်တဲ့အခါ နှင့် ပို့တဲ့အခါ ဓာတ်ပုံ ရိုက်ရမယ်။ ဓာတ်ပုံ မရှိရင် ပို့ပြီးလို့ မသတ်မှတ်ဘူး။ <b>အငြင်းပွားမှုကို ပို့ပြီး ၁၄ ရက်အတွင်း တင်ရမယ်</b> — သက်သေဓာတ်ပုံတွေကို ပို့ပြီး ၁၄ ရက် ကျော်ရင် အလိုအလျောက် ဖျက်ပါတယ်။</p>'+
-    '<p style="margin-bottom:8px"><b>၉။ ပြန်အမ်းခြင်း (Return)</b><br>ဖောက်သည် လက်မခံရင် နောက်နေ့ ပြန်ပို့မယ်။ ပြန်လာတဲ့ ပစ္စည်း: ဆိုင်က ပစ္စည်းဖိုး <b>အပြည့် ပြန်အမ်းရမယ်</b>၊ ပြန်ပို့ခကို ဆိုင်က <b>တစ်ဝက်</b> ပေးရမယ်။ (Bulk ပြန်ပို့ခ — ဆုံးဖြတ်ဖို့ ကျန်တယ်။)</p>'+
+    '<p style="margin-bottom:8px"><b>၉။ ပြန်အမ်းခြင်း (Return)</b><br>ဖောက်သည် လက်မခံရင် နောက်နေ့ ပြန်ပို့မယ်။ ပြန်လာတဲ့ ပစ္စည်း: ဆိုင်က ပစ္စည်းဖိုး <b>အပြည့် ပြန်အမ်းရမယ်</b>၊ ပြန်ပို့ခကို ဆိုင်က <b>တစ်ဝက်</b> ပေးရမယ်။ အစုလိုက် (Bulk) မှာ ပြန်လာတဲ့ ပစ္စည်းအတွက် အဲဒီနေရာ၏ ပို့ခ တစ်ဝက်ကို ဆိုင်က ပေးရမယ်၊ ပစ္စည်းဖိုး အပြည့် ပြန်အမ်းရမယ်။</p>'+
     '<p style="margin-bottom:8px"><b>၁၀။ အစုလိုက် (Bulk)</b><br>၅ ခု / ၁၀ ခု။ ဒီနေ့ ကောက်၊ မနက်ဖြန် သို့မဟုတ် တဘက်ခါ ရောက်။ Same-day မပါဘူး။ ပို့ခ မြို့နယ်အလိုက် ဈေးအသေ (ပို့ခဇယား ကြည့်ပါ)။ Biker က ပစ္စည်းဖိုး အကုန် ကြိုရှင်းမယ်။ ဆိုင်မှာ လိပ်စာ အတည်ပြုနိုင်တဲ့ အိမ်/ဆိုင် ရှိရမယ်။ ဖောက်သည် လက်မခံရင် ဆိုင်က ပစ္စည်းဖိုး အပြည့် ပြန်အမ်းရမယ်။</p>'+
     '<p style="margin-bottom:8px;background:#fef2f2;padding:10px;border-radius:8px;border-left:4px solid #dc2626"><b>၁၁။ ကာကွယ်မှု (Protection) — အရေးကြီး</b><br>App ထဲက တင်တဲ့ အော်ဒါမှာ ပြဿနာ ဖြစ်ရင် EmerD က ကူညီမယ်: Biker/ဆိုင် ရဲ့ အတည်ပြုထားတဲ့ အချက်အလက် (နာမည်၊ ဖုန်း) ပေးမယ်၊ Admin က ကြားဝင် ညှိနှိုင်းပေးမယ်၊ မှားတဲ့ Biker/ဆိုင် ကို ရပ်ဆိုင်းမယ် / အကောင့် ပိတ်မယ်၊ ဓာတ်ပုံ + PIN သက်သေနဲ့ ဘယ်သူ မှားလဲ ဆုံးဖြတ်မယ်။<br><br><b>ငွေ အပြည့် ပြန်လျော်ပေးတာ မဟုတ်ဘူး</b> — ကူညီမှု၊ သတင်းအချက်အလက်၊ ကြားဝင်ဖြေရှင်းမှုနှင့် အရေးယူမှုသာ ဖြစ်တယ်။ App အပြင်မှာ တိုက်ရိုက် ချိတ်ပြီး ပြဿနာ ဖြစ်ရင် EmerD က ဘာမှ ကူညီပေးလို့ မရဘူး။</p>'+
     '<p style="margin-bottom:8px"><b>၁၂။ တားမြစ်ချက်များ</b><br>အချက်အလက် အတု တင်ခြင်း၊ သူများ အကောင့် သုံးခြင်း၊ ခြိမ်းခြောက်ခြင်း၊ လိမ်လည်ခြင်း မလုပ်ရဘူး။ Platform က ရတဲ့ ဆိုင်/ဖောက်သည် အချက်အလက်ကို App အပြင်မှာ အမြဲ ချိတ်ဆက်ဖို့ သုံးရင် အဲဒီအော်ဒါတွေ EmerD ကာကွယ်မှု မရဘူး (အချက် ၁၁ ကြည့်ပါ)။</p>'+
@@ -790,7 +790,7 @@ export function bind(){
   if(bl)bl.onclick=async function(){
     var p=document.getElementById("lp").value.trim(),w=document.getElementById("lw").value;
     if(!sb){
-      alert("Supabase library မတင်နိုင်ပါ");
+      alert("App မတင်နိုင်ပါ — အင်တာနက် စစ်ပြီး ပြန်ဖွင့်ပါ");
       return;
     }
     if(!p||!w){ alert("ဖုန်းနံပါတ်နှင့် စကားဝှက် ထည့်ပါ"); return; }
@@ -807,7 +807,7 @@ export function bind(){
       }catch(e){}
       if(!row){
         var r = await sb.from("users").select(USER_COLS).eq("phone", p);
-        if(r.error){ alert("Supabase error: "+r.error.message); return; }
+        if(r.error){ alert("အမှား ဖြစ်သွားပါတယ်: "+r.error.message); return; }
         var rows=r.data||[];
         if(rows.length===0){ alert("User မတွေ့ပါ (phone: "+p+")"); return; }
         row=rows[0];
@@ -1033,7 +1033,7 @@ export function bind(){
         var blPh=await isBlacklisted(reg.phone.trim(), null);
         if(blPh){ showMsg("⛔ ဒီဖုန်းနံပါတ်နဲ့ အကောင့်ဖွင့်လို့ မရပါဘူး — Admin ကို ဆက်သွယ်ပါ",true); render(); return; }
       }
-      if(!sb){ showMsg("Supabase မချိတ်နိုင်ပါ",true); return; }
+      if(!sb){ showMsg("ချိတ်ဆက်၍ မရပါ — အင်တာနက် စစ်ပါ",true); return; }
       setOtpSending( true);
       sendOtpBtn.disabled = true;
       sendOtpBtn.style.opacity = "0.65";
@@ -1042,7 +1042,7 @@ export function bind(){
         // FIXED: OTP is generated and sent server-side by Supabase Auth. No code is created in this file.
         var res = await sb.auth.signInWithOtp({email: em});
         setOtpSending( false);
-        if(res.error){ showMsg(authErrText(res.error)+" — Supabase Dashboard → Authentication → Providers → Email → Enable Email OTP ကို ဖွင့်ထားဖို့ လိုသည်။",true); render(); return; }
+        if(res.error){ showMsg(authErrText(res.error),true); render(); return; }
         reg.otpSent = true;
         reg.otpEmail = em;
         reg.otpVerified = false;
@@ -1080,7 +1080,7 @@ export function bind(){
     }
     if(!reg.otpSent||reg.otpEmail!==email){alert("Gmail အတွက် OTP Code အရင်ပို့ပါ"); showMsg("Gmail အတွက် OTP Code အရင်ပို့ပါ", true);return;}
     if(!reg.otpInput.trim()){alert("Gmail OTP Code ထည့်ပါ"); showMsg("Gmail OTP Code ထည့်ပါ", true);return;}
-    if(!sb){alert("Supabase မချိတ်နိုင်ပါ"); showMsg("Supabase မချိတ်နိုင်ပါ", true);return;}
+    if(!sb){alert("ချိတ်ဆက်၍ မရပါ — အင်တာနက် စစ်ပါ"); showMsg("ချိတ်ဆက်၍ မရပါ — အင်တာနက် စစ်ပါ", true);return;}
     // FIXED: OTP is verified server-side by Supabase Auth. The code is never generated or compared in this file.
     var otpRes = await sb.auth.verifyOtp({email: email, token: reg.otpInput.trim(), type: "email"});
     if(otpRes.error){alert("Gmail OTP Code မှားနေပါသည်"); showMsg("Gmail OTP Code မှားနေပါသည်", true);return;}
@@ -1126,7 +1126,7 @@ export function bind(){
         selfiePath = await uploadKycPhoto(reg.selfieFile, newId, "selfie");
         if(reg.holdNrcFile) holdNrcPath = await uploadKycPhoto(reg.holdNrcFile, newId, "hold_nrc");
       }catch(e){
-        alert("KYC ဓာတ်ပုံ တင်၍ မရပါ: "+(e&&e.message?e.message:String(e))+" — Supabase မှာ private 'kyc' bucket ဖန်တီးပြီး Storage policy ထားပါ။");
+        alert("KYC ဓာတ်ပုံ တင်၍ မရပါ: "+(e&&e.message?e.message:String(e))+"");
         showMsg("KYC ဓာတ်ပုံ တင်၍ မရပါ", true); return;
       }
       // FIXED: verifyOtp above already created the Auth user and session. Do not call signUp again.
@@ -1390,7 +1390,7 @@ export function bind(){
         o.unsynced=true;saveOrders(os);
         setForm(JSON.parse(JSON.stringify(defaultForm)));
         shopTab="home";
-        showMsg("အော်ဒါ "+o.id+" ကို ဖုန်းထဲမှာ သိမ်းပြီးပါပြီ — ဒါပေမဲ့ Supabase သို့ မပို့နိုင်သေးပါ။ Biker တွေ မမြင်ရသေးပါ။ အင်တာနက် စစ်ပြီး စာမျက်နှာ ပြန်ဖွင့်ပါ။",true);
+        showMsg("အော်ဒါ "+o.id+" ကို ဖုန်းထဲမှာ သိမ်းပြီးပါပြီ — ဒါပေမဲ့ ဆာဗာသို့ မပို့နိုင်သေးပါ။ Biker တွေ မမြင်ရသေးပါ။ အင်တာနက် စစ်ပြီး စာမျက်နှာ ပြန်ဖွင့်ပါ။",true);
         return;
       }
     }
@@ -1459,7 +1459,7 @@ export function bind(){
         made.forEach(function(m){m.unsynced=true;});saveOrders(os);
         setBulkLegs([]);bulkResizeLegs();
         shopTab="home";
-        showMsg("အစုလိုက် "+batchCode+" ကို ဖုန်းထဲမှာ သိမ်းပြီးပါပြီ — ဒါပေမဲ့ Supabase သို့ ("+savedCount+"/"+made.length+" ခု) သာ ပို့နိုင်ခဲ့သည်။ Biker တွေ အကုန် မမြင်ရသေးပါ။ အင်တာနက် စစ်ပြီး စာမျက်နှာ ပြန်ဖွင့်ပါ။",true);
+        showMsg("အစုလိုက် "+batchCode+" ကို ဖုန်းထဲမှာ သိမ်းပြီးပါပြီ — ဒါပေမဲ့ ဆာဗာသို့ ("+savedCount+"/"+made.length+" ခု) သာ ပို့နိုင်ခဲ့သည်။ Biker တွေ အကုန် မမြင်ရသေးပါ။ အင်တာနက် စစ်ပြီး စာမျက်နှာ ပြန်ဖွင့်ပါ။",true);
         render();return;
       }
     }
@@ -1570,7 +1570,7 @@ export function bind(){
     var reqOk=await sbSaveSubReq(nr);
     if(!reqOk){nr.unsynced=true;saveSubReqs(reqs);}
     if(reqOk)showMsg("သက်တမ်းတိုး တောင်းဆိုမှု တင်ပြီးပါပြီ။ Admin အတည်ပြုစောင့်ပါ။");
-    else showMsg("တောင်းဆိုမှုကို ဖုန်းထဲမှာ သိမ်းပြီးပါပြီ — ဒါပေမဲ့ Supabase သို့ မပို့နိုင်သေးပါ။",true);
+    else showMsg("တောင်းဆိုမှုကို ဖုန်းထဲမှာ သိမ်းပြီးပါပြီ — ဒါပေမဲ့ ဆာဗာသို့ မပို့နိုင်သေးပါ။",true);
     bikerTab="sub";
   };
 
@@ -1797,7 +1797,7 @@ export function bind(){
     us[idx].homeTownship=homeTw.value||"";saveUsers(us);
     var ok=await sbSaveUser(us[idx]);
     if(ok){showMsg("အိမ်မြို့နယ် သိမ်းပြီးပါပြီ");render();}
-    else{us[idx].homeTownship=old;saveUsers(us);showMsg("Supabase သို့ မပို့နိုင်ပါ — ထပ်ကြိုးစားပါ။",true);}
+    else{us[idx].homeTownship=old;saveUsers(us);showMsg("ပို့၍ မရသေးပါ — အင်တာနက် စစ်ပြီး ထပ်ကြိုးစားပါ။",true);}
   };
   async function bulkCancelGo(code){
     var os=orders(),legs=os.filter(function(x){return x.batchCode===code&&x.status==="pending";});
@@ -1980,7 +1980,7 @@ export function bind(){
       render();
       return;
     }
-    if(!sb){ alert("Supabase မချိတ်နိုင်ပါ"); return; }
+    if(!sb){ alert("ချိတ်ဆက်၍ မရပါ — အင်တာနက် စစ်ပါ"); return; }
     setForgotOtpStatus("sending");
     setForgotOtpSentTo(em);
     render();
@@ -2119,7 +2119,7 @@ export function bind(){
     us[idx].isVerified=true;saveUsers(us);
     var ok=await sbSaveUser(us[idx]);
     if(ok){showMsg("["+(us[idx].codeId||uid)+"] ကို KYC Verify လုပ်ပြီးပါပြီ");}
-    else{us[idx].isVerified=false;saveUsers(us);showMsg("Supabase သို့ မပို့နိုင်ပါ — Verify မအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
+    else{us[idx].isVerified=false;saveUsers(us);showMsg("ပို့၍ မရသေးပါ — အင်တာနက် စစ်ပြီး Verify မအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
   };
 
   var dTrust=document.querySelector(".dTrust");
@@ -2132,7 +2132,7 @@ export function bind(){
     us[idx].tier="trusted";saveUsers(us);
     var ok=await sbSaveUser(us[idx]);
     if(ok){showMsg("["+(us[idx].codeId||uid)+"] ကို Trusted ပြောင်းပြီးပါပြီ");}
-    else{us[idx].tier=oldTier;saveUsers(us);showMsg("Supabase သို့ မပို့နိုင်ပါ — Trusted ပြောင်းမအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
+    else{us[idx].tier=oldTier;saveUsers(us);showMsg("ပို့၍ မရသေးပါ — အင်တာနက် စစ်ပြီး Trusted ပြောင်းမအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
   };
 
   // #10: admin cap raise — +50,000 per raise, max 200,000. Manual only.
@@ -2155,7 +2155,7 @@ export function bind(){
     s.capLimit=next;saveUsers(us);
     var ok=await sbSaveUser(s);
     if(ok){showMsg("["+(s.codeId||uid)+"] ရဲ့ cap ကို "+n(next)+" ကျပ် တိုးပေးပြီးပါပြီ");}
-    else{s.capLimit=oldCap;saveUsers(us);showMsg("Supabase သို့ မပို့နိုင်ပါ — Cap တိုးမအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
+    else{s.capLimit=oldCap;saveUsers(us);showMsg("ပို့၍ မရသေးပါ — အင်တာနက် စစ်ပြီး Cap တိုးမအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
   };
 
   // Wallet removed: admin Top-up deleted — shop side is direct cash only.
@@ -2169,7 +2169,7 @@ export function bind(){
     us[idx].isSuspended=newVal;saveUsers(us);
     var ok=await sbSaveUser(us[idx]);
     if(ok){showMsg("["+(us[idx].codeId||uid)+"] ကို "+(newVal?"Suspend လုပ်ပြီး":"ပြန်ဖွင့်ပြီး")+"ပါပြီ");}
-    else{us[idx].isSuspended=!newVal;saveUsers(us);showMsg("Supabase သို့ မပို့နိုင်ပါ — ထပ်ကြိုးစားပါ။",true);}
+    else{us[idx].isSuspended=!newVal;saveUsers(us);showMsg("ပို့၍ မရသေးပါ — အင်တာနက် စစ်ပြီး ထပ်ကြိုးစားပါ။",true);}
   };
 
   // #9: jump to the Blacklist tab with this user's phone + NRC
@@ -2278,7 +2278,7 @@ export function bind(){
       if(!dispOk){nd.unsynced=true;saveDisputes(ds);}
       addNotif("admin","Dispute အသစ်",oid+" အတွက် Dispute တင်ထားပါသည်",oid);
       if(dispOk)showMsg("Dispute တင်ပြီးပါပြီ");
-      else showMsg("Dispute ကို ဖုန်းထဲမှာ သိမ်းပြီးပါပြီ — ဒါပေမဲ့ Supabase သို့ မပို့နိုင်သေးပါ။",true);
+      else showMsg("Dispute ကို ဖုန်းထဲမှာ သိမ်းပြီးပါပြီ — ဒါပေမဲ့ ဆာဗာသို့ မပို့နိုင်သေးပါ။",true);
     };
   });
   document.querySelectorAll(".resolveDisp").forEach(function(b){
@@ -2295,7 +2295,7 @@ export function bind(){
       d.status="resolved";saveDisputes(ds);
       var ok=await sbResolveDispute(did);
       if(ok){showMsg("Dispute ဖြေရှင်းပြီးပါပြီ");}
-      else{d.status="open";saveDisputes(ds);showMsg("Supabase သို့ မပို့နိုင်ပါ — Dispute ဖြေရှင်းမှု မအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
+      else{d.status="open";saveDisputes(ds);showMsg("ပို့၍ မရသေးပါ — အင်တာနက် စစ်ပြီး Dispute ဖြေရှင်းမှု မအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
     };
   });
 
@@ -2325,7 +2325,7 @@ export function bind(){
       s.tier="trusted";saveUsers(us);
       var ok=await sbSaveUser(s);
       if(ok){showMsg(s.shopName+" ကို Trusted လုပ်ပြီးပါပြီ");}
-      else{s.tier=oldTier;saveUsers(us);showMsg("Supabase သို့ မပို့နိုင်ပါ — Trusted ပြောင်းမအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
+      else{s.tier=oldTier;saveUsers(us);showMsg("ပို့၍ မရသေးပါ — အင်တာနက် စစ်ပြီး Trusted ပြောင်းမအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
     };
   });
   document.querySelectorAll(".bvs").forEach(function(b){
@@ -2336,7 +2336,7 @@ export function bind(){
       s.isVerified=true;saveUsers(us);
       var ok=await sbSaveUser(s);
       if(ok){showMsg(s.shopName+" KYC ကို Verify လုပ်ပြီးပါပြီ");}
-      else{s.isVerified=false;saveUsers(us);showMsg("Supabase သို့ မပို့နိုင်ပါ — Verify မအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
+      else{s.isVerified=false;saveUsers(us);showMsg("ပို့၍ မရသေးပါ — အင်တာနက် စစ်ပြီး Verify မအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
     };
   });
   document.querySelectorAll(".bv").forEach(function(b){
@@ -2347,7 +2347,7 @@ export function bind(){
       bk.isVerified=true;saveUsers(us);
       var ok=await sbSaveUser(bk);
       if(ok){showMsg(bk.name+" KYC ကို Verify လုပ်ပြီးပါပြီ");}
-      else{bk.isVerified=false;saveUsers(us);showMsg("Supabase သို့ မပို့နိုင်ပါ — Verify မအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
+      else{bk.isVerified=false;saveUsers(us);showMsg("ပို့၍ မရသေးပါ — အင်တာနက် စစ်ပြီး Verify မအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
     };
   });
   // Wallet removed: admin list Top-up deleted — shop side is direct cash only.
@@ -2378,7 +2378,7 @@ export function bind(){
       else{
         r.status="pending";saveSubReqs(reqs);
         if(bk){bk.subExpiry=oldExpiry;saveUsers(us);}
-        showMsg("Supabase သို့ မပို့နိုင်ပါ — Subscription တိုးမှု မအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);
+        showMsg("ပို့၍ မရသေးပါ — အင်တာနက် စစ်ပြီး Subscription တိုးမှု မအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);
       }
     };
   });
@@ -2392,7 +2392,7 @@ export function bind(){
       r.status="rejected";saveSubReqs(reqs);
       var ok=await sbResolveSubReq(r.id, "rejected");
       if(ok){showMsg("ငြင်းပယ်ပြီးပါပြီ");}
-      else{r.status="pending";saveSubReqs(reqs);showMsg("Supabase သို့ မပို့နိုင်ပါ — ငြင်းပယ်မှု မအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
+      else{r.status="pending";saveSubReqs(reqs);showMsg("ပို့၍ မရသေးပါ — အင်တာနက် စစ်ပြီး ငြင်းပယ်မှု မအောင်မြင်သေးပါ။ ထပ်ကြိုးစားပါ။",true);}
     };
   });
 }
