@@ -103,7 +103,7 @@ export async function sbOrders(){
   return (r.data||[]).map(function(o){
     return {
       id:o.id, shopId:o.shop_id, shopName:o.shop_name, bikerId:o.biker_id,
-      status:o.status, itemPrice:o.item_price, deliveryFee:o.delivery_fee,
+      status:safeId(o.status), itemPrice:o.item_price, deliveryFee:o.delivery_fee,
       totalAmount:o.total_amount, pickupTownship:o.pickup_township,
       dropoffTownship:o.dropoff_township, pickupAddress:o.pickup_address,
       dropoffAddress:o.dropoff_address, customerName:o.customer_name,
@@ -189,7 +189,7 @@ export async function sbSaveOrder(o){
 // the caller keeps the local copy and warns instead of pretending.
 export function mapDisputeRow(d){
   return {
-    id:d.id, orderId:d.order_id||"", byId:d.by_id||"", byName:d.by_name||"",
+    id:safeId(d.id), orderId:safeId(d.order_id), byId:d.by_id||"", byName:d.by_name||"",
     byRole:d.by_role||"", message:d.message||"", status:d.status||"open",
     createdAt:d.created_at||new Date().toISOString()
   };
@@ -218,8 +218,8 @@ export async function sbResolveDispute(id){
 }
 export function mapSubReqRow(r){
   return {
-    id:r.id, bikerId:r.biker_id||"", bikerName:r.biker_name||"",
-    codeId:r.code_id||"", amount:Number(r.amount)||0, last4:r.last4||"",
+    id:safeId(r.id), bikerId:safeId(r.biker_id), bikerName:r.biker_name||"",
+    codeId:safeId(r.code_id), amount:Number(r.amount)||0, last4:r.last4||"",
     days:Number(r.days)||0, status:r.status||"pending",
     createdAt:r.created_at||new Date().toISOString()
   };
@@ -249,10 +249,15 @@ export async function sbResolveSubReq(id, status){
   }catch(e){ return false; }
 }
 export var rtChannel = null;
+// Audit 2026-12-19: id/code/status fields are interpolated into HTML
+// (incl. data-* attributes) without escaping in many places. Strip
+// HTML-breaking chars at the mapper boundary so a tampered DB row
+// cannot inject markup into other users' screens.
+export function safeId(v){return String(v==null?"":v).replace(/[<>"'&\s]/g,"");}
 export function mapOrderRow(o){
   return {
-    id:o.id, shopId:o.shop_id, shopCodeId:o.shop_code_id||"", shopName:o.shop_name,
-    bikerId:o.biker_id||"", bikerCodeId:o.biker_code_id||"", bikerName:o.biker_name||"",
+    id:safeId(o.id), shopId:safeId(o.shop_id), shopCodeId:safeId(o.shop_code_id), shopName:o.shop_name,
+    bikerId:safeId(o.biker_id), bikerCodeId:safeId(o.biker_code_id), bikerName:o.biker_name||"",
     status:o.status, itemPrice:Number(o.item_price)||0, deliveryFee:Number(o.delivery_fee)||0,
     totalAmount:Number(o.total_amount)||0, pickupTownship:o.pickup_township||"",
     dropoffTownship:o.dropoff_township||"", pickupAddress:o.pickup_address||"",
@@ -270,7 +275,7 @@ export function mapOrderRow(o){
     bikerLat:(o.biker_lat==null?null:Number(o.biker_lat)), bikerLng:(o.biker_lng==null?null:Number(o.biker_lng)),
     bikerLocAt:o.biker_loc_at||"",
     weightKg:Number(o.weight_kg)||0, size:o.size||"", weightSurcharge:Number(o.weight_surcharge)||0,
-    batchCode:o.batch_code||"", batchTier:Number(o.batch_tier)||0, batchLegNo:Number(o.batch_leg_no)||0, batchDeadline:o.batch_deadline||""
+    batchCode:safeId(o.batch_code), batchTier:Number(o.batch_tier)||0, batchLegNo:Number(o.batch_leg_no)||0, batchDeadline:o.batch_deadline||""
   };
 }
 // FIXED (M5): merge a remote order row over the local copy, but keep the
@@ -492,7 +497,11 @@ export async function retryUnsyncedOrders(){
   var os=orders(), changed=false;
   for(var i=0;i<os.length;i++){
     if(!os[i].unsynced) continue;
-    try{ if(await sbSaveOrder(os[i])){ delete os[i].unsynced; changed=true; } }catch(e){}
+    try{
+      var chk=await sb.from("orders").select("status,biker_id").eq("id",os[i].id).maybeSingle();
+      if(chk.data && (chk.data.status!==os[i].status || chk.data.biker_id)){ delete os[i].unsynced; changed=true; continue; }
+      if(await sbSaveOrder(os[i])){ delete os[i].unsynced; changed=true; }
+    }catch(e){}
   }
   if(changed) saveOrders(os);
   var ds=disputes(), dc=false;
@@ -525,9 +534,9 @@ export function initRetryWatch(){
 }
 export function mapUserRow(u){
   return {
-    id: u.id, codeId: u.code_id || "", name: u.name || "", phone: u.phone || "",
+    id: safeId(u.id), codeId: safeId(u.code_id), name: u.name || "", phone: u.phone || "",
     email: u.email || "", role: u.role || "shop",
-    shopName: u.shop_name || "", address: u.address || "", tier: u.tier || "new",
+    shopName: u.shop_name || "", address: u.address || "", tier: safeId(u.tier) || "new",
     // #10: cap_limit is not in USER_COLS (so the select keeps working
     // before Part 21 is run); null means "tier default". The value is
     // filled in by the best-effort fetch in syncUsersFromSupabase.
@@ -748,7 +757,7 @@ export function saveDisputes(d){S("yd6_disp",d)}
 export function notifs(){return loadLS("yd6_n",[])}
 export function saveNotifs(n){S("yd6_n",n)}
 export function addNotif(role, title, body, orderId){
-  var nid="N"+Date.now();
+  var nid="N"+Date.now()+Math.random().toString(36).slice(2,8);
   var ns=notifs();
   ns.unshift({id:nid,role:role,title:title,body:body,orderId:orderId||"",read:false,createdAt:new Date().toISOString()});
   if(ns.length>50)ns=ns.slice(0,50);
@@ -779,7 +788,7 @@ export function blacklist(){return loadLS("yd6_bl",[])}
 export function saveBlacklist(b){S("yd6_bl",b)}
 export function mapBlacklistRow(r){
   return {
-    id: r.id, phone: r.phone || "", nrc: r.nrc || "",
+    id: safeId(r.id), phone: r.phone || "", nrc: r.nrc || "",
     name: r.name || "", role: r.role || "", reason: r.reason || "",
     createdBy: r.created_by || "", createdAt: r.created_at || ""
   };

@@ -13,7 +13,7 @@ import './style.css';
 import { DAY, KYC_EXTRA_PHOTOS, PAGE_SIZE, TS_DATA, USER_COLS } from './config.js';
 import { bulkFee5, bulkOrigins, bulkStopFee, bulkTsByName, calcRoadKm, fee, nearestTownship, weightFee } from './pricing.js';
 import { sl, escapeHtml, n, fmtDate, compressImage, compressImageBlob, effectiveCap, safePhotoUrl } from './utils.js';
-import { addNotif, adoptRow, blacklist, cur, disputes, findProfileByEmail, hasAuthSession, initRealtime, initRetryWatch, isBlacklisted, notifs, orders, recoveryMode, retryUnsyncedOrders, saveBlacklist, saveDisputes, saveNotifs, saveOrders, saveSubReqs, saveUsers, sb, sbSaveDispute, sbResolveDispute, sbSaveOrder, sbSaveSubReq, sbResolveSubReq, sbSaveUser, seed, setCur, setHasAuthSession, setRecoveryMode, setShowChangePass, showChangePass, subReqs, syncBlacklistFromSupabase, syncDisputesFromSupabase, syncNotifsFromSupabase, syncOrderCustomers, syncOrdersFromSupabase, syncSubReqsFromSupabase, syncUsersFromSupabase, unreadCount, users, delStore } from './db.js';
+import { addNotif, adoptRow, blacklist, cur, disputes, findProfileByEmail, hasAuthSession, initRealtime, initRetryWatch, isBlacklisted, notifs, orders, recoveryMode, retryUnsyncedOrders, saveBlacklist, saveDisputes, saveNotifs, saveOrders, saveSubReqs, saveUsers, sb, sbSaveDispute, sbResolveDispute, sbSaveOrder, sbSaveSubReq, sbResolveSubReq, sbSaveUser, seed, setCur, setHasAuthSession, setRecoveryMode, setShowChangePass, showChangePass, subReqs, syncBlacklistFromSupabase, syncDisputesFromSupabase, syncNotifsFromSupabase, syncOrderCustomers, syncOrdersFromSupabase, syncSubReqsFromSupabase, syncUsersFromSupabase, unreadCount, users, delStore, counterpartCache } from './db.js';
 import { authErrText, authRedirectUrl, clearStoredPassword, forgotEmail, forgotPhone, otpCooldownSec, otpCooldownTimer, otpSending, rChangePassModal, rForgotModal, rLogin, rRecoveryModal, rRegister, reg, restoreAuthSession, showForgotPass, setShowForgotPass, setOtpSending, setOtpCooldownSec, setOtpCooldownTimer, setForgotOtpSent, setForgotPhone, setForgotEmail, setForgotOtpInput, setForgotNewPass, setForgotOtpStatus, setForgotOtpSentTo, setReg } from './auth.js';
 import { bulkCollectInfo, bulkDateISO, bulkLegs, bulkResizeLegs, bulkTier, defaultForm, form, rShop, setFormAutoGpsDone, setFormGpsNote, setBulkTier, setBulkOrigin, setForm, setBulkLegs, setHeroOrderId, setShopHeroOrderId, setShopOrderFilter } from './shop.js';
 import { activeBikerOrders, canAcceptOrder, cancelRate, genPin, isSubActive, livePushPaused, manageLivePush, orderPins, pinMode, rBiker, requestNearbyBoard, saveOrderPin, setBikerAvailChip, setBikerAvailTw, subLabel, syncOrderPins, trialUntil, verifyDeliveryPin, setPinMode, setLivePushPaused } from './biker.js';
@@ -29,7 +29,8 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-export function showMsg(m,err){msg=m;isErr=!!err;window.__lastEmerdMsg=msg;window.__lastEmerdErr=isErr;render();setTimeout(()=>{const el=document.querySelector(".msg,.alert,.err,.toast,[id*=msg]");if(el)el.scrollIntoView({behavior:"smooth",block:"center"});else window.scrollTo({top:0,behavior:"smooth"});},50);setTimeout(function(){msg="";isErr=false;render()},3500)}
+var __msgTimer=null;
+export function showMsg(m,err){msg=m;isErr=!!err;if(__msgTimer)clearTimeout(__msgTimer);window.__lastEmerdMsg=msg;window.__lastEmerdErr=isErr;render();setTimeout(()=>{const el=document.querySelector(".msg,.alert,.err,.toast,[id*=msg]");if(el)el.scrollIntoView({behavior:"smooth",block:"center"});else window.scrollTo({top:0,behavior:"smooth"});},50);__msgTimer=setTimeout(function(){msg="";isErr=false;render()},3500)}
 
 export var msg="", isErr=false;
 export var shopTab="home";
@@ -324,7 +325,7 @@ export function rDetailModal(){
   h+='<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">'+
     '<span class="badge '+(target.isVerified?"badge-delivered":"badge-pending")+'">'+(target.isVerified?"✅ Verified KYC":"⏳ Pending KYC")+'</span>'+
     (target.isSuspended?'<span class="badge badge-suspended">🚫 Suspended</span>':'<span class="badge badge-accepted">Active</span>')+
-    (target.role==="shop"?'<span class="badge badge-arrived_shop">Tier: '+target.tier.toUpperCase()+'</span>':'')+
+    (target.role==="shop"?'<span class="badge badge-arrived_shop">Tier: '+(target.tier||"new").toUpperCase()+'</span>':'')+
     '</div>';
 
   h+='<div class="detail-kv">'+
@@ -1233,6 +1234,9 @@ export function bind(){
   var lo=document.getElementById("lo");
   if(lo)lo.onclick=async function(){
     try{ if(sb) await sb.auth.signOut(); }catch(e){}
+    try{ if(sb) await sb.removeAllChannels(); }catch(e){}
+    try{ Object.keys(counterpartCache).forEach(function(k){delete counterpartCache[k];}); }catch(e){}
+    try{ setForm(JSON.parse(JSON.stringify(defaultForm))); setBulkLegs([]); Object.keys(kycUrlCache).forEach(function(k){delete kycUrlCache[k];}); Object.keys(orderPins).forEach(function(k){delete orderPins[k];}); }catch(e){}
     setHasAuthSession(false);
     setCur(null);shopTab="home";
     // N-1 (2026-12-18): clear cached users/orders/notifications from
@@ -1346,6 +1350,7 @@ export function bind(){
 
   var co=document.getElementById("co");
   if(co)co.onclick=async function(){
+    if(window.__coAt && Date.now()-window.__coAt<4000) return; window.__coAt=Date.now();
     var u=cur();
     if(u.isSuspended){showMsg("သင့်အကောင့်ကို ရပ်ဆိုင်းထားပါသည်",true);return;}
     var price=Number(document.getElementById("fp").value);
@@ -1412,6 +1417,7 @@ export function bind(){
 
   var cob=document.getElementById("cob");
   if(cob)cob.onclick=async function(){
+    if(window.__cobAt && Date.now()-window.__cobAt<4000) return; window.__cobAt=Date.now();
     var u=cur();
     if(u.isSuspended){showMsg("သင့်အကောင့်ကို ရပ်ဆိုင်းထားပါသည်",true);return;}
     var originEl=document.getElementById("blkOrigin");
@@ -1537,8 +1543,7 @@ export function bind(){
   if(openFilter)openFilter.onclick=function(){bikerTab="filter";render();window.scrollTo(0,0);};
   var activeAlert=document.getElementById("activeAlert");
   if(activeAlert)activeAlert.onclick=function(){bikerTab="my";render();window.scrollTo(0,0);};
-  var goSub=document.getElementById("goSub");
-  if(goSub)goSub.onclick=function(){bikerTab="sub";render()};
+  document.querySelectorAll(".goSub").forEach(function(b){b.onclick=function(){bikerTab="sub";render()};});
   // Location: shop live-tracking + biker route view + live-push toggle.
   var ct=document.getElementById("closeTrackMap");
   if(ct)ct.onclick=function(){if(trackMapInst){try{trackMapInst.remove();}catch(e){}setTrackMapInst(null);}setTrackBikerMarker(null);setTrackMapFor(null);setTrackOrderId(null);render();};
@@ -1551,6 +1556,7 @@ export function bind(){
 
   var submitSubReq=document.getElementById("submitSubReq");
   if(submitSubReq)submitSubReq.onclick=async function(){
+    if(window.__subReqAt && Date.now()-window.__subReqAt<4000) return; window.__subReqAt=Date.now();
     var u=cur();
     var amt=Number(document.getElementById("subAmt").value)||0;
     var last4=(document.getElementById("subLast4").value||"").trim();
@@ -2059,10 +2065,11 @@ export function bind(){
     var oldp=(document.getElementById("cpOld").value||"");
     var newp=(document.getElementById("cpNew").value||"");
     if(newp.length<6){showMsg("စကားဝှက်အသစ် အနည်းဆုံး ၆ လုံး ထားပါ",true);return;}
+    cpSave.disabled=true;
+    try{
     var sessionRes=await sb.auth.getSession();
     var email=sessionRes.data && sessionRes.data.session && sessionRes.data.session.user && sessionRes.data.session.user.email;
-    if(!email){showMsg("Session မရှိတော့ပါ။ ပြန်ဝင်ပါ။",true);return;}
-    cpSave.disabled=true;
+    if(!email){cpSave.disabled=false;showMsg("Session မရှိတော့ပါ။ ပြန်ဝင်ပါ။",true);return;}
     var re=await sb.auth.signInWithPassword({ email: email, password: oldp });
     if(re.error){ cpSave.disabled=false; showMsg("စကားဝှက်အဟောင်း မှားနေပါသည်",true); return; }
     var up=await sb.auth.updateUser({ password: newp });
@@ -2072,6 +2079,7 @@ export function bind(){
     if(me) await clearStoredPassword(me.id);
     setShowChangePass(false);
     showMsg("စကားဝှက် ပြောင်းပြီးပါပြီ။ Database ထဲမှာ မသိမ်းပါ။");
+    }catch(e){ cpSave.disabled=false; showMsg("ပို့၍ မရသေးပါ — အင်တာနက် စစ်ပြီး ပြန်ကြိုးစားပါ",true); }
   };
 
   var rpSave=document.getElementById("rpSave");

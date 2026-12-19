@@ -485,11 +485,11 @@ export function rBiker(u){
   }else if(!u.isVerified){
     h+='<div class="sub-banner sub-exp"><span>⚠️ Admin မှ NRC/Selfie/Gmail Verify မလုပ်ရသေးပါ</span></div>';
   } else if(!subOk){
-    h+='<div class="sub-banner sub-exp"><span>⚠️ Subscription သက်တမ်းကုန်ဆုံးနေပါသည်</span><button class="btn-sm btn-red" id="goSub">သက်တမ်းတိုးရန်</button></div>';
+    h+='<div class="sub-banner sub-exp"><span>⚠️ Subscription သက်တမ်းကုန်ဆုံးနေပါသည်</span><button class="btn-sm btn-red goSub">သက်တမ်းတိုးရန်</button></div>';
   } else if(onTrial(u)){
     var tl=trialDaysLeft(u);
     if(tl<=3){
-      h+='<div class="sub-banner" style="background:#fffbeb;color:#92400e;border:1px solid #fde68a"><span>🎁 အခမဲ့ စမ်းသုံးနေသည် — '+tl+' ရက် ကျန်ပါတယ် (ကုန်ဆုံးရက်: '+fmtDate(subEndTs(u))+')</span><button class="btn-sm btn-red" id="goSub">သက်တမ်းတိုးရန်</button></div>';
+      h+='<div class="sub-banner" style="background:#fffbeb;color:#92400e;border:1px solid #fde68a"><span>🎁 အခမဲ့ စမ်းသုံးနေသည် — '+tl+' ရက် ကျန်ပါတယ် (ကုန်ဆုံးရက်: '+fmtDate(subEndTs(u))+')</span><button class="btn-sm btn-red goSub">သက်တမ်းတိုးရန်</button></div>';
     }else{
       h+='<div class="sub-banner sub-ok"><span>🎁 အခမဲ့ စမ်းသုံးနေသည် — '+tl+' ရက် ကျန်ပါတယ် (ကုန်ဆုံးရက်: '+fmtDate(subEndTs(u))+')</span></div>';
     }
@@ -551,7 +551,7 @@ export function rBiker(u){
     h+='</div>';
     h+='<div class="card"><h3 style="font-weight:700;margin-bottom:6px">💳 Subscription</h3>';
     h+='<p style="color:'+(subOk?"#16a34a":"#dc2626")+';font-weight:600;font-size:14px">'+subLabel(u)+'</p>';
-    h+='<button class="btn btn-orange" id="goSub" style="width:100%;margin-top:10px">သက်တမ်း တိုးမည်</button></div>';
+    h+='<button class="btn btn-orange goSub" style="width:100%;margin-top:10px">သက်တမ်း တိုးမည်</button></div>';
     h+='<div class="card" style="padding:4px 14px">';
     h+='<button type="button" class="openRateCard" style="display:block;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid #e5e7eb;padding:14px 0;font-size:15px;cursor:pointer">📋 ပို့ခဇယား</button>';
     h+='<button type="button" id="chgPw" style="display:block;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid #e5e7eb;padding:14px 0;font-size:15px;cursor:pointer">⚙ အကောင့် ဆက်တင် · စကားဝှက် ပြောင်းရန်</button>';

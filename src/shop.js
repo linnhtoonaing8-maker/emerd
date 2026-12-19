@@ -127,7 +127,7 @@ function shopGroupCard(g){
       if(bActiveLeg)h+='<button class="btn-sm btn-blue bTrackLive" data-id="'+bActiveLeg.id+'" style="padding:10px 12px;font-size:13px">📍 Live ကြည့်ရန်</button>';
       h+='</div></div>';
   }else{
-    var o=heroGroup.order;
+    var o=g.order;
     var stepIdx=HERO_STEPS.indexOf(o.status);
     h+='<div class="card" style="overflow:hidden;border-left:4px solid '+(o.status==="delivered"?'#16a34a':o.status==="pending"?'#d97706':(o.status==="returned"||o.status==="cancelled")?'#9ca3af':'#2563eb')+(o.status==="delivered"?';background:#f0fdf4':'')+'"><div style="background:#eff6ff;padding:12px 14px;border-bottom:1px solid #dbeafe"><div style="font-size:11px;font-weight:700;color:#1d4ed8">'+(stepIdx>=0?sl(o.status)+' · အဆင့် '+(stepIdx+1)+'/4':sl(o.status))+'</div><p class="oid" style="margin-top:2px">'+o.id+' · '+escapeHtml(o.customerName)+'</p></div>';
     h+=heroTimeline(o);
