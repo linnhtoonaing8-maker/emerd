@@ -140,6 +140,7 @@ export async function resolveKycPhotos(){
     (function(img){
       var path=img.getAttribute("data-path");
       if(!path) return;
+      img.onerror=function(){ img.remove(); };
       var cached=cachedSignedUrl(path);
       if(cached){ img.src=cached; img.setAttribute("data-src",cached); return; }
       sb.storage.from("kyc").createSignedUrl(path, 3600).then(function(res){
