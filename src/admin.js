@@ -256,7 +256,7 @@ export function rAdmin(u){
 
   if(adminTab==="pixel"){
     h+='<p style="font-size:12px;color:#6b7280;margin-bottom:8px">🎮 အော်ဒါအခြေအနေအလိုက် pixel biker တွေ မြို့နယ်တစ်ခုမှ တစ်ခုသို့ ရွေ့နေတာ — realtime update ဖြစ်မည် (မြို့နယ်ပဲ ပြသည်၊ customer အချက်အလက် မပါ)</p>';
-    h+=pixelMapHtml();
+    h+=pixelMapHtml({role:"admin",user:u});
   }
 
   return h+'</div>';

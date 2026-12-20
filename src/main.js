@@ -542,7 +542,7 @@ export function render(){
   if(!u&&publicTrackId()&&publicTrackData&&!publicTrackData.error&&!publicTrackData.notfound)initPublicTrackMap();
   if(routeOrderId)initRouteMap();
   if(u&&u.role==="admin"&&adminTab==="livemap")initAdminLiveMap();
-  if(u&&u.role==="admin"&&adminTab==="pixel")initPixelMap(); else stopPixelMap();
+  if(u&&((u.role==="admin"&&adminTab==="pixel")||(u.role==="shop"&&shopTab==="pixel")||(u.role==="biker"&&bikerTab==="pixel")))initPixelMap({role:u.role,user:u}); else stopPixelMap();
   manageLivePush();
 }
 
@@ -1609,12 +1609,13 @@ export function bind(){
       if(!u)return;
       if(u.role==="shop"){
         // Shop UI declutter (2026-12-19): real separate screens.
-        if(nav==="home"||nav==="orders"||nav==="track"||nav==="profile"){shopTab=nav;render();window.scrollTo(0,0);}
+        if(nav==="home"||nav==="orders"||nav==="track"||nav==="pixel"||nav==="profile"){shopTab=nav;render();window.scrollTo(0,0);}
       }else if(u.role==="biker"){
         // Biker UI declutter (2026-12-19): real separate screens.
         if(nav==="avail"){bikerTab="available";render();window.scrollTo(0,0);}
         else if(nav==="my"){bikerTab="my";render();window.scrollTo(0,0);}
         else if(nav==="earn"){bikerTab="earn";render();window.scrollTo(0,0);}
+        else if(nav==="pixel"){bikerTab="pixel";render();window.scrollTo(0,0);}
         else if(nav==="profile"){bikerTab="profile";render();window.scrollTo(0,0);}
       }
     };

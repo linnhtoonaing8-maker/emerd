@@ -10,6 +10,7 @@ import { escapeHtml, fmtDate, n, renderPhotoStrip, sl, avatarHtml } from './util
 import { cur, getStore, notifs, orders, saveOrders, sb, setStore, subReqs, unreadCount, users, counterpartCache } from './db.js';
 import { HERO_STEPS, bulkCarNeeded, bulkDoneCount, bulkGroupStatus, bulkTotalKg, heroOrderId, shopGroups } from './shop.js';
 import { bikerTab, isErr, msg, render, showMsg } from './main.js';
+import { pixelMapHtml } from './pixelmap.js';
 
 export var pinMode="dropoff";
 export function setPinMode(v){ pinMode = v; }
@@ -322,6 +323,7 @@ function bikerBottomNav(){
     +'<button class="'+(bikerTab==="available"?"active":"")+'" data-nav="avail">📦<br>ရနိုင်သော</button>'
     +'<button class="'+(bikerTab==="my"||bikerTab==="history"?"active":"")+'" data-nav="my">🛵<br>ကျွန်ုပ် အော်ဒါ</button>'
     +'<button class="'+(bikerTab==="earn"?"active":"")+'" data-nav="earn">💰<br>ဝင်ငွေ</button>'
+    +'<button class="'+(bikerTab==="pixel"?"active":"")+'" data-nav="pixel">🎮<br>Pixel</button>'
     +'<button class="'+(bikerTab==="profile"?"active":"")+'" data-nav="profile">👤<br>ပရိုဖိုင်</button>'
     +'</div>';
 }
@@ -523,6 +525,9 @@ export function rBiker(u){
         list.forEach(function(g){ h+=(g===myHeroGroup)?bikerGroupDetail(g):bikerGroupRow(g); });
       });
     }
+  }else if(bikerTab==="pixel"){
+    h+='<h2 style="font-weight:700;font-size:16px;margin-bottom:10px">🎮 Pixel Map — အော်ဒါ ရှိရာမြို့နယ်များ</h2>';
+    h+=pixelMapHtml({role:"biker",user:u});
   }else if(bikerTab==="earn"){
     var delivered=my.filter(function(o){return o.status==="delivered";})
       .sort(function(a,b){return new Date(b.deliveredAt||b.createdAt||0)-new Date(a.deliveredAt||a.createdAt||0);});

@@ -534,12 +534,33 @@ export async function retryUnsyncedOrders(){
 // retry only ran on login/sync, so a failed push sat flagged until the
 // next login. Now: re-push every 60s while online, and sync once
 // immediately when the browser reports the connection back.
+// Pixel presence heartbeat (Phase 2): bikers upsert their
+// pixel_presence row every 60s while the app is open so the
+// pixel map can show who is online (3-min window in the
+// pixel_online_bikers RPC, Part 39). Separate table on purpose:
+// stamping users.last_seen_at would fire the users realtime
+// channel and re-render every client each minute.
+// Fail-soft: before Part 39 SQL runs the upsert fails quietly.
+export function pixelHeartbeat(){
+  try{
+    var u = cur();
+    if(!sb || !u || u.role!=="biker") return;
+    sb.from("pixel_presence").upsert({
+      biker_id: u.id,
+      home_township: u.homeTownship || null,
+      vehicle: u.vehicle || null,
+      last_seen_at: new Date().toISOString()
+    }).then(function(){}, function(){});
+  }catch(e){}
+}
 export function initRetryWatch(){
   if(window.__emerdRetryWatch) return;
   window.__emerdRetryWatch = true;
+  pixelHeartbeat();
   setInterval(function(){
     if(navigator.onLine === false) return;
     retryUnsyncedOrders();
+    pixelHeartbeat();
   }, 60000);
   window.addEventListener("online", function(){
     syncOrdersFromSupabase();
@@ -715,7 +736,7 @@ export function initRealtime(){
           if(tOrd)updateTrackMarker(tOrd);
         }else if(cur()&&cur().role==="admin"&&adminTab==="livemap"&&document.getElementById("adminLiveMapBox")){
           updateAdminLiveMap(false);
-        }else if(cur()&&cur().role==="admin"&&adminTab==="pixel"&&document.getElementById("pixelCity")){
+        }else if(cur()&&document.getElementById("pixelCity")){
           refreshPixelMap();
         }else if(!proofModal && !viewPhotoUrl && !detailUserId && !routeOrderId && !recoveryMode && !showForgotPass && !showChangePass) render();
       })

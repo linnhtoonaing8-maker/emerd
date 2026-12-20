@@ -9,6 +9,7 @@ import { escapeHtml, fmtDate, n, renderPhotoStrip, sl, effectiveCap, avatarHtml 
 import { orders, users, notifs, counterpartCache } from './db.js';
 import { heroAmounts, heroTimeline, kgSizeLine, orderPins, pinMode } from './biker.js';
 import { msg, isErr, shopTab } from './main.js';
+import { pixelMapHtml } from './pixelmap.js';
 
 export var defaultForm={
   itemPrice:20000,distanceKm:2.2,isDowntown:false,weightKg:0,size:"သေး",
@@ -98,6 +99,7 @@ function shopBottomNav(){
     +'<button class="'+(shopTab==="home"?"active":"")+'" data-nav="home">🏠<br>ပင်မ</button>'
     +'<button class="'+(shopTab==="orders"?"active":"")+'" data-nav="orders">📋<br>အော်ဒါများ</button>'
     +'<button class="'+(shopTab==="track"?"active":"")+'" data-nav="track">🔍<br>ခြေရာခံ</button>'
+    +'<button class="'+(shopTab==="pixel"?"active":"")+'" data-nav="pixel">🎮<br>Pixel</button>'
     +'<button class="'+(shopTab==="profile"?"active":"")+'" data-nav="profile">👤<br>ပရိုဖိုင်</button>'
     +'</div>';
 }
@@ -305,6 +307,9 @@ export function rShop(u){
       });
     });
     if(shown===0)h+='<div class="card empty">'+(os.length===0?'အော်ဒါ မရှိသေးပါ':'ဒီအခြေအနေ အော်ဒါ မရှိသေးပါ')+'</div>';
+  }else if(shopTab==="pixel"){
+    h+='<h2 style="font-weight:700;font-size:16px;margin-bottom:10px">🎮 Pixel Map — ကျွန်ုပ် အော်ဒါများ</h2>';
+    h+=pixelMapHtml({role:"shop",user:u});
   }else if(shopTab==="track"){
     h+='<div class="card"><h3 style="font-weight:700;margin-bottom:8px">အော်ဒါ ခြေရာခံရန်</h3>';
     h+='<div class="form-group"><label>Order ID</label><input id="trackId" type="text" placeholder="ORD123456"></div>';
