@@ -35,6 +35,33 @@ export function showMsg(m,err){msg=m;isErr=!!err;if(__msgTimer)clearTimeout(__ms
 
 export var msg="", isErr=false;
 export var shopTab="home";
+// Shop home CTAs via delegation (2026-12-20 bug: bulk button
+// unresponsive on Htoo's phone): a document-level listener
+// survives re-renders and any bind() failure before the tf/tfb
+// onclick assignments, so the buttons always respond. The
+// onclick handlers in bind() remain; both paths are idempotent.
+if(typeof document!=="undefined"&&!window.__emerdCtaDelegation){
+  window.__emerdCtaDelegation=true;
+  document.addEventListener("click",function(e){
+    var t=e.target&&e.target.closest?e.target.closest("#tf,#tfb"):null;
+    if(!t)return;
+    var u=cur();
+    if(u&&u.isSuspended){showMsg("သင့်အကောင့်ကို ရပ်ဆိုင်းထားသဖြင့် အော်ဒါတင်၍ မရပါ",true);return;}
+    if(t.id==="tfb"){
+      if(shopTab==="bulk")return;
+      shopTab="bulk";render();window.scrollTo(0,0);updateBulkFeePreview();
+    }else{
+      if(shopTab==="form")return;
+      if(u&&u.lat){
+        form.puLat=u.lat;form.puLng=u.lng;
+        var t1=nearestTownship(u.lat,u.lng);form.pickupTownship=t1.name;
+        form.distanceKm=calcRoadKm(form.puLat,form.puLng,form.doLat,form.doLng);
+      }
+      setFormAutoGpsDone(false);setFormGpsNote("");
+      shopTab="form";render();window.scrollTo(0,0);
+    }
+  });
+}
 export var bikerTab="available";
 export var showNotif=false,showTerms=false,showRateCard=false,rateCardTab="same",rateCardOrigin="လှိုင်သာယာ";
 export var adminTab="orders";

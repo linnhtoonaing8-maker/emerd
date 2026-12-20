@@ -338,8 +338,8 @@ export function rShop(u){
     var shopActiveCount=os.filter(function(o){return o.status==="accepted"||o.status==="arrived_shop"||o.status==="picked_up"}).length;
     var shopDoneCount=os.filter(function(o){return o.status==="delivered"}).length;
     h+='<div style="display:flex;gap:8px;margin-bottom:12px"><div class="stat" style="flex:1"><p class="num">'+os.length+'</p><p class="lbl">စုစုပေါင်း</p></div><div class="stat" style="flex:1"><p class="num" style="color:#2563eb">'+shopActiveCount+'</p><p class="lbl">ပို့နေဆဲ</p></div><button type="button" class="stat" id="statDone" style="flex:1;background:#f0fdf4;border:1px solid #bbf7d0;cursor:pointer"><p class="num" style="color:#16a34a">'+shopDoneCount+'</p><p class="lbl" style="color:#15803d">✅ ပို့ပြီး</p></button></div>';
-    h+='<button class="btn btn-green" id="tf" style="margin-bottom:10px;font-size:17px;padding:18px">+ နေ့ချင်း အော်ဒါတင်ရန်<div style="font-size:12px;font-weight:400;opacity:.9">အရေးပေါ် · ဒီနေ့ ရောက်</div></button>';
-    h+='<button class="btn btn-blue" id="tfb" style="margin-bottom:14px;font-size:17px;padding:18px">📦 အစုလိုက် အော်ဒါတင်ရန်<div style="font-size:12px;font-weight:400;opacity:.9">၅/၁၀ ခု · မနက်ဖြန် ရောက်</div></button>';
+    h+='<button type="button" class="btn btn-green" id="tf" style="margin-bottom:10px;font-size:17px;padding:18px">+ နေ့ချင်း အော်ဒါတင်ရန်<div style="font-size:12px;font-weight:400;opacity:.9">အရေးပေါ် · ဒီနေ့ ရောက်</div></button>';
+    h+='<button type="button" class="btn btn-blue" id="tfb" style="margin-bottom:14px;font-size:17px;padding:18px">📦 အစုလိုက် အော်ဒါတင်ရန်<div style="font-size:12px;font-weight:400;opacity:.9">၅/၁၀ ခု · မနက်ဖြန် ရောက်</div></button>';
     var _bgAll=groups.filter(function(g){return g.kind==="bulk";});
     var _bgAct=_bgAll.filter(function(g){return bulkGroupActive(g);});
     if(_bgAll.length>0)h+='<p style="font-size:12px;color:#1d4ed8;margin:-6px 2px 10px">📦 အစုလိုက်: '+_bgAll.length+' စုံ · ပို့နေသည် '+_bgAct.length+' စုံ</p>';
