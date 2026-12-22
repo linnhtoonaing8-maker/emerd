@@ -5,6 +5,7 @@
 // main.js for now (see the script header).
 
 import { TS_DATA, KYC_EXTRA_PHOTOS } from './config.js';
+import { captchaSlotHtml } from './captcha.js';
 import { escapeHtml } from './utils.js';
 import { sb, users, saveUsers, cur, setCur, findProfileByEmail, mapUserRow, recoveryMode, showChangePass, setHasAuthSession } from './db.js';
 import { render, msg, isErr, proofModal, viewPhotoUrl, detailUserId } from './main.js';
@@ -14,6 +15,7 @@ export function authRedirectUrl(){
 }
 export function authErrText(err){
   var m = (err && (err.message || err.msg)) || "မအောင်မြင်ပါ";
+  if(/captcha/i.test(m)) return "လုံခြုံရေး စစ်ဆေးမှု မအောင်မြင်ပါ — ခဏစောင့်ပြီး ပြန်ကြိုးစားပါ";
   if(/invalid login credentials/i.test(m)) return "စကားဝှက် မှားနေပါသည်";
   if(/email not confirmed/i.test(m)) return "Gmail ထဲက Confirm link ကို အရင်နှိပ်ပါ။ Inbox နဲ့ Spam ကို စစ်ပါ။";
   if(/already registered|already been registered/i.test(m)) return "ဒီ Gmail နဲ့ အကောင့် ရှိပြီးသားဖြစ်ပါသည်";
@@ -102,6 +104,7 @@ export function rForgotModal(){
     statusBanner+
     '<div class="form-group"><label>ဖုန်းနံပါတ် *</label><input id="fpPhone" type="text" value="'+escapeHtml(forgotPhone)+'" placeholder="09xxxxxxxxx" autocomplete="off"></div>'+
     '<div class="form-group"><label>Gmail လိပ်စာ *</label><input id="fpEmail" type="email" value="'+escapeHtml(forgotEmail)+'" placeholder="name@gmail.com" autocomplete="off"></div>'+
+    captchaSlotHtml("captchaForgot")+
     '<button class="btn btn-green" id="fpSendReset">'+(forgotOtpStatus==="sending"?"ပို့နေသည်...":"Reset link ပို့မည်")+'</button>'+
     '</div></div>';
 }
@@ -114,6 +117,7 @@ export function rChangePassModal(){
     '<p style="font-size:12px;color:#4b5563;margin-bottom:10px">စကားဝှက်အဟောင်း မှန်မှ အသစ်ကို လုံခြုံစွာ သိမ်းပေးပါမယ်။</p>'+
     '<div class="form-group"><label>စကားဝှက် အဟောင်း</label><input id="cpOld" type="password" placeholder="••••••••" autocomplete="current-password"></div>'+
     '<div class="form-group"><label>စကားဝှက် အသစ်</label><input id="cpNew" type="password" placeholder="အနည်းဆုံး ၆ လုံး" autocomplete="new-password"></div>'+
+    captchaSlotHtml("captchaChangePass")+
     '<button class="btn btn-green" id="cpSave">သိမ်းမည်</button>'+
     '</div></div>';
 }
@@ -133,6 +137,7 @@ export function rLogin(){
     '<div class="form-group"><label for="lp">ဖုန်းနံပါတ်</label><input id="lp" type="text" placeholder="09xxxxxxxxx" inputmode="tel" autocomplete="tel"></div>'+
     '<div class="form-group"><label for="lw">စကားဝှက်</label><div class="pw-wrap"><input id="lw" type="password" placeholder="••••••••" autocomplete="current-password"><button type="button" class="pw-toggle" id="togglePw" aria-label="စကားဝှက်ပြရန်">👁️</button></div></div>'+
     '<div id="le" class="msg msg-err hidden"></div>'+
+    captchaSlotHtml("captchaLogin")+
     '<button class="btn btn-blue" id="bl" style="margin-top:8px">ဝင်ရောက်ရန်</button>'+
     '<p class="glass-note" style="text-align:center;font-size:11px;margin-top:10px">🔒 စကားဝှက်ကို လုံခြုံစွာ သိမ်းဆည်းထားသည်။ Admin အပါအဝင် မည်သူမှ မြင်၍မရပါ။</p>'+
     '<p style="text-align:right;margin-top:6px"><button type="button" id="openForgotPass" class="glass-link" style="background:none;font-size:12px;text-decoration:underline">🔑 စကားဝှက် မေ့နေပါသလား?</button></p>'+
@@ -215,6 +220,7 @@ export function rRegister(){
 
   h+='<div class="form-group"><label for="rEmail">Gmail လိပ်စာ (OTP ပို့ရန်) *</label>'+
     '<input id="rEmail" type="email" value="'+escapeHtml(reg.email)+'" placeholder="name@gmail.com" autocomplete="email">'+
+    captchaSlotHtml("captchaRegister")+
     '<button type="button" class="btn btn-blue" id="sendOtpBtn" style="margin-top:8px">OTP ပို့မည်</button></div>';
 
   if(reg.otpSent){
