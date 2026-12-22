@@ -26,6 +26,12 @@ export function captchaSlotHtml(id){
 var __token = "";
 var __widgetId = null;
 var __scriptLoading = false;
+var __waiters = [];
+
+function notifyWaiters(){
+  var w = __waiters; __waiters = [];
+  w.forEach(function(fn){ try{ fn(); }catch(e){} });
+}
 
 function renderWidgets(){
   if(!captchaEnabled() || typeof document === "undefined") return;
@@ -37,9 +43,18 @@ function renderWidgets(){
       __widgetId = window.turnstile.render(el, {
         sitekey: TURNSTILE_SITE_KEY.trim(),
         theme: "light",
-        callback: function(t){ __token = t || ""; },
+        retry: "auto",
+        "refresh-expired": "auto",
+        callback: function(t){ __token = t || ""; if(__token) notifyWaiters(); },
         "expired-callback": function(){ __token = ""; },
-        "error-callback": function(){ __token = ""; }
+        // FIXED (2026-12-22): surface the error code instead of
+        // swallowing it — a stuck "Verifying..." spinner is otherwise
+        // undiagnosable. retry:"auto" lets Turnstile re-attempt.
+        "error-callback": function(code){
+          __token = "";
+          try{ window.__emerdCaptchaError = code; console.warn("Turnstile error", code); }catch(e){}
+        },
+        "timeout-callback": function(){ __token = ""; resetCaptcha(); }
       });
     }catch(e){ /* widget failed to render; requireCaptcha reports missing */ }
   });
@@ -78,6 +93,26 @@ export function requireCaptcha(){
   var t = __token;
   resetCaptcha();
   return { ok:true, token:t };
+}
+
+// FIXED (2026-12-22): on slow mobile data the widget can still be
+// "Verifying..." when the user taps submit. Wait briefly for the
+// token instead of failing instantly.
+export function requireCaptchaWait(ms){
+  var first = requireCaptcha();
+  if(first.ok || !captchaEnabled()) return Promise.resolve(first);
+  return new Promise(function(resolve){
+    var done = false;
+    var timer = setTimeout(function(){
+      if(done) return; done = true;
+      resolve(requireCaptcha());
+    }, ms || 12000);
+    __waiters.push(function(){
+      if(done) return; done = true;
+      clearTimeout(timer);
+      resolve(requireCaptcha());
+    });
+  });
 }
 
 // Options object for supabase-js auth calls, or undefined while
