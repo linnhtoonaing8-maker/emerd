@@ -21,7 +21,7 @@ import { adminExpandedBatch, initAdminLiveMap, rAdmin, setAdminExpandedBatch } f
 import { initPixelMap, stopPixelMap } from './pixelmap.js';
 import { doMarker, initMap, initPublicTrackMap, initRouteMap, initTrackMap, mapInst, puMarker, publicTrackData, publicTrackFetching, publicTrackTimer, routeLine, routeMapInst, routeOrderId, trackMapInst, trackOrderId, setTrackMapInst, setTrackBikerMarker, setTrackMapFor, setTrackOrderId, setRouteMapInst, setRouteBikerMarker, setRouteMapFor, setRouteOrderId, setPublicTrackData, setPublicTrackFetching, setPublicTrackTimer } from './map.js';
 import { initPush, resetPushBanner, removePushSubscription } from './push.js';
-import { captchaSlotHtml, initCaptchaWidgets, requireCaptcha, captchaOpts, CAPTCHA_MISSING_MSG } from './captcha.js';
+import { captchaSlotHtml, initCaptchaWidgets, requireCaptchaWait, captchaOpts, CAPTCHA_MISSING_MSG } from './captcha.js';
 
 // PWA (Push Step 1): register the service worker (push + install prompt).
 // Non-fatal: if registration fails, the app still works, just without push.
@@ -916,8 +916,8 @@ export function bind(){
         alert("ဒီအကောင့်မှာ တကယ့် Gmail မရှိသေးပါ။");
         return;
       }
-      var capLogin=requireCaptcha();
-      if(!capLogin.ok){ alert(CAPTCHA_MISSING_MSG); return; }
+      var capLogin=await requireCaptchaWait(12000);
+      if(!capLogin.ok){ bl.disabled=false; bl.textContent="ဝင်ရောက်ရန်"; alert(CAPTCHA_MISSING_MSG); return; }
       var sign = await sb.auth.signInWithPassword({ email: email, password: w, options: captchaOpts(capLogin) });
       if(!sign.error && sign.data && sign.data.session){
         setHasAuthSession(true);
@@ -1127,7 +1127,7 @@ export function bind(){
         if(blPh){ showMsg("⛔ ဒီဖုန်းနံပါတ်နဲ့ အကောင့်ဖွင့်လို့ မရပါဘူး — Admin ကို ဆက်သွယ်ပါ",true); render(); return; }
       }
       if(!sb){ showMsg("ချိတ်ဆက်၍ မရပါ — အင်တာနက် စစ်ပါ",true); return; }
-      var capOtp=requireCaptcha();
+      var capOtp=await requireCaptchaWait(12000);
       if(!capOtp.ok){ showMsg(CAPTCHA_MISSING_MSG,true); render(); return; }
       setOtpSending( true);
       sendOtpBtn.disabled = true;
@@ -1249,7 +1249,7 @@ export function bind(){
         if(pwRes.error){await abortAfterOtp(authErrText(pwRes.error));return;}
       } else {
         // Fallback only if Email OTP returned no session (sign-in-only OTP setup).
-        var capSu=requireCaptcha();
+        var capSu=await requireCaptchaWait(12000);
         if(!capSu.ok){await abortAfterOtp(CAPTCHA_MISSING_MSG+" — OTP အသစ် ပြန်တောင်းပြီး ထပ်ကြိုးစားပါ");return;}
         var suOpts={data:{profile_id:newId, phone:phone, role:reg.role, name:name}};
         if(capSu.token)suOpts.captchaToken=capSu.token;
@@ -2081,7 +2081,7 @@ export function bind(){
   if(resetDPass)resetDPass.onclick=async function(){
     var em=(resetDPass.getAttribute("data-email")||"").trim().toLowerCase();
     if(!em || !sb){showMsg("Gmail မရှိပါ",true);return;}
-    var capAdmin=requireCaptcha();
+    var capAdmin=await requireCaptchaWait(12000);
     if(!capAdmin.ok){showMsg(CAPTCHA_MISSING_MSG,true);return;}
     resetDPass.disabled=true;
     var res=await sb.auth.resetPasswordForEmail(em, Object.assign({ redirectTo: authRedirectUrl() }, captchaOpts(capAdmin)||{}));
@@ -2159,7 +2159,7 @@ export function bind(){
       alert("ဖုန်းနံပါတ်နှင့် Gmail ကိုက်ညီသော အကောင့် မတွေ့ပါ");
       return;
     }
-    var capFp=requireCaptcha();
+    var capFp=await requireCaptchaWait(12000);
     if(!capFp.ok){
       setForgotOtpStatus("error");
       render();
@@ -2219,7 +2219,7 @@ export function bind(){
     var sessionRes=await sb.auth.getSession();
     var email=sessionRes.data && sessionRes.data.session && sessionRes.data.session.user && sessionRes.data.session.user.email;
     if(!email){cpSave.disabled=false;showMsg("Session မရှိတော့ပါ။ ပြန်ဝင်ပါ။",true);return;}
-    var capCp=requireCaptcha();
+    var capCp=await requireCaptchaWait(12000);
     if(!capCp.ok){ cpSave.disabled=false; showMsg(CAPTCHA_MISSING_MSG,true); return; }
     var re=await sb.auth.signInWithPassword({ email: email, password: oldp, options: captchaOpts(capCp) });
     if(re.error){ cpSave.disabled=false; showMsg("စကားဝှက်အဟောင်း မှားနေပါသည်",true); return; }
@@ -2570,7 +2570,7 @@ export function __boot(){
   initRetryWatch();
   initPush(); // Push Step 2: banner / re-subscribe when logged in.
   Promise.all([syncUsersFromSupabase(), syncOrdersFromSupabase(), syncNotifsFromSupabase(), syncDisputesFromSupabase(), syncSubReqsFromSupabase(), syncBlacklistFromSupabase()]).then(function(){
-    if(!proofModal && !viewPhotoUrl && !detailUserId && !showForgotPass && !showChangePass && !recoveryMode) render();
+    if((cur() || publicTrackId()) && !proofModal && !viewPhotoUrl && !detailUserId && !showForgotPass && !showChangePass && !recoveryMode) render();
   });
 }
 restoreAuthSession().then(__boot);

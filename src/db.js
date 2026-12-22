@@ -738,7 +738,7 @@ export function initRealtime(){
           updateAdminLiveMap(false);
         }else if(cur()&&document.getElementById("pixelCity")){
           refreshPixelMap();
-        }else if(!proofModal && !viewPhotoUrl && !detailUserId && !routeOrderId && !recoveryMode && !showForgotPass && !showChangePass) render();
+        }else if(cur() && !proofModal && !viewPhotoUrl && !detailUserId && !routeOrderId && !recoveryMode && !showForgotPass && !showChangePass) render();
       })
       .on("postgres_changes", {event:"INSERT", schema:"public", table:"notifications"}, function(payload){
         if(payload.new){
@@ -761,28 +761,28 @@ export function initRealtime(){
       .on("postgres_changes", {event:"*", schema:"public", table:"users"}, function(payload){
         if(payload.new){
           syncUsersFromSupabase().then(function(){
-            if(!proofModal && !viewPhotoUrl && !detailUserId && !routeOrderId && !recoveryMode && !showForgotPass && !showChangePass) render();
+            if(cur() && !proofModal && !viewPhotoUrl && !detailUserId && !routeOrderId && !recoveryMode && !showForgotPass && !showChangePass) render();
           }).catch(function(){});
         }
       })
       .on("postgres_changes", {event:"*", schema:"public", table:"disputes"}, function(payload){
         if(payload.new){
           syncDisputesFromSupabase().then(function(){
-            if(!proofModal && !viewPhotoUrl && !detailUserId && !routeOrderId && !recoveryMode && !showForgotPass && !showChangePass) render();
+            if(cur() && !proofModal && !viewPhotoUrl && !detailUserId && !routeOrderId && !recoveryMode && !showForgotPass && !showChangePass) render();
           }).catch(function(){});
         }
       })
       .on("postgres_changes", {event:"*", schema:"public", table:"subscription_requests"}, function(payload){
         if(payload.new){
           syncSubReqsFromSupabase().then(function(){
-            if(!proofModal && !viewPhotoUrl && !detailUserId && !routeOrderId && !recoveryMode && !showForgotPass && !showChangePass) render();
+            if(cur() && !proofModal && !viewPhotoUrl && !detailUserId && !routeOrderId && !recoveryMode && !showForgotPass && !showChangePass) render();
           }).catch(function(){});
         }
       })
       .on("postgres_changes", {event:"*", schema:"public", table:"blacklist"}, function(payload){
         if(payload.new){
           syncBlacklistFromSupabase().then(function(){
-            if(!proofModal && !viewPhotoUrl && !detailUserId && !routeOrderId && !recoveryMode && !showForgotPass && !showChangePass) render();
+            if(cur() && !proofModal && !viewPhotoUrl && !detailUserId && !routeOrderId && !recoveryMode && !showForgotPass && !showChangePass) render();
           }).catch(function(){});
         }
       })
