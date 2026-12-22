@@ -172,7 +172,7 @@ export function rMfaModal(){
       h += '<p style="font-size:13px;line-height:1.7">Admin အကောင့်ကို သော့ ၂ ထပ် ခတ်တာပါ။ ချိတ်ပြီးရင် login ဝင်တိုင်း Tablet က Authenticator app ထဲက <b>၆ လုံး code</b> ထပ်တောင်းပါမယ်။ စကားဝှက် ပေါက်သွားရင်တောင် Tablet မရှိဘဲ ဝင်မရတော့ပါ။</p>';
       h += '<button class="btn btn-green" id="mfaEnrollStart" style="margin-top:12px">🔐 Code စချိတ်မည်</button>';
     }
-    h += '<p style="font-size:12px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px;margin-top:14px;line-height:1.7">⚠️ Tablet ပျောက်ရင် / Authenticator app ပျက်ရင် code ထည့်လို့ မရတော့ပါ။ အဲဒီအခါ <b>Supabase dashboard</b> ကနေ ပြန်ဖွင့်ရပါမယ်။</p>';
+    h += '<p style="font-size:12px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px;margin-top:14px;line-height:1.7">⚠️ Tablet ပျောက်ရင် / Authenticator app ပျက်ရင် code ထည့်လို့ မရတော့ပါ။ အဲဒီအခါ <b>စနစ်စီမံတဲ့နေရာကနေ</b> ပြန်ဖွင့်ရပါမယ်။</p>';
     h += '<button class="btn btn-blue" id="mfaClose" style="margin-top:12px">ပိတ်ရန်</button>';
   }
   h += '</div></div>';
