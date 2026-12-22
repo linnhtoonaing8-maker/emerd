@@ -21,6 +21,7 @@ import { adminExpandedBatch, initAdminLiveMap, rAdmin, setAdminExpandedBatch } f
 import { initPixelMap, stopPixelMap } from './pixelmap.js';
 import { doMarker, initMap, initPublicTrackMap, initRouteMap, initTrackMap, mapInst, puMarker, publicTrackData, publicTrackFetching, publicTrackTimer, routeLine, routeMapInst, routeOrderId, trackMapInst, trackOrderId, setTrackMapInst, setTrackBikerMarker, setTrackMapFor, setTrackOrderId, setRouteMapInst, setRouteBikerMarker, setRouteMapFor, setRouteOrderId, setPublicTrackData, setPublicTrackFetching, setPublicTrackTimer } from './map.js';
 import { initPush, resetPushBanner, removePushSubscription } from './push.js';
+import { captchaSlotHtml, initCaptchaWidgets, requireCaptcha, captchaOpts, CAPTCHA_MISSING_MSG } from './captcha.js';
 
 // PWA (Push Step 1): register the service worker (push + install prompt).
 // Non-fatal: if registration fails, the app still works, just without push.
@@ -412,6 +413,7 @@ export function rDetailModal(){
     h+='<div style="margin-top:10px;padding-top:10px;border-top:1px dashed #e5e7eb">'+
       '<label style="font-size:12px;font-weight:600;color:#374151">စကားဝှက် ပြန်သတ်မှတ်ရန်</label>'+
       '<p style="font-size:12px;color:#6b7280;margin:4px 0 8px">Admin က စကားဝှက်ကို မမြင်၊ မသတ်မှတ်နိုင်ပါ။ User ရဲ့ Gmail သို့ reset link ပို့ပါ။</p>'+
+      captchaSlotHtml("captchaAdminReset")+
       '<button class="btn-sm btn-orange" id="resetDPass" data-email="'+escapeHtml(target.email||"")+'" style="white-space:nowrap">Reset link ပို့မည်</button>'+
       '</div>';
 
@@ -863,6 +865,7 @@ export function updateBulkFeePreview(){
 }
 
 export function bind(){
+  initCaptchaWidgets(); // G-14: no-op while TURNSTILE_SITE_KEY empty
   var bl=document.getElementById("bl");
   var tp=document.getElementById("togglePw");
   if(tp)tp.onclick=function(){
@@ -913,7 +916,9 @@ export function bind(){
         alert("ဒီအကောင့်မှာ တကယ့် Gmail မရှိသေးပါ။");
         return;
       }
-      var sign = await sb.auth.signInWithPassword({ email: email, password: w });
+      var capLogin=requireCaptcha();
+      if(!capLogin.ok){ alert(CAPTCHA_MISSING_MSG); return; }
+      var sign = await sb.auth.signInWithPassword({ email: email, password: w, options: captchaOpts(capLogin) });
       if(!sign.error && sign.data && sign.data.session){
         setHasAuthSession(true);
         await clearStoredPassword(row.id);
@@ -1122,13 +1127,15 @@ export function bind(){
         if(blPh){ showMsg("⛔ ဒီဖုန်းနံပါတ်နဲ့ အကောင့်ဖွင့်လို့ မရပါဘူး — Admin ကို ဆက်သွယ်ပါ",true); render(); return; }
       }
       if(!sb){ showMsg("ချိတ်ဆက်၍ မရပါ — အင်တာနက် စစ်ပါ",true); return; }
+      var capOtp=requireCaptcha();
+      if(!capOtp.ok){ showMsg(CAPTCHA_MISSING_MSG,true); render(); return; }
       setOtpSending( true);
       sendOtpBtn.disabled = true;
       sendOtpBtn.style.opacity = "0.65";
       sendOtpBtn.textContent = "ပို့နေသည်...";
       try{
         // FIXED: OTP is generated and sent server-side by Supabase Auth. No code is created in this file.
-        var res = await sb.auth.signInWithOtp({email: em});
+        var res = await sb.auth.signInWithOtp({email: em, options: captchaOpts(capOtp)});
         setOtpSending( false);
         if(res.error){ showMsg(authErrText(res.error),true); render(); return; }
         reg.otpSent = true;
@@ -1242,7 +1249,11 @@ export function bind(){
         if(pwRes.error){await abortAfterOtp(authErrText(pwRes.error));return;}
       } else {
         // Fallback only if Email OTP returned no session (sign-in-only OTP setup).
-        var su = await sb.auth.signUp({email: email, password: pass, options:{data:{profile_id:newId, phone:phone, role:reg.role, name:name}}});
+        var capSu=requireCaptcha();
+        if(!capSu.ok){await abortAfterOtp(CAPTCHA_MISSING_MSG+" — OTP အသစ် ပြန်တောင်းပြီး ထပ်ကြိုးစားပါ");return;}
+        var suOpts={data:{profile_id:newId, phone:phone, role:reg.role, name:name}};
+        if(capSu.token)suOpts.captchaToken=capSu.token;
+        var su = await sb.auth.signUp({email: email, password: pass, options:suOpts});
         if(su.error){await abortAfterOtp(authErrText(su.error));return;}
         sign = su;
       }
@@ -2070,8 +2081,10 @@ export function bind(){
   if(resetDPass)resetDPass.onclick=async function(){
     var em=(resetDPass.getAttribute("data-email")||"").trim().toLowerCase();
     if(!em || !sb){showMsg("Gmail မရှိပါ",true);return;}
+    var capAdmin=requireCaptcha();
+    if(!capAdmin.ok){showMsg(CAPTCHA_MISSING_MSG,true);return;}
     resetDPass.disabled=true;
-    var res=await sb.auth.resetPasswordForEmail(em, { redirectTo: authRedirectUrl() });
+    var res=await sb.auth.resetPasswordForEmail(em, Object.assign({ redirectTo: authRedirectUrl() }, captchaOpts(capAdmin)||{}));
     resetDPass.disabled=false;
     if(res.error){showMsg(authErrText(res.error),true);return;}
     showMsg(em+" သို့ စကားဝှက် reset link ပို့ပြီးပါပြီ");
@@ -2146,7 +2159,14 @@ export function bind(){
       alert("ဖုန်းနံပါတ်နှင့် Gmail ကိုက်ညီသော အကောင့် မတွေ့ပါ");
       return;
     }
-    var res=await sb.auth.resetPasswordForEmail(em, { redirectTo: authRedirectUrl() });
+    var capFp=requireCaptcha();
+    if(!capFp.ok){
+      setForgotOtpStatus("error");
+      render();
+      alert(CAPTCHA_MISSING_MSG);
+      return;
+    }
+    var res=await sb.auth.resetPasswordForEmail(em, Object.assign({ redirectTo: authRedirectUrl() }, captchaOpts(capFp)||{}));
     if(res.error){
       setForgotOtpStatus("error");
       render();
@@ -2199,7 +2219,9 @@ export function bind(){
     var sessionRes=await sb.auth.getSession();
     var email=sessionRes.data && sessionRes.data.session && sessionRes.data.session.user && sessionRes.data.session.user.email;
     if(!email){cpSave.disabled=false;showMsg("Session မရှိတော့ပါ။ ပြန်ဝင်ပါ။",true);return;}
-    var re=await sb.auth.signInWithPassword({ email: email, password: oldp });
+    var capCp=requireCaptcha();
+    if(!capCp.ok){ cpSave.disabled=false; showMsg(CAPTCHA_MISSING_MSG,true); return; }
+    var re=await sb.auth.signInWithPassword({ email: email, password: oldp, options: captchaOpts(capCp) });
     if(re.error){ cpSave.disabled=false; showMsg("စကားဝှက်အဟောင်း မှားနေပါသည်",true); return; }
     var up=await sb.auth.updateUser({ password: newp });
     cpSave.disabled=false;

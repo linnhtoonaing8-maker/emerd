@@ -9,6 +9,12 @@ export const USER_COLS = "id,code_id,name,phone,email,role,shop_name,address,tie
 // set it back to true to bring all 4 photos back. Existing users' photos
 // and the DB columns are untouched either way.
 export const KYC_EXTRA_PHOTOS = false;
+// Captcha (G-14, 2026-12-22): Cloudflare Turnstile SITE key (public).
+// Empty = captcha fully disabled in the app. Fill in ONLY together
+// with the CSP widening in index.html, deploy live FIRST, and only
+// then enable captcha protection in the Supabase dashboard with the
+// SECRET key (secret never goes in this repo or in chat).
+export const TURNSTILE_SITE_KEY = "";
 export const DAY=86400000;
 export const SEED=[];
 export const TS_DATA=[
