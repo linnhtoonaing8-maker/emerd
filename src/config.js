@@ -14,7 +14,7 @@ export const KYC_EXTRA_PHOTOS = false;
 // with the CSP widening in index.html, deploy live FIRST, and only
 // then enable captcha protection in the Supabase dashboard with the
 // SECRET key (secret never goes in this repo or in chat).
-export const TURNSTILE_SITE_KEY = "";
+export const TURNSTILE_SITE_KEY = "0x4AAAAAAG72Zue_2i5xbf52";
 export const DAY=86400000;
 export const SEED=[];
 export const TS_DATA=[
