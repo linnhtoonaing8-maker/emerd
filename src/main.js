@@ -22,6 +22,7 @@ import { initPixelMap, stopPixelMap } from './pixelmap.js';
 import { doMarker, initMap, initPublicTrackMap, initRouteMap, initTrackMap, mapInst, puMarker, publicTrackData, publicTrackFetching, publicTrackTimer, routeLine, routeMapInst, routeOrderId, trackMapInst, trackOrderId, setTrackMapInst, setTrackBikerMarker, setTrackMapFor, setTrackOrderId, setRouteMapInst, setRouteBikerMarker, setRouteMapFor, setRouteOrderId, setPublicTrackData, setPublicTrackFetching, setPublicTrackTimer } from './map.js';
 import { initPush, resetPushBanner, removePushSubscription } from './push.js';
 import { captchaSlotHtml, initCaptchaWidgets, requireCaptchaWait, captchaOpts, CAPTCHA_MISSING_MSG } from './captcha.js';
+import { mfaGate, setMfaGate, setMfaGateErr, clearMfaState, mfaNeedsCode, mfaVerifyGateCode, mfaLoadFactors, mfaStartEnroll, mfaConfirmEnroll, mfaCancelEnroll, mfaUnenroll, openMfaModal, closeMfaModal, rMfaGate, rMfaModal } from './mfa.js';
 
 // PWA (Push Step 1): register the service worker (push + install prompt).
 // Non-fatal: if registration fails, the app still works, just without push.
@@ -544,13 +545,14 @@ export function render(){
   }catch(e){}
   document.body.className = u ? ("theme-" + u.role) : "";
   var html="";
-  if(!u&&publicTrackId())html=rPublicTrack();
+  if(mfaGate)html=rMfaGate();
+  else if(!u&&publicTrackId())html=rPublicTrack();
   else if(!u)html=(authMode==="register"?rRegister():rLogin());
   else if(u.role==="shop")html=rShop(u);
   else if(u.role==="biker")html=rBiker(u);
   else if(u.role==="admin")html=rAdmin(u);
   if(!u&&publicTrackId()&&publicTrackData===null&&!publicTrackFetching){setPublicTrackFetching(true);fetchPublicTrack();}
-  app.innerHTML=(showTerms?rTermsModal():"")+(showRateCard?rRateCardModal():"")+rConfirmModal()+(u?rNotifPanel(u.role):"")+html+rModals();
+  app.innerHTML=(showTerms?rTermsModal():"")+(showRateCard?rRateCardModal():"")+rConfirmModal()+(u&&!mfaGate?rNotifPanel(u.role):"")+html+(mfaGate?"":rModals()+rMfaModal());
   try{
     Object.keys(__snap).forEach(function(id){
       var el=document.getElementById(id);
@@ -571,7 +573,7 @@ export function render(){
   if(!u&&publicTrackId()&&publicTrackData&&!publicTrackData.error&&!publicTrackData.notfound)initPublicTrackMap();
   if(routeOrderId)initRouteMap();
   if(u&&u.role==="admin"&&adminTab==="livemap")initAdminLiveMap();
-  if(u&&((u.role==="admin"&&adminTab==="pixel")||(u.role==="shop"&&shopTab==="pixel")||(u.role==="biker"&&bikerTab==="pixel")))initPixelMap({role:u.role,user:u}); else stopPixelMap();
+  if(u&&!mfaGate&&((u.role==="admin"&&adminTab==="pixel")||(u.role==="shop"&&shopTab==="pixel")||(u.role==="biker"&&bikerTab==="pixel")))initPixelMap({role:u.role,user:u}); else stopPixelMap();
   manageLivePush();
 }
 
@@ -864,8 +866,92 @@ export function updateBulkFeePreview(){
   var gt=document.getElementById("blkGrandTotal");if(gt)gt.textContent=n(totalPrepay+totalFee)+" ကျပ်";
 }
 
+// MFA gate: profile row waiting for the 6-digit code after a
+// password+captcha login (null when the gate came from boot restore).
+var mfaPendingRow=null;
+// Login completion shared by plain login and post-MFA-code login:
+// sync everything, adopt the full synced profile, enter the app.
+export async function finishLogin(row){
+  setHasAuthSession(true);
+  await clearStoredPassword(row.id);
+  await syncUsersFromSupabase();
+  await syncOrdersFromSupabase();
+  await syncOrderPins();
+  await syncDisputesFromSupabase();
+  await syncSubReqsFromSupabase();
+  await syncBlacklistFromSupabase();
+  retryUnsyncedOrders();
+  // G-04 (Part 27): profile_for_phone returns only id/email/role —
+  // adopt the full synced profile, not the shrunk RPC row.
+  var syncedMe = users().find(function(x){return x.id===row.id});
+  if(syncedMe){ setCur(syncedMe); render(); } else adoptRow(row);
+  resetPushBanner();
+  initPush();
+}
+
 export function bind(){
   initCaptchaWidgets(); // G-14: no-op while TURNSTILE_SITE_KEY empty
+  // MFA gate screen (Admin extra code)
+  var mfaVerify=document.getElementById("mfaVerify");
+  if(mfaVerify)mfaVerify.onclick=async function(){
+    var code=(document.getElementById("mfaCode").value||"").trim();
+    if(!/^\d{6}$/.test(code)){ setMfaGateErr("၆ လုံး code အပြည့် ရိုက်ထည့်ပါ"); render(); return; }
+    mfaVerify.disabled=true; mfaVerify.textContent="စစ်ဆေးနေသည်...";
+    var res=await mfaVerifyGateCode(code);
+    if(!res.ok){
+      setMfaGateErr("Code မမှန်ပါ — Authenticator app ထဲက လက်ရှိ code ကို ပြန်ရိုက်ပါ");
+      render(); return;
+    }
+    setMfaGate(false);
+    var row=mfaPendingRow; mfaPendingRow=null;
+    if(row){ await finishLogin(row); }
+    else{
+      // Gate came from boot restore: session is AAL2 now, sync + enter.
+      await syncUsersFromSupabase(); await syncOrdersFromSupabase();
+      render(); initPush();
+    }
+  };
+  var mfaCancel=document.getElementById("mfaCancel");
+  if(mfaCancel)mfaCancel.onclick=async function(){
+    try{ if(sb) await sb.auth.signOut(); }catch(e){}
+    try{ if(sb) await sb.removeAllChannels(); }catch(e){}
+    mfaPendingRow=null; clearMfaState();
+    setHasAuthSession(false); setCur(null);
+    ["yd6_u","yd6_o","yd6_t","yd6_sr","yd6_disp","yd6_n","yd6_bl","yd6_bf"].forEach(function(k){delStore(k);});
+    render();
+  };
+  // Admin MFA enroll/manage modal
+  var mfaOpen=document.getElementById("mfaOpen");
+  if(mfaOpen)mfaOpen.onclick=async function(){ openMfaModal(); render(); await mfaLoadFactors(); render(); };
+  var mfaClose=document.getElementById("mfaClose");
+  if(mfaClose)mfaClose.onclick=function(){ closeMfaModal(); render(); };
+  var mfaBackdrop=document.getElementById("mfaBackdrop");
+  if(mfaBackdrop)mfaBackdrop.onclick=function(e){ if(e.target===mfaBackdrop){ mfaCancelEnroll().then(function(){ closeMfaModal(); render(); }); } };
+  var mfaEnrollStart=document.getElementById("mfaEnrollStart");
+  if(mfaEnrollStart)mfaEnrollStart.onclick=async function(){
+    mfaEnrollStart.disabled=true; mfaEnrollStart.textContent="ပြင်ဆင်နေသည်...";
+    await mfaStartEnroll(); render();
+  };
+  var mfaEnrollConfirm=document.getElementById("mfaEnrollConfirm");
+  if(mfaEnrollConfirm)mfaEnrollConfirm.onclick=async function(){
+    var code=(document.getElementById("mfaEnrollCode").value||"").trim();
+    if(!/^\d{6}$/.test(code)){ alert("၆ လုံး code အပြည့် ရိုက်ထည့်ပါ"); return; }
+    mfaEnrollConfirm.disabled=true; mfaEnrollConfirm.textContent="စစ်ဆေးနေသည်...";
+    var ok=await mfaConfirmEnroll(code);
+    render();
+    if(ok)showMsg("🔐 Code ချိတ်ပြီးပါပြီ — နောက် login တိုင်း code တောင်းပါမယ်");
+  };
+  var mfaEnrollCancel=document.getElementById("mfaEnrollCancel");
+  if(mfaEnrollCancel)mfaEnrollCancel.onclick=async function(){ await mfaCancelEnroll(); render(); };
+  document.querySelectorAll(".mfaUnenroll").forEach(function(b){
+    b.onclick=function(){
+      askConfirm("Code ချိတ်ထားတာကို ဖြုတ်မှာလား?\nဖြုတ်ပြီးရင် Admin login မှာ စကားဝှက် + Captcha ပဲ လိုတော့မယ်။",async function(){
+        var ok=await mfaUnenroll(b.getAttribute("data-id"));
+        render();
+        if(ok)showMsg("Code ဖြုတ်ပြီးပါပြီ");
+      });
+    };
+  });
   var bl=document.getElementById("bl");
   var tp=document.getElementById("togglePw");
   if(tp)tp.onclick=function(){
@@ -920,27 +1006,17 @@ export function bind(){
       if(!capLogin.ok){ bl.disabled=false; bl.textContent="ဝင်ရောက်ရန်"; alert(CAPTCHA_MISSING_MSG); return; }
       var sign = await sb.auth.signInWithPassword({ email: email, password: w, options: captchaOpts(capLogin) });
       if(!sign.error && sign.data && sign.data.session){
-        setHasAuthSession(true);
-        await clearStoredPassword(row.id);
-        // FIXED: sync all profiles from Supabase after login, so Admin
-        // sees shops/bikers created on other devices. (Sync used to run
-        // only once at page load, while signed out, when RLS returns 0 rows.)
-        await syncUsersFromSupabase();
-        await syncOrdersFromSupabase();
-        await syncOrderPins();
-        // FIXED (Batch D, item 2): disputes + subscription requests are
-        // Supabase-backed now, so pull them in too.
-        await syncDisputesFromSupabase();
-        await syncSubReqsFromSupabase();
-        await syncBlacklistFromSupabase();
-        retryUnsyncedOrders();
-        // G-04 (Part 27): profile_for_phone returns only id/email/role
-        // now — adopt the full synced profile, not the shrunk RPC row
-        // (adoptRow would overwrite local fields with defaults).
-        var syncedMe = users().find(function(x){return x.id===row.id});
-        if(syncedMe){ setCur(syncedMe); render(); } else adoptRow(row);
-        resetPushBanner(); // Fresh login: let the banner show again.
-        initPush(); // Push Step 2: banner / re-subscribe after fresh login.
+        // MFA (Admin extra code): account with a verified factor is
+        // only AAL1 after password+captcha — owe the 6-digit code
+        // before any sync/entering the app. No factor = unaffected.
+        if(await mfaNeedsCode()){
+          mfaPendingRow=row;
+          setHasAuthSession(true);
+          setMfaGate(true);
+          render();
+          return;
+        }
+        await finishLogin(row);
         return;
       }
       var msgText=(sign.error && sign.error.message) || "";
@@ -1359,6 +1435,7 @@ export function bind(){
     try{ Object.keys(counterpartCache).forEach(function(k){delete counterpartCache[k];}); }catch(e){}
     try{ setForm(JSON.parse(JSON.stringify(defaultForm))); setBulkLegs([]); Object.keys(kycUrlCache).forEach(function(k){delete kycUrlCache[k];}); Object.keys(orderPins).forEach(function(k){delete orderPins[k];}); }catch(e){}
     setHasAuthSession(false);
+    clearMfaState(); mfaPendingRow=null;
     setCur(null);shopTab="home";
     // N-1 (2026-12-18): clear cached users/orders/notifications from
     // this phone on logout — a shared phone must not leak the last
@@ -2573,5 +2650,10 @@ export function __boot(){
     if((cur() || publicTrackId()) && !proofModal && !viewPhotoUrl && !detailUserId && !showForgotPass && !showChangePass && !recoveryMode) render();
   });
 }
-restoreAuthSession().then(__boot);
+// MFA gate on boot: a restored AAL1 session with a verified factor
+// still owes the 6-digit code before the app opens.
+restoreAuthSession().then(async function(){
+  try{ if(await mfaNeedsCode()){ setMfaGate(true); if(__booted)render(); } }catch(e){}
+  __boot();
+});
 setTimeout(__boot,5000);
