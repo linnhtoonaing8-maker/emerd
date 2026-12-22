@@ -163,3 +163,14 @@ label{display:block;font-size:13px;font-weight:500;margin-bottom:4px;color:#3741
 .detail-kv{background:#f9fafb;border-radius:12px;padding:12px;margin:10px 0;font-size:13px}
 .detail-kv p{margin-bottom:5px;line-height:1.45}
 .detail-kv p:last-child{margin-bottom:0}
+/* Address picker + map style (2026-12-22, Htoo approved mockup):
+   Teal-tinted tiles, orange dashed route w/ white casing (map.js),
+   autocomplete dropdown under street/landmark search inputs. */
+.emerd-tiles{filter:saturate(.72) hue-rotate(10deg) brightness(1.04) contrast(.96)}
+.addr-wrap{position:relative}
+.addr-sug{position:absolute;left:0;right:0;top:100%;z-index:1500;background:#fff;border:1px solid #d1d5db;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);overflow:hidden;display:none}
+.addr-sug div{padding:10px 12px;font-size:14px;border-bottom:1px solid #f3f4f6;cursor:pointer}
+.addr-sug div:last-child{border-bottom:0}
+.addr-sug div:active,.addr-sug div:hover{background:#ecfdf5}
+.addr-sug .cat{font-size:11px;color:#6b7280}
+.pin-warn{display:none;background:#fef3c7;color:#92400e;border-radius:10px;padding:9px 11px;font-size:13px;margin:0 0 10px}

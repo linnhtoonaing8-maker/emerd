@@ -185,7 +185,7 @@ export function rShop(u){
     h+='<div class="pin-mode-bar">';
     h+='<button type="button" class="pin-btn'+(pinMode==="pickup"?" active-pu":"")+'" id="btnPinPu">🏪 ဆိုင်နေရာ (Pick-up)</button>';
     h+='<button type="button" class="pin-btn'+(pinMode==="dropoff"?" active-do":"")+'" id="btnPinDo">📍 ပို့ရမည့်နေရာ (Drop-off)</button>';
-    h+='<button type="button" class="pin-btn" id="btnMyLoc" style="flex:0.7">🎯 GPS</button>';
+    h+='<button type="button" class="pin-btn" id="btnMyLoc" style="flex:0.9">📍 ကျွန်ုပ်နေရာ</button>';
     h+='</div>';
     h+='<div class="map-wrap"><div id="mapBox"></div></div>';
     h+='<p id="gpsNote" style="font-size:12px;color:#6b7280;margin:2px 0 8px">'+escapeHtml(formGpsNote)+'</p>';
@@ -195,8 +195,9 @@ export function rShop(u){
     h+='<div style="font-weight:700;font-size:13px;color:#166534;margin-bottom:8px">ဆိုင်ဘက် — ယူရမယ့်နေရာ</div>';
     h+='<div class="form-group"><label>ယူရမည့် လိပ်စာ</label><select id="fpt">'+TS_DATA.map(function(t){return '<option'+(form.pickupTownship===t.name?' selected':'')+'>'+escapeHtml(t.name)+'</option>'}).join("")+'</select></div>';
     h+='<div class="form-group"><label>လာယူရမယ့် လိပ်စာ အတိအကျ</label><input id="fpu" type="text" value="'+escapeHtml(form.pickupAddress||u.address||"")+'" placeholder="ဆိုင်လိပ်စာ"></div>';
-    h+='<div class="row"><div class="form-group"><label>ရပ်ကွက် (ဆိုင်ဘက်)</label><input id="fpuw" type="text" value="'+escapeHtml(form.puWard)+'" placeholder="ဥပမာ ၁၈ ရပ်ကွက်"></div>';
-    h+='<div class="form-group"><label>လမ်း (ဆိုင်ဘက်)</label><input id="fpus" type="text" value="'+escapeHtml(form.puStreet)+'" placeholder="ဥပမာ စက်မှုလမ်း"></div></div>';
+    h+='<div class="row"><div class="form-group"><label>ရပ်ကွက် (ဆိုင်ဘက်)</label><select id="fpuwSel"><option value="">— ရွေးပါ —</option></select><input id="fpuw" type="text" value="'+escapeHtml(form.puWard)+'" placeholder="ရပ်ကွက် ကိုယ်တိုင်ရေးရန်" style="margin-top:6px"></div>';
+    h+='<div class="form-group"><label>လမ်း / အထင်ကရနေရာ / YBS မှတ်တိုင်</label><div class="addr-wrap"><input id="fpus" type="text" value="'+escapeHtml(form.puStreet)+'" placeholder="ဥပမာ စက်မှုလမ်း၊ ဈေး၊ မှတ်တိုင်" autocomplete="off"><div class="addr-sug" id="fpusSug"></div></div></div></div>';
+    h+='<div class="pin-warn" id="puWarn"></div>';
     h+='</div>';
     h+='<div style="border:1px solid #bfdbfe;border-left:3px solid #2563eb;border-radius:10px;padding:10px;background:#eff6ff;margin-bottom:10px">';
     h+='<div style="font-weight:700;font-size:13px;color:#1e40af;margin-bottom:8px">ပစ္စည်း + ပို့ခ — Biker သိရမယ်</div>';
@@ -228,9 +229,10 @@ export function rShop(u){
     h+='<div style="font-weight:700;font-size:13px;color:#9a3412;margin-bottom:8px">ဝယ်သူဘက် — ပို့ရမယ့်နေရာ</div>';
     h+='<div class="form-group"><label>ပို့ပေးရမယ့် လိပ်စာ</label><select id="fdt">'+TS_DATA.map(function(t){return '<option'+(form.dropoffTownship===t.name?' selected':'')+'>'+escapeHtml(t.name)+'</option>'}).join("")+'</select></div>';
     h+='<div class="form-group"><label>ပို့ပေးရမယ့် လိပ်စာ အတိအကျ</label><input id="fdo" type="text" value="'+escapeHtml(form.dropoffAddress)+'" placeholder="အိမ်နံပါတ်၊ လမ်း၊ ရပ်ကွက်"></div>';
-    h+='<div class="row"><div class="form-group"><label>ရပ်ကွက် (ပို့ရမယ့်ဘက်)</label><input id="fdow" type="text" value="'+escapeHtml(form.doWard)+'" placeholder="ဥပမာ ၁၈ ရပ်ကွက်"></div>';
-    h+='<div class="form-group"><label>လမ်း (ပို့ရမယ့်ဘက်)</label><input id="fdos" type="text" value="'+escapeHtml(form.doStreet)+'" placeholder="ဥပမာ စက်မှုလမ်း"></div></div>';
-    h+='<p style="font-size:11px;color:#6b7280;margin-top:-8px;margin-bottom:10px">ရပ်ကွက်/လမ်း ဖြည့်ထားရင် Biker က နီးလား ဝေးလား ဆုံးဖြတ်လို့ ရမယ် (မဖြည့်လဲ ရတယ် — မြို့နယ်ပဲ ပြမယ်)</p>';
+    h+='<div class="row"><div class="form-group"><label>ရပ်ကွက် (ပို့ရမယ့်ဘက်)</label><select id="fdowSel"><option value="">— ရွေးပါ —</option></select><input id="fdow" type="text" value="'+escapeHtml(form.doWard)+'" placeholder="ရပ်ကွက် ကိုယ်တိုင်ရေးရန်" style="margin-top:6px"></div>';
+    h+='<div class="form-group"><label>လမ်း / အထင်ကရနေရာ / YBS မှတ်တိုင်</label><div class="addr-wrap"><input id="fdos" type="text" value="'+escapeHtml(form.doStreet)+'" placeholder="ဥပမာ စက်မှုလမ်း၊ ဈေး၊ မှတ်တိုင်" autocomplete="off"><div class="addr-sug" id="fdosSug"></div></div></div></div>';
+    h+='<div class="pin-warn" id="doWarn"></div>';
+    h+='<p style="font-size:11px;color:#6b7280;margin-top:-8px;margin-bottom:10px">မြို့နယ် ရွေးရင် ရပ်ကွက်စာရင်း ပေါ်လာမယ် · လမ်း/ဈေး/ဆေးရုံ/YBS မှတ်တိုင် ရိုက်ရှာရင် pin အလိုအလျောက် ကျမယ် · pin ကို ဆွဲပြီး နေရာမှန် ပြင်နိုင်တယ် (မြေပုံအချက်အလက် © OpenStreetMap contributors)</p>';
     h+='<div class="row"><div class="form-group"><label>Customer နာမည်</label><input id="fcn" type="text" value="'+escapeHtml(form.customerName)+'" placeholder="အမည်"></div>';
     h+='<div class="form-group"><label>Customer ဖုန်း</label><input id="fcp" type="text" value="'+escapeHtml(form.customerPhone)+'" placeholder="09xxxxxxxxx"></div></div>';
     h+='</div>';

@@ -29,7 +29,7 @@ export function initAdminLiveMap(){
   }
   if(!adminLiveMapInst){
     adminLiveMapInst=L.map("adminLiveMapBox");
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(adminLiveMapInst);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,className:"emerd-tiles",attribution:"© OpenStreetMap contributors"}).addTo(adminLiveMapInst);
     adminLiveMapInst.setView([16.81,96.16],12);
   }
   updateAdminLiveMap(true);
@@ -41,7 +41,7 @@ export function updateAdminLiveMap(fit){
   if(list){
     if(act.length===0)list.innerHTML='<p style="color:#6b7280;font-size:13px">ပို့ဆောင်နေတဲ့ Biker မရှိသေးပါ</p>';
     else list.innerHTML=act.map(function(o){
-      return '<p style="font-size:13px;margin:4px 0">🏍️ <b>'+escapeHtml(o.bikerName||"Biker")+'</b> · '+escapeHtml(o.id)+' · '+sl(o.status)+' · '+(o.bikerLat!=null?(liveAgeText(o.bikerLocAt)||"တည်နေရာ ရရှိ"):"တည်နေရာ မရသေးပါ")+'</p>';
+      return '<p style="font-size:13px;margin:4px 0">🛵 <b>'+escapeHtml(o.bikerName||"Biker")+'</b> · '+escapeHtml(o.id)+' · '+sl(o.status)+' · '+(o.bikerLat!=null?(liveAgeText(o.bikerLocAt)||"တည်နေရာ ရရှိ"):"တည်နေရာ မရသေးပါ")+'</p>';
     }).join("");
   }
   if(!adminLiveMapInst)return;
@@ -52,7 +52,7 @@ export function updateAdminLiveMap(fit){
     pts.push([o.bikerLat,o.bikerLng]);
     if(adminLiveMarkers[o.id]){adminLiveMarkers[o.id].setLatLng([o.bikerLat,o.bikerLng]);}
     else{
-      var icon=L.divIcon({html:'<div style="background:#2563eb;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">🏍️ '+escapeHtml(o.bikerName||"Biker")+'</div>',className:"",iconSize:[110,28],iconAnchor:[55,14]});
+      var icon=L.divIcon({html:'<div style="background:#2563eb;color:#fff;padding:4px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3);border:2px solid #fff">🛵 '+escapeHtml(o.bikerName||"Biker")+'</div>',className:"",iconSize:[110,28],iconAnchor:[55,14]});
       adminLiveMarkers[o.id]=L.marker([o.bikerLat,o.bikerLng],{icon:icon}).addTo(adminLiveMapInst);
       changed=true;
     }
