@@ -19,9 +19,10 @@ import { bulkCollectInfo, bulkDateISO, bulkLegs, bulkResizeLegs, bulkTier, defau
 import { activeBikerOrders, canAcceptOrder, cancelRate, genPin, isSubActive, livePushPaused, manageLivePush, orderPins, pinMode, rBiker, requestNearbyBoard, saveOrderPin, setBikerAvailChip, setBikerAvailTw, subLabel, syncOrderPins, trialUntil, verifyDeliveryPin, setPinMode, setLivePushPaused } from './biker.js';
 import { adminExpandedBatch, initAdminLiveMap, rAdmin, setAdminExpandedBatch } from './admin.js';
 import { initPixelMap, stopPixelMap } from './pixelmap.js';
-import { doMarker, initMap, initPublicTrackMap, initRouteMap, initTrackMap, mapInst, puMarker, publicTrackData, publicTrackFetching, publicTrackTimer, routeLine, routeMapInst, routeOrderId, trackMapInst, trackOrderId, setTrackMapInst, setTrackBikerMarker, setTrackMapFor, setTrackOrderId, setRouteMapInst, setRouteBikerMarker, setRouteMapFor, setRouteOrderId, setPublicTrackData, setPublicTrackFetching, setPublicTrackTimer } from './map.js';
+import { doMarker, initMap, moveFormPin, initPublicTrackMap, initRouteMap, initTrackMap, mapInst, puMarker, publicTrackData, publicTrackFetching, publicTrackTimer, routeLine, routeMapInst, routeOrderId, trackMapInst, trackOrderId, setTrackMapInst, setTrackBikerMarker, setTrackMapFor, setTrackOrderId, setRouteMapInst, setRouteBikerMarker, setRouteMapFor, setRouteOrderId, setPublicTrackData, setPublicTrackFetching, setPublicTrackTimer } from './map.js';
 import { initPush, resetPushBanner, removePushSubscription } from './push.js';
 import { captchaSlotHtml, initCaptchaWidgets, requireCaptchaWait, captchaOpts, CAPTCHA_MISSING_MSG } from './captcha.js';
+import { loadTownshipData, searchAddress, ADDR_ICONS, ADDR_CAT_LABEL } from './address.js';
 import { mfaGate, setMfaGate, setMfaGateErr, clearMfaState, mfaNeedsCode, mfaVerifyGateCode, mfaLoadFactors, mfaStartEnroll, mfaConfirmEnroll, mfaCancelEnroll, mfaUnenroll, openMfaModal, closeMfaModal, rMfaGate, rMfaModal } from './mfa.js';
 
 // PWA (Push Step 1): register the service worker (push + install prompt).
@@ -825,6 +826,73 @@ export function syncRegInputs(){
   el=document.getElementById("agreeTerms");if(el)reg.agreed=el.checked;
 }
 
+
+// Address picker (2026-12-22): township -> ward dropdown -> street /
+// landmark / YBS-stop autocomplete -> pin drops (draggable, fee
+// recalcs via map sync). Mismatch warning is non-blocking.
+export function updatePinWarnings(){
+  [["puWarn",form.pickupTownship,form.puLat,form.puLng],["doWarn",form.dropoffTownship,form.doLat,form.doLng]].forEach(function(x){
+    var el=document.getElementById(x[0]); if(!el)return;
+    var near=nearestTownship(x[2],x[3]);
+    var sel=TS_DATA.find(function(t){return t.name===x[1];});
+    var far=sel?calcRoadKm(x[2],x[3],sel.lat,sel.lng):0;
+    if(near.name!==x[1]&&far>2.5){
+      el.textContent="⚠️ ရွေးထားတာ "+x[1]+"၊ pin က "+near.name+" ဘက် ရောက်နေတယ် — စစ်ကြည့်ပါ";
+      el.style.display="block";
+    }else el.style.display="none";
+  });
+}
+function fillWardOptions(selId,tsName,current){
+  var sel=document.getElementById(selId); if(!sel)return;
+  loadTownshipData(tsName).then(function(d){
+    if(!document.getElementById(selId)||!d)return;
+    var cur2=sel.value||current||"";
+    sel.innerHTML='<option value="">— ရပ်ကွက် ရွေးပါ —</option>'+(d.w||[]).map(function(w){
+      return '<option value="'+escapeHtml(w[0])+'" data-lat="'+w[1]+'" data-lng="'+w[2]+'"'+(w[0]===cur2?' selected':'')+'>'+escapeHtml(w[0])+'</option>';
+    }).join("");
+  });
+}
+function setupAddrPicker(side){
+  var tsId=side==="pickup"?"fpt":"fdt", wardSelId=side==="pickup"?"fpuwSel":"fdowSel",
+      wardTxtId=side==="pickup"?"fpuw":"fdow", stId=side==="pickup"?"fpus":"fdos", sugId=stId+"Sug";
+  var tsEl=document.getElementById(tsId), wardSel=document.getElementById(wardSelId),
+      wardTxt=document.getElementById(wardTxtId), st=document.getElementById(stId), sug=document.getElementById(sugId);
+  if(!tsEl||!st)return;
+  fillWardOptions(wardSelId,tsEl.value,side==="pickup"?form.puWard:form.doWard);
+  if(wardSel)wardSel.onchange=function(){
+    var opt=wardSel.options[wardSel.selectedIndex];
+    if(wardTxt)wardTxt.value=wardSel.value;
+    if(side==="pickup")form.puWard=wardSel.value; else form.doWard=wardSel.value;
+    if(opt&&opt.dataset.lat)moveFormPin(side,Number(opt.dataset.lat),Number(opt.dataset.lng));
+  };
+  var timer=null;
+  st.addEventListener("input",function(){
+    if(side==="pickup")form.puStreet=st.value; else form.doStreet=st.value;
+    clearTimeout(timer);
+    timer=setTimeout(function(){
+      loadTownshipData(tsEl.value).then(function(d){
+        if(!sug||document.getElementById(stId)!==st)return;
+        var hits=searchAddress(d,st.value,8);
+        if(!hits.length){sug.style.display="none";sug.innerHTML="";return;}
+        sug.innerHTML=hits.map(function(h,i){
+          return '<div data-i="'+i+'">'+ADDR_ICONS[h.cat]+' '+escapeHtml(h.name)+(h.en&&h.en!==h.name?' <span class="cat">'+escapeHtml(h.en)+'</span>':'')+' <span class="cat">· '+ADDR_CAT_LABEL[h.cat]+'</span></div>';
+        }).join("");
+        sug.style.display="block";
+        Array.prototype.forEach.call(sug.children,function(div){
+          div.onclick=function(){
+            var h=hits[Number(div.dataset.i)];
+            st.value=h.name;
+            if(side==="pickup")form.puStreet=h.name; else form.doStreet=h.name;
+            sug.style.display="none";
+            moveFormPin(side,h.lat,h.lng);
+          };
+        });
+      });
+    },180);
+  });
+  st.addEventListener("blur",function(){setTimeout(function(){if(sug)sug.style.display="none";},200);});
+}
+
 export function updateFeePreview(){
   var fp=document.getElementById("fp"),fk=document.getElementById("fk"),fkg=document.getElementById("fkg");
   if(!fp||!fk)return;
@@ -1497,6 +1565,9 @@ export function bind(){
         form.puLat=lat;form.puLng=lng;
         var t1=nearestTownship(lat,lng);form.pickupTownship=t1.name;
         if(puMarker)puMarker.setLatLng([lat,lng]);
+        // Save shop pin for reuse on next orders (users.lat/lng).
+        try{localStorage.setItem("yd6_shop_gps",JSON.stringify({lat:lat,lng:lng}));}catch(e){}
+        var me=cur(); if(me){me.lat=lat;me.lng=lng;sbUpdateUserFields(me.id,{lat:lat,lng:lng});}
       }else{
         form.doLat=lat;form.doLng=lng;
         var t2=nearestTownship(lat,lng);form.dropoffTownship=t2.name;form.isDowntown=!!t2.dt;
@@ -1529,7 +1600,7 @@ export function bind(){
       if(puMarker)puMarker.setLatLng([found.lat,found.lng]);
       if(routeLine)routeLine.setLatLngs([[form.puLat,form.puLng],[form.doLat,form.doLng]]);
       if(mapInst)mapInst.panTo([found.lat,found.lng]);
-      updateFeePreview();
+      updateFeePreview();fillWardOptions("fpuwSel",found.name,"");updatePinWarnings();
     }
   };
   if(fdt)fdt.onchange=function(){
@@ -1542,10 +1613,11 @@ export function bind(){
       if(doMarker)doMarker.setLatLng([found.lat,found.lng]);
       if(routeLine)routeLine.setLatLngs([[form.puLat,form.puLng],[form.doLat,form.doLng]]);
       if(mapInst)mapInst.panTo([found.lat,found.lng]);
-      updateFeePreview();
+      updateFeePreview();fillWardOptions("fdowSel",found.name,"");updatePinWarnings();
     }
   };
 
+  setupAddrPicker("pickup");setupAddrPicker("dropoff");updatePinWarnings();
   var co=document.getElementById("co");
   if(co)co.onclick=async function(){
     if(window.__coAt && Date.now()-window.__coAt<4000) return; window.__coAt=Date.now();
