@@ -9,6 +9,7 @@ import 'leaflet/dist/leaflet.css';
 import { calcRoadKm, nearestTownship } from './pricing.js';
 import { sl, escapeHtml } from './utils.js';
 import { loadTownshipData, searchAddress, ADDR_ICONS, ADDR_CAT_LABEL } from './address.js';
+import { TS_DATA } from './config.js';
 import { cur, orders, counterpartCache } from './db.js';
 import { form, formAutoGpsDone, formGpsNote, setFormAutoGpsDone, setFormGpsNote } from './shop.js';
 import { liveAgeText, liveLoc, pinMode, setLiveLoc } from './biker.js';
@@ -40,6 +41,12 @@ function addTiles(map){
 function makeMap(id){
   var m=L.map(id,{attributionControl:false});
   L.control.attribution({prefix:false}).addTo(m);
+  // Medium teal tint (level 2): a multiply overlay above the tiles
+  // (z 250, below route/markers) at 0.22 opacity — the exact level
+  // from the approved mockup; dark road-name labels stay legible.
+  var tint=document.createElement("div");
+  tint.className="emerd-tint-overlay";
+  m.getContainer().appendChild(tint);
   return m;
 }
 export function validMyanmarCoords(lat,lng){
@@ -66,7 +73,51 @@ export function moveFormPin(side,lat,lng){
 // data), fixed centre pin — drag the map under it — bottom card with
 // nearest township + confirm. Used for pickup and dropoff; confirm
 // feeds moveFormPin so distance/fee/route/warnings sync as a drag.
-var pickerMap=null,pickerSide=null,pickerName="";
+var pickerMap=null,pickerSide=null,pickerName="",pickerBusLayer=null;
+function busStopIcon(){
+  return L.divIcon({html:'<div class="bus-stop-marker" aria-label="YBS မှတ်တိုင်">🚌</div>',className:"bus-stop-icon",iconSize:[26,26],iconAnchor:[13,13]});
+}
+// YBS stops (2026-12-23, Htoo): bundled stop data is shown only once
+// the picker is zoomed in far enough for street names/stops to be
+// readable. Load the three nearest township files (covers borders),
+// keep only stops in the padded viewport, nearest-first, capped so a
+// dense downtown view never floods the phone with markers.
+function refreshPickerBusStops(map){
+  if(!map||pickerMap!==map)return;
+  if(map.getZoom()<15){
+    if(pickerBusLayer)pickerBusLayer.clearLayers();
+    return;
+  }
+  var c=map.getCenter();
+  var nearest=TS_DATA.slice().sort(function(a,b){
+    var da=(a.lat-c.lat)*(a.lat-c.lat)+(a.lng-c.lng)*(a.lng-c.lng);
+    var db=(b.lat-c.lat)*(b.lat-c.lat)+(b.lng-c.lng)*(b.lng-c.lng);
+    return da-db;
+  }).slice(0,3);
+  Promise.all(nearest.map(function(t){return loadTownshipData(t.name);})).then(function(datasets){
+    if(!map||pickerMap!==map||map.getZoom()<15)return;
+    var bounds=map.getBounds().pad(0.1), seen={}, stops=[];
+    datasets.forEach(function(d){
+      ((d&&d.b)||[]).forEach(function(s){
+        var lat=Number(s[1]),lng=Number(s[2]);
+        if(!validMyanmarCoords(lat,lng)||!bounds.contains([lat,lng]))return;
+        var key=String(s[0]||"")+"|"+lat.toFixed(5)+"|"+lng.toFixed(5);
+        if(seen[key])return;
+        seen[key]=1;
+        stops.push({name:s[0]||"YBS မှတ်တိုင်",lat:lat,lng:lng,
+          dist:(lat-c.lat)*(lat-c.lat)+(lng-c.lng)*(lng-c.lng)});
+      });
+    });
+    stops.sort(function(a,b){return a.dist-b.dist;});
+    if(!pickerBusLayer)pickerBusLayer=L.layerGroup().addTo(map);
+    pickerBusLayer.clearLayers();
+    stops.slice(0,80).forEach(function(s){
+      L.marker([s.lat,s.lng],{icon:busStopIcon(),title:s.name,keyboard:false})
+        .bindPopup('<b>🚌 '+escapeHtml(s.name)+'</b><br>YBS မှတ်တိုင်')
+        .addTo(pickerBusLayer);
+    });
+  });
+}
 export function openMapPicker(side){
   closeMapPicker();
   pickerSide=side; pickerName=side==="pickup"?(form.puStreet||""):(form.doStreet||"");
@@ -89,8 +140,13 @@ export function openMapPicker(side){
     +'<button type="button" class="btn btn-green" id="pickerConfirm">✅ ဒီနေရာ အတည်ပြုမယ်</button>'
     +'</div>';
   document.body.appendChild(ov);
-  pickerMap=makeMap("pickerMapBox").setView([lat,lng],15);
+  // Zoom 16 on open: OSM street-name labels sit on the roads and stay
+  // legible under the medium teal tint; search/GPS go to 17/16.
+  pickerMap=makeMap("pickerMapBox").setView([lat,lng],16);
   addTiles(pickerMap);
+  pickerBusLayer=L.layerGroup().addTo(pickerMap);
+  pickerMap.on("moveend zoomend",function(){refreshPickerBusStops(pickerMap);});
+  refreshPickerBusStops(pickerMap);
   // Other pin for context (shop when picking dropoff and vice versa).
   var other=side==="pickup"?[form.doLat,form.doLng]:[form.puLat,form.puLng];
   if(validMyanmarCoords(other[0],other[1]))
@@ -137,7 +193,7 @@ export function openMapPicker(side){
           div.onclick=function(){
             var h=hits[Number(div.dataset.i)];
             inp.value=h.name; pickerName=h.name; sug.style.display="none";
-            if(pickerMap)pickerMap.setView([h.lat,h.lng],16);
+            if(pickerMap)pickerMap.setView([h.lat,h.lng],17);
           };
         });
       });
@@ -146,6 +202,7 @@ export function openMapPicker(side){
 }
 export function closeMapPicker(){
   if(pickerMap){try{pickerMap.remove();}catch(e){}pickerMap=null;}
+  pickerBusLayer=null;
   var ov=document.getElementById("mapPicker");
   if(ov)ov.remove();
   pickerSide=null;
