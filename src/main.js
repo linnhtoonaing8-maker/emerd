@@ -23,6 +23,7 @@ import { doMarker, initMap, moveFormPin, openMapPicker, initPublicTrackMap, init
 import { initPush, resetPushBanner, removePushSubscription } from './push.js';
 import { captchaSlotHtml, initCaptchaWidgets, requireCaptchaWait, captchaOpts, CAPTCHA_MISSING_MSG } from './captcha.js';
 import { loadTownshipData, searchAddress, ADDR_ICONS, ADDR_CAT_LABEL } from './address.js';
+import { manageRouteRecording, rRouteModal, routeIndicatorHtml } from './route.js';
 import { mfaGate, setMfaGate, setMfaGateErr, clearMfaState, mfaNeedsCode, mfaVerifyGateCode, mfaLoadFactors, mfaStartEnroll, mfaConfirmEnroll, mfaCancelEnroll, mfaUnenroll, openMfaModal, closeMfaModal, rMfaGate, rMfaModal } from './mfa.js';
 
 // PWA (Push Step 1): register the service worker (push + install prompt).
@@ -553,7 +554,7 @@ export function render(){
   else if(u.role==="biker")html=rBiker(u);
   else if(u.role==="admin")html=rAdmin(u);
   if(!u&&publicTrackId()&&publicTrackData===null&&!publicTrackFetching){setPublicTrackFetching(true);fetchPublicTrack();}
-  app.innerHTML=(showTerms?rTermsModal():"")+(showRateCard?rRateCardModal():"")+rConfirmModal()+(u&&!mfaGate?rNotifPanel(u.role):"")+html+(mfaGate?"":rModals()+rMfaModal());
+  app.innerHTML=rRouteModal()+routeIndicatorHtml()+(showTerms?rTermsModal():"")+(showRateCard?rRateCardModal():"")+rConfirmModal()+(u&&!mfaGate?rNotifPanel(u.role):"")+html+(mfaGate?"":rModals()+rMfaModal());
   try{
     Object.keys(__snap).forEach(function(id){
       var el=document.getElementById(id);
@@ -576,6 +577,7 @@ export function render(){
   if(u&&u.role==="admin"&&adminTab==="livemap")initAdminLiveMap();
   if(u&&!mfaGate&&((u.role==="admin"&&adminTab==="pixel")||(u.role==="shop"&&shopTab==="pixel")||(u.role==="biker"&&bikerTab==="pixel")))initPixelMap({role:u.role,user:u}); else stopPixelMap();
   manageLivePush();
+  manageRouteRecording(u&&u.role==="biker"&&!mfaGate?activeBikerOrders():[], render);
 }
 
 
@@ -596,7 +598,8 @@ export function rTermsModal(){
     '<p style="margin-bottom:8px"><b>၁၀။ အစုလိုက် (Bulk)</b><br>၅ ခု / ၁၀ ခု။ ဒီနေ့ ကောက်၊ မနက်ဖြန် သို့မဟုတ် တဘက်ခါ ရောက်။ Same-day မပါဘူး။ ပို့ခ မြို့နယ်အလိုက် ဈေးအသေ (ပို့ခဇယား ကြည့်ပါ)။ Biker က ပစ္စည်းဖိုး အကုန် ကြိုရှင်းမယ်။ ဆိုင်မှာ လိပ်စာ အတည်ပြုနိုင်တဲ့ အိမ်/ဆိုင် ရှိရမယ်။ ဖောက်သည် လက်မခံရင် ဆိုင်က ပစ္စည်းဖိုး အပြည့် ပြန်အမ်းရမယ်။</p>'+
     '<p style="margin-bottom:8px;background:#fef2f2;padding:10px;border-radius:8px;border-left:4px solid #dc2626"><b>၁၁။ ကာကွယ်မှု (Protection) — အရေးကြီး</b><br>App ထဲက တင်တဲ့ အော်ဒါမှာ ပြဿနာ ဖြစ်ရင် EmerD က ကူညီမယ်: Biker/ဆိုင် ရဲ့ အတည်ပြုထားတဲ့ အချက်အလက် (နာမည်၊ ဖုန်း) ပေးမယ်၊ Admin က ကြားဝင် ညှိနှိုင်းပေးမယ်၊ မှားတဲ့ Biker/ဆိုင် ကို ရပ်ဆိုင်းမယ် / အကောင့် ပိတ်မယ်၊ ဓာတ်ပုံ + PIN သက်သေနဲ့ ဘယ်သူ မှားလဲ ဆုံးဖြတ်မယ်။<br><br><b>ငွေ အပြည့် ပြန်လျော်ပေးတာ မဟုတ်ဘူး</b> — ကူညီမှု၊ သတင်းအချက်အလက်၊ ကြားဝင်ဖြေရှင်းမှုနှင့် အရေးယူမှုသာ ဖြစ်တယ်။ App အပြင်မှာ တိုက်ရိုက် ချိတ်ပြီး ပြဿနာ ဖြစ်ရင် EmerD က ဘာမှ ကူညီပေးလို့ မရဘူး။</p>'+
     '<p style="margin-bottom:8px"><b>၁၂။ တားမြစ်ချက်များ</b><br>အချက်အလက် အတု တင်ခြင်း၊ သူများ အကောင့် သုံးခြင်း၊ ခြိမ်းခြောက်ခြင်း၊ လိမ်လည်ခြင်း မလုပ်ရဘူး။ Platform က ရတဲ့ ဆိုင်/ဖောက်သည် အချက်အလက်ကို App အပြင်မှာ အမြဲ ချိတ်ဆက်ဖို့ သုံးရင် အဲဒီအော်ဒါတွေ EmerD ကာကွယ်မှု မရဘူး (အချက် ၁၁ ကြည့်ပါ)။</p>'+
-    '<p style="margin-bottom:8px"><b>၁၃။ သဘောတူခြင်း</b><br>အကောင့်ဖွင့်ခြင်း / App သုံးခြင်း = ဒီစည်းမျဉ်းတွေ ဖတ်ပြီး သဘောတူပြီးသား လို့ သတ်မှတ်တယ်။ EmerD က စည်းမျဉ်းကို လိုအပ်ရင် ပြင်နိုင်တယ် — ပြင်ရင် အကြောင်းကြားမယ်။</p>'+
+    '<p style="margin-bottom:8px"><b>၁၃။ လမ်းကြောင်း မှတ်တမ်း (Biker)</b><br>Biker က ခွင့်ပြုထားပါက အော်ဒါပို့နေတဲ့အချိန်မှာပဲ လမ်းကြောင်းတည်နေရာကို ၁၀ စက္ကန့်တစ်ခါ မှတ်ပါတယ် — မြေပုံ တိကျဖို့အတွက်ပါ။ နာမည်/ဖုန်း မပါပါ။ အော်ဒါပြီးရင် အလိုအလျောက် ရပ်ပါတယ်။ ခွင့်မပြုလည်း အော်ဒါ ပို့လို့ ရပါတယ်။</p>'+
+    '<p style="margin-bottom:8px"><b>၁၄။ သဘောတူခြင်း</b><br>အကောင့်ဖွင့်ခြင်း / App သုံးခြင်း = ဒီစည်းမျဉ်းတွေ ဖတ်ပြီး သဘောတူပြီးသား လို့ သတ်မှတ်တယ်။ EmerD က စည်းမျဉ်းကို လိုအပ်ရင် ပြင်နိုင်တယ် — ပြင်ရင် အကြောင်းကြားမယ်။</p>'+
     '</div>'+
     '<button class="btn btn-blue" id="closeTerms" style="margin-top:14px">ပိတ်ရန်</button>'+
     '</div></div>';
