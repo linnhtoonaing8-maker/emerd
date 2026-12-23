@@ -7,7 +7,8 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { calcRoadKm, nearestTownship } from './pricing.js';
-import { sl } from './utils.js';
+import { sl, escapeHtml } from './utils.js';
+import { loadTownshipData, searchAddress, ADDR_ICONS, ADDR_CAT_LABEL } from './address.js';
 import { cur, orders, counterpartCache } from './db.js';
 import { form, formAutoGpsDone, formGpsNote, setFormAutoGpsDone, setFormGpsNote } from './shop.js';
 import { liveAgeText, liveLoc, pinMode, setLiveLoc } from './biker.js';
@@ -32,7 +33,18 @@ function bikerIcon(o){
   return circleIcon(vehicleEmoji(v),(o&&o.bikerName)?o.bikerName:"Biker","#f97316");
 }
 function addTiles(map){
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,className:"emerd-tiles",attribution:"© OpenStreetMap contributors"}).addTo(map);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,className:"emerd-tiles",attribution:"EmerD Map · © OpenStreetMap contributors"}).addTo(map);
+}
+// Attribution (2026-12-23, Htoo): no "Leaflet" prefix, own brand first,
+// OSM credit kept (ODbL requires it).
+function makeMap(id){
+  var m=L.map(id,{attributionControl:false});
+  L.control.attribution({prefix:false}).addTo(m);
+  return m;
+}
+export function validMyanmarCoords(lat,lng){
+  lat=Number(lat);lng=Number(lng);
+  return isFinite(lat)&&isFinite(lng)&&lat>5&&lat<30&&lng>92&&lng<102;
 }
 function addRoute(map,pts){
   L.polyline(pts,{color:"#ffffff",weight:9,opacity:.95}).addTo(map);
@@ -46,6 +58,97 @@ export function moveFormPin(side,lat,lng){
   m.setLatLng([lat,lng]);
   if(mapInst)mapInst.panTo([lat,lng]);
   m.fire("dragend");
+}
+
+
+// Full-screen map picker (2026-12-23, Htoo chose Grab-style option 2):
+// search box on top (street/landmark/YBS autocomplete, same bundled
+// data), fixed centre pin — drag the map under it — bottom card with
+// nearest township + confirm. Used for pickup and dropoff; confirm
+// feeds moveFormPin so distance/fee/route/warnings sync as a drag.
+var pickerMap=null,pickerSide=null,pickerName="";
+export function openMapPicker(side){
+  closeMapPicker();
+  pickerSide=side; pickerName=side==="pickup"?(form.puStreet||""):(form.doStreet||"");
+  var tsName=side==="pickup"?form.pickupTownship:form.dropoffTownship;
+  var lat=side==="pickup"?form.puLat:form.doLat, lng=side==="pickup"?form.puLng:form.doLng;
+  if(!validMyanmarCoords(lat,lng)){lat=16.81;lng=96.16;}
+  var ov=document.createElement("div");
+  ov.id="mapPicker"; ov.className="map-picker";
+  ov.innerHTML=
+    '<div id="pickerMapBox"></div>'
+    +'<div class="picker-centre-pin">'+(side==="pickup"?"🏪":"📍")+'</div>'
+    +'<div class="picker-top">'
+    +'<button type="button" class="picker-back" id="pickerBack">←</button>'
+    +'<div class="addr-wrap" style="flex:1"><input id="pickerSearch" type="text" autocomplete="off" placeholder="🔍 လမ်း / ဈေး / ဆေးရုံ / YBS မှတ်တိုင် ရှာရန်" value="'+escapeHtml(pickerName)+'"><div class="addr-sug" id="pickerSug"></div></div>'
+    +'</div>'
+    +'<button type="button" class="picker-gps" id="pickerGps">📍 ကျွန်ုပ်နေရာ</button>'
+    +'<div class="picker-bottom">'
+    +'<div class="picker-title" id="pickerTitle"></div>'
+    +'<div class="picker-sub">Pin ကို နေရာမှန်ရောက်အောင် မြေပုံကို ဆွဲရွှေ့ပါ</div>'
+    +'<button type="button" class="btn btn-green" id="pickerConfirm">✅ ဒီနေရာ အတည်ပြုမယ်</button>'
+    +'</div>';
+  document.body.appendChild(ov);
+  pickerMap=makeMap("pickerMapBox").setView([lat,lng],15);
+  addTiles(pickerMap);
+  // Other pin for context (shop when picking dropoff and vice versa).
+  var other=side==="pickup"?[form.doLat,form.doLng]:[form.puLat,form.puLng];
+  if(validMyanmarCoords(other[0],other[1]))
+    L.marker(other,{icon:side==="pickup"?custIcon():shopIcon()}).addTo(pickerMap);
+  function syncTitle(){
+    var c=pickerMap.getCenter(), near=nearestTownship(c.lat,c.lng);
+    var t=document.getElementById("pickerTitle");
+    if(t)t.textContent=(pickerName?pickerName+" · ":"")+near.name+"မြို့နယ်";
+  }
+  pickerMap.on("move",syncTitle); syncTitle();
+  setTimeout(function(){if(pickerMap)pickerMap.invalidateSize();},150);
+  document.getElementById("pickerBack").onclick=closeMapPicker;
+  document.getElementById("pickerConfirm").onclick=function(){
+    var c=pickerMap.getCenter(), sd=pickerSide, nm=pickerName;
+    closeMapPicker();
+    if(nm){
+      if(sd==="pickup")form.puStreet=nm; else form.doStreet=nm;
+      var st=document.getElementById(sd==="pickup"?"fpus":"fdos");
+      if(st)st.value=nm;
+    }
+    moveFormPin(sd,c.lat,c.lng);
+  };
+  document.getElementById("pickerGps").onclick=function(){
+    if(!navigator.geolocation)return;
+    navigator.geolocation.getCurrentPosition(function(pos){
+      if(pickerMap&&validMyanmarCoords(pos.coords.latitude,pos.coords.longitude))
+        pickerMap.setView([pos.coords.latitude,pos.coords.longitude],16);
+    },function(){},{timeout:8000});
+  };
+  var inp=document.getElementById("pickerSearch"), sug=document.getElementById("pickerSug"), timer=null;
+  inp.addEventListener("input",function(){
+    pickerName=inp.value.trim();
+    clearTimeout(timer);
+    timer=setTimeout(function(){
+      loadTownshipData(tsName).then(function(d){
+        if(!document.getElementById("pickerSug"))return;
+        var hits=searchAddress(d,inp.value,8);
+        if(!hits.length){sug.style.display="none";sug.innerHTML="";return;}
+        sug.innerHTML=hits.map(function(h,i){
+          return '<div data-i="'+i+'">'+ADDR_ICONS[h.cat]+' '+escapeHtml(h.name)+(h.en&&h.en!==h.name?' <span class="cat">'+escapeHtml(h.en)+'</span>':'')+' <span class="cat">· '+ADDR_CAT_LABEL[h.cat]+'</span></div>';
+        }).join("");
+        sug.style.display="block";
+        Array.prototype.forEach.call(sug.children,function(div){
+          div.onclick=function(){
+            var h=hits[Number(div.dataset.i)];
+            inp.value=h.name; pickerName=h.name; sug.style.display="none";
+            if(pickerMap)pickerMap.setView([h.lat,h.lng],16);
+          };
+        });
+      });
+    },180);
+  });
+}
+export function closeMapPicker(){
+  if(pickerMap){try{pickerMap.remove();}catch(e){}pickerMap=null;}
+  var ov=document.getElementById("mapPicker");
+  if(ov)ov.remove();
+  pickerSide=null;
 }
 
 export var mapInst=null,puMarker=null,doMarker=null,routeLine=null;
@@ -77,7 +180,7 @@ export function initPublicTrackMap(){
   if(o.do_lat!=null)pts.push([Number(o.do_lat),Number(o.do_lng)]);
   if(o.biker_lat!=null)pts.push([Number(o.biker_lat),Number(o.biker_lng)]);
   if(pts.length===0){ box.innerHTML='<p style="padding:20px;text-align:center;color:#6b7280">မြေပုံ မရသေးပါ</p>'; return; }
-  pubTrackMapInst=L.map("pubTrackMapBox");
+  pubTrackMapInst=makeMap("pubTrackMapBox");
   if(pts.length>1)pubTrackMapInst.fitBounds(L.latLngBounds(pts),{padding:[30,30]});
   else pubTrackMapInst.setView(pts[0],13);
   addTiles(pubTrackMapInst);
@@ -103,7 +206,7 @@ export function initMap(){
   var box=document.getElementById("mapBox");
   if(!box)return;
   if(mapInst){try{mapInst.remove();}catch(e){}mapInst=null;}
-  mapInst=L.map("mapBox").setView([form.doLat,form.doLng],13);
+  mapInst=makeMap("mapBox").setView([form.doLat,form.doLng],13);
   addTiles(mapInst);
 
   var puIcon=shopIcon();
@@ -165,16 +268,21 @@ export function initMap(){
     setFormAutoGpsDone(true);
     try{
       var su=cur();
-      if(navigator.geolocation&&su&&su.lat&&su.lng){
+      if(navigator.geolocation&&su&&validMyanmarCoords(su.lat,su.lng)){
         navigator.geolocation.getCurrentPosition(function(pos){
           var lat=pos.coords.latitude,lng=pos.coords.longitude;
-          if(calcRoadKm(lat,lng,su.lat,su.lng)<=1.5){
+          // Guard (2026-12-23): bad GPS / stale shop coords produced a
+          // nonsense "660 km away" note. Only trust sane Myanmar coords,
+          // decent accuracy, and a plausible distance; otherwise stay silent.
+          if(!validMyanmarCoords(lat,lng)||(pos.coords.accuracy&&pos.coords.accuracy>5000))return;
+          var distKm=calcRoadKm(lat,lng,su.lat,su.lng);
+          if(distKm<=1.5){
             form.puLat=lat;form.puLng=lng;
             if(puMarker)puMarker.setLatLng([lat,lng]);
             if(mapInst)mapInst.setView([lat,lng],14);
             syncFromPins("pickup");
-          }else{
-            setFormGpsNote("📍 သင် အခု ဆိုင်နဲ့ "+calcRoadKm(lat,lng,su.lat,su.lng)+" km ကွာနေတယ် — Pickup pin ကို ဆိုင်နေရာအတိုင်း ထားထားပါတယ်။");
+          }else if(distKm<=100){
+            setFormGpsNote("📍 သင် အခု ဆိုင်နဲ့ "+distKm+" km ကွာနေတယ် — Pickup pin ကို ဆိုင်နေရာအတိုင်း ထားထားပါတယ်။");
             var gn=document.getElementById("gpsNote");
             if(gn)gn.textContent=formGpsNote;
           }
@@ -200,7 +308,7 @@ export function initTrackMap(){
   var center=[16.81,96.16];
   if(o.bikerLat!=null)center=[o.bikerLat,o.bikerLng];
   else if(o.puLat!=null)center=[o.puLat,o.puLng];
-  trackMapInst=L.map("trackMapBox");
+  trackMapInst=makeMap("trackMapBox");
   var tPts=[];
   if(o.puLat!=null)tPts.push([o.puLat,o.puLng]);
   if(o.doLat!=null)tPts.push([o.doLat,o.doLng]);
@@ -250,7 +358,7 @@ export function initRouteMap(){
   var center=[16.81,96.16];
   if(myPos)center=[myPos.lat,myPos.lng];
   else if(o.puLat!=null)center=[o.puLat,o.puLng];
-  routeMapInst=L.map("routeMapBox");
+  routeMapInst=makeMap("routeMapBox");
   var rPts=[];
   if(myPos)rPts.push([myPos.lat,myPos.lng]);
   if(o.puLat!=null)rPts.push([o.puLat,o.puLng]);
