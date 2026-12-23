@@ -73,50 +73,76 @@ export function moveFormPin(side,lat,lng){
 // data), fixed centre pin — drag the map under it — bottom card with
 // nearest township + confirm. Used for pickup and dropoff; confirm
 // feeds moveFormPin so distance/fee/route/warnings sync as a drag.
-var pickerMap=null,pickerSide=null,pickerName="",pickerBusLayer=null;
+var pickerMap=null,pickerSide=null,pickerName="";
+// POI + YBS markers (2026-12-23, Htoo approved legend mockup):
+// circular emoji markers, white border, category colour —
+// 🚌 bus blue, 🛒 market orange, 🏥 hospital red, 🎓 school purple,
+// 🛕 pagoda brown, 🏦 bank, 🏨 hotel. Bundled OSM landmark data;
+// bus from zoom 15, POI from zoom 16, viewport-only, nearest-first,
+// capped so dense downtown never floods the phone. Tap = name+type.
+var POI_STYLE={
+  market:{icon:"🛒",bg:"#f59e0b"},
+  hospital:{icon:"🏥",bg:"#dc2626"},
+  school:{icon:"🎓",bg:"#7c3aed"},
+  pagoda:{icon:"🛕",bg:"#b45309"},
+  bank:{icon:"🏦",bg:"#0369a1"},
+  hotel:{icon:"🏨",bg:"#db2777"}
+};
+function poiIcon(cat){
+  var st=POI_STYLE[cat]||{icon:"📍",bg:"#6b7280"};
+  return L.divIcon({html:'<div class="poi-marker" style="background:'+st.bg+'" aria-label="'+escapeHtml(ADDR_CAT_LABEL[cat]||cat)+'">'+st.icon+'</div>',className:"poi-icon",iconSize:[28,28],iconAnchor:[14,14]});
+}
 function busStopIcon(){
   return L.divIcon({html:'<div class="bus-stop-marker" aria-label="YBS မှတ်တိုင်">🚌</div>',className:"bus-stop-icon",iconSize:[26,26],iconAnchor:[13,13]});
 }
-// YBS stops (2026-12-23, Htoo): bundled stop data is shown only once
-// the picker is zoomed in far enough for street names/stops to be
-// readable. Load the three nearest township files (covers borders),
-// keep only stops in the padded viewport, nearest-first, capped so a
-// dense downtown view never floods the phone with markers.
-function refreshPickerBusStops(map){
-  if(!map||pickerMap!==map)return;
-  if(map.getZoom()<15){
-    if(pickerBusLayer)pickerBusLayer.clearLayers();
-    return;
-  }
-  var c=map.getCenter();
-  var nearest=TS_DATA.slice().sort(function(a,b){
-    var da=(a.lat-c.lat)*(a.lat-c.lat)+(a.lng-c.lng)*(a.lng-c.lng);
-    var db=(b.lat-c.lat)*(b.lat-c.lat)+(b.lng-c.lng)*(b.lng-c.lng);
-    return da-db;
-  }).slice(0,3);
-  Promise.all(nearest.map(function(t){return loadTownshipData(t.name);})).then(function(datasets){
-    if(!map||pickerMap!==map||map.getZoom()<15)return;
-    var bounds=map.getBounds().pad(0.1), seen={}, stops=[];
-    datasets.forEach(function(d){
-      ((d&&d.b)||[]).forEach(function(s){
-        var lat=Number(s[1]),lng=Number(s[2]);
-        if(!validMyanmarCoords(lat,lng)||!bounds.contains([lat,lng]))return;
-        var key=String(s[0]||"")+"|"+lat.toFixed(5)+"|"+lng.toFixed(5);
-        if(seen[key])return;
-        seen[key]=1;
-        stops.push({name:s[0]||"YBS မှတ်တိုင်",lat:lat,lng:lng,
-          dist:(lat-c.lat)*(lat-c.lat)+(lng-c.lng)*(lng-c.lng)});
+function attachPoiBusLayer(map){
+  var layer=L.layerGroup().addTo(map), seq=0;
+  function refresh(){
+    var my=++seq, zoom=map.getZoom();
+    if(zoom<15){layer.clearLayers();return;}
+    var c=map.getCenter();
+    var nearest=TS_DATA.slice().sort(function(a,b){
+      var da=(a.lat-c.lat)*(a.lat-c.lat)+(a.lng-c.lng)*(a.lng-c.lng);
+      var db=(b.lat-c.lat)*(b.lat-c.lat)+(b.lng-c.lng)*(b.lng-c.lng);
+      return da-db;
+    }).slice(0,3);
+    Promise.all(nearest.map(function(t){return loadTownshipData(t.name);})).then(function(datasets){
+      if(my!==seq||map.getZoom()<15)return;
+      var bounds=map.getBounds().pad(0.1), seen={}, stops=[], pois=[];
+      datasets.forEach(function(d){
+        ((d&&d.b)||[]).forEach(function(s){
+          var lat=Number(s[1]),lng=Number(s[2]);
+          if(!validMyanmarCoords(lat,lng)||!bounds.contains([lat,lng]))return;
+          var key="b|"+String(s[0]||"")+"|"+lat.toFixed(5)+"|"+lng.toFixed(5);
+          if(seen[key])return; seen[key]=1;
+          stops.push({name:s[0]||"YBS မှတ်တိုင်",lat:lat,lng:lng,dist:(lat-c.lat)*(lat-c.lat)+(lng-c.lng)*(lng-c.lng)});
+        });
+        if(zoom>=16)((d&&d.p)||[]).forEach(function(s){
+          var lat=Number(s[1]),lng=Number(s[2]),cat=s[3];
+          if(!POI_STYLE[cat]||!validMyanmarCoords(lat,lng)||!bounds.contains([lat,lng]))return;
+          var key="p|"+cat+"|"+String(s[0]||"")+"|"+lat.toFixed(5)+"|"+lng.toFixed(5);
+          if(seen[key])return; seen[key]=1;
+          pois.push({name:s[0]||"",cat:cat,lat:lat,lng:lng,dist:(lat-c.lat)*(lat-c.lat)+(lng-c.lng)*(lng-c.lng)});
+        });
+      });
+      stops.sort(function(a,b){return a.dist-b.dist;});
+      pois.sort(function(a,b){return a.dist-b.dist;});
+      layer.clearLayers();
+      pois.slice(0,60).forEach(function(s){
+        L.marker([s.lat,s.lng],{icon:poiIcon(s.cat),title:s.name,keyboard:false})
+          .bindPopup('<b>'+POI_STYLE[s.cat].icon+' '+escapeHtml(s.name)+'</b><br>'+escapeHtml(ADDR_CAT_LABEL[s.cat]||s.cat))
+          .addTo(layer);
+      });
+      stops.slice(0,80).forEach(function(s){
+        L.marker([s.lat,s.lng],{icon:busStopIcon(),title:s.name,keyboard:false})
+          .bindPopup('<b>🚌 '+escapeHtml(s.name)+'</b><br>YBS မှတ်တိုင်')
+          .addTo(layer);
       });
     });
-    stops.sort(function(a,b){return a.dist-b.dist;});
-    if(!pickerBusLayer)pickerBusLayer=L.layerGroup().addTo(map);
-    pickerBusLayer.clearLayers();
-    stops.slice(0,80).forEach(function(s){
-      L.marker([s.lat,s.lng],{icon:busStopIcon(),title:s.name,keyboard:false})
-        .bindPopup('<b>🚌 '+escapeHtml(s.name)+'</b><br>YBS မှတ်တိုင်')
-        .addTo(pickerBusLayer);
-    });
-  });
+  }
+  map.on("moveend zoomend",refresh);
+  refresh();
+  return layer;
 }
 export function openMapPicker(side){
   closeMapPicker();
@@ -144,9 +170,7 @@ export function openMapPicker(side){
   // legible under the medium teal tint; search/GPS go to 17/16.
   pickerMap=makeMap("pickerMapBox").setView([lat,lng],16);
   addTiles(pickerMap);
-  pickerBusLayer=L.layerGroup().addTo(pickerMap);
-  pickerMap.on("moveend zoomend",function(){refreshPickerBusStops(pickerMap);});
-  refreshPickerBusStops(pickerMap);
+  attachPoiBusLayer(pickerMap);
   // Other pin for context (shop when picking dropoff and vice versa).
   var other=side==="pickup"?[form.doLat,form.doLng]:[form.puLat,form.puLng];
   if(validMyanmarCoords(other[0],other[1]))
@@ -202,7 +226,6 @@ export function openMapPicker(side){
 }
 export function closeMapPicker(){
   if(pickerMap){try{pickerMap.remove();}catch(e){}pickerMap=null;}
-  pickerBusLayer=null;
   var ov=document.getElementById("mapPicker");
   if(ov)ov.remove();
   pickerSide=null;
@@ -265,6 +288,7 @@ export function initMap(){
   if(mapInst){try{mapInst.remove();}catch(e){}mapInst=null;}
   mapInst=makeMap("mapBox").setView([form.doLat,form.doLng],13);
   addTiles(mapInst);
+  attachPoiBusLayer(mapInst);
 
   var puIcon=shopIcon();
   var doIcon=custIcon();
@@ -423,6 +447,7 @@ export function initRouteMap(){
   if(rPts.length>1)routeMapInst.fitBounds(L.latLngBounds(rPts),{padding:[30,30]});
   else routeMapInst.setView(center,13);
   addTiles(routeMapInst);
+  attachPoiBusLayer(routeMapInst);
   var puIcon=shopIcon();
   var doIcon=custIcon();
   var meIcon=circleIcon(vehicleEmoji((cur()||{}).vehicle),"သင်","#f97316");
