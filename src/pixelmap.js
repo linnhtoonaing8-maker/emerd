@@ -133,10 +133,27 @@ function statusPill(o){
   return '<span style="background:'+c+';color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;white-space:nowrap">'+escapeHtml(sl(o.status))+'</span>';
 }
 
+// Amount shown per viewer role (Htoo 2026-12-23): shop sees item
+// price only, biker sees delivery fee only, admin sees both split.
+function amountHtml(o){
+  if(pixelView.role==='shop')
+    return '<div style="font-size:13px;font-weight:700">ပစ္စည်း '+n(o.itemPrice||0)+' Ks</div>';
+  if(pixelView.role==='admin')
+    return '<div style="font-size:12px;font-weight:700;white-space:nowrap">ပစ္စည်း '+n(o.itemPrice||0)+' Ks</div>'
+         + '<div style="font-size:12px;font-weight:700;white-space:nowrap">ပို့ခ '+n(o.deliveryFee||0)+' Ks</div>';
+  return '<div style="font-size:13px;font-weight:700">ပို့ခ '+n(o.deliveryFee||0)+' Ks</div>';
+}
+function deliveredPopupText(o){
+  if(pixelView.role==='shop') return '✅ ပစ္စည်း +'+n(o.itemPrice||0)+' Ks';
+  if(pixelView.role==='admin') return '✅ ပစ္စည်း '+n(o.itemPrice||0)+' + ပို့ခ '+n(o.deliveryFee||0)+' Ks';
+  return '✅ ပို့ခ +'+n(o.deliveryFee||0)+' Ks';
+}
+
 function statsHtml(){
   var today = todayOrders();
   var delivered = today.filter(function(o){return o.status==='delivered';});
   var feeSum = delivered.reduce(function(s2,o){return s2+(o.deliveryFee||0);},0);
+  var itemSum = delivered.reduce(function(s2,o){return s2+(o.itemPrice||0);},0);
   var active = ownOrders().filter(function(o){
     return ['accepted','arrived_shop','picked_up'].indexOf(o.status)>=0;
   }).length;
@@ -148,10 +165,13 @@ function statsHtml(){
          + statCard(n(feeSum)+' Ks','ဒီနေ့ ရတဲ့ပို့ခ','#9333ea');
   }
   var actAll = activeOrders().length;
+  var moneyCard = pixelView.role==='admin'
+    ? statCard('<span style="font-size:15px">ပစ္စည်း '+n(itemSum)+'<br>ပို့ခ '+n(feeSum)+' Ks</span>','ပို့ပြီး ငွေ (ခွဲပြ)','#9333ea')
+    : statCard(n(itemSum)+' Ks','ပစ္စည်းဖိုး စုစုပေါင်း','#9333ea');
   return statCard(today.length,'ဒီနေ့ အော်ဒါ','#2563eb')
        + statCard(actAll,'ပို့နေဆဲ','#f59e0b')
        + statCard(delivered.length,'ပို့ပြီး','#16a34a')
-       + statCard(n(feeSum)+' Ks','ပို့ခ စုစုပေါင်း','#9333ea');
+       + moneyCard;
 }
 export function pixelMapHtml(view){
   setPixelView(view);
@@ -177,7 +197,7 @@ function orderRowHtml(o){
   return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #f3f4f6">'
     + '<div style="font-size:13px;min-width:0"><b>'+escapeHtml(shop||'ဆိုင်')+'</b> ('+escapeHtml(o.pickupTownship)+') → '+escapeHtml(o.dropoffTownship)
     + (biker?'<br><span style="color:#6b7280">'+veh+' '+escapeHtml(biker)+'</span>':'')
-    + '</div><div style="text-align:right"><div style="font-size:13px;font-weight:700">'+n(o.deliveryFee)+' Ks</div>'+statusPill(o)+'</div></div>';
+    + '</div><div style="text-align:right">'+amountHtml(o)+statusPill(o)+'</div></div>';
 }
 function orderListHtml(){
   if(pixelView.role==='biker'){
@@ -496,13 +516,14 @@ function draw(t){
     var cyc = ((t/5000) + (hashCode(o.id)%100)/100) % 1;
     var alpha = cyc<0.15 ? cyc/0.15 : (cyc>0.75 ? (1-cyc)/0.25 : 1);
     ctx.save(); ctx.globalAlpha = Math.max(0,alpha);
-    var txt = o.status==='delivered' ? '✅ +'+n(o.deliveryFee)+' Ks'
+    var txt = o.status==='delivered' ? deliveredPopupText(o)
             : (o.status==='returned' ? '↩ ပြန်လာ' : '✖ ပယ်ဖျက်');
     ctx.font = '800 '+Math.max(10,Math.round(cw*0.34))+'px sans-serif'; ctx.textAlign='center';
     var tw2 = ctx.measureText(txt).width+12;
+    var popX = Math.max(tw2/2+2, Math.min(W-tw2/2-2, X(to.col))); // keep long admin text on-canvas
     ctx.fillStyle = o.status==='delivered' ? '#16a34a' : (o.status==='returned' ? '#dc2626' : '#6b7280');
-    roundRect(ctx,X(to.col)-tw2/2, Y(to.row)-rh*0.95-cyc*10, tw2, 17, 8); ctx.fill();
-    ctx.fillStyle='#fff'; ctx.fillText(txt, X(to.col), Y(to.row)-rh*0.95-cyc*10+12.5);
+    roundRect(ctx,popX-tw2/2, Y(to.row)-rh*0.95-cyc*10, tw2, 17, 8); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.fillText(txt, popX, Y(to.row)-rh*0.95-cyc*10+12.5);
     ctx.restore();
   });
 }
