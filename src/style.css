@@ -174,3 +174,15 @@ label{display:block;font-size:13px;font-weight:500;margin-bottom:4px;color:#3741
 .addr-sug div:active,.addr-sug div:hover{background:#ecfdf5}
 .addr-sug .cat{font-size:11px;color:#6b7280}
 .pin-warn{display:none;background:#fef3c7;color:#92400e;border-radius:10px;padding:9px 11px;font-size:13px;margin:0 0 10px}
+/* Full-screen map picker (2026-12-23, Grab-style): search top, centre
+   pin, bottom confirm card. */
+.map-picker{position:fixed;inset:0;z-index:3000;background:#e5e7eb}
+#pickerMapBox{position:absolute;inset:0;z-index:1}
+.picker-centre-pin{position:absolute;left:50%;top:50%;transform:translate(-50%,-100%);font-size:42px;z-index:1200;pointer-events:none;filter:drop-shadow(0 3px 4px rgba(0,0,0,.35))}
+.picker-top{position:absolute;top:12px;left:12px;right:12px;z-index:1300;display:flex;gap:8px;align-items:flex-start}
+.picker-top input{box-shadow:0 3px 12px rgba(0,0,0,.2);border:0}
+.picker-back{width:44px;height:44px;border-radius:12px;background:#fff;font-size:20px;font-weight:700;box-shadow:0 3px 12px rgba(0,0,0,.2);flex:none}
+.picker-gps{position:absolute;right:12px;bottom:150px;z-index:1300;background:#fff;color:#0f766e;font-weight:700;padding:10px 14px;border-radius:24px;box-shadow:0 3px 12px rgba(0,0,0,.25)}
+.picker-bottom{position:absolute;left:12px;right:12px;bottom:12px;z-index:1300;background:#fff;border-radius:16px;padding:14px;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+.picker-title{font-weight:800;font-size:16px}
+.picker-sub{color:#6b7280;font-size:13px;margin:2px 0 10px}

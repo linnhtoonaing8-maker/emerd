@@ -28,8 +28,8 @@ export function initAdminLiveMap(){
     }catch(e){adminLiveMapInst=null;adminLiveMarkers={};}
   }
   if(!adminLiveMapInst){
-    adminLiveMapInst=L.map("adminLiveMapBox");
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,className:"emerd-tiles",attribution:"© OpenStreetMap contributors"}).addTo(adminLiveMapInst);
+    adminLiveMapInst=L.map("adminLiveMapBox",{attributionControl:false});L.control.attribution({prefix:false}).addTo(adminLiveMapInst);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,className:"emerd-tiles",attribution:"EmerD Map · © OpenStreetMap contributors"}).addTo(adminLiveMapInst);
     adminLiveMapInst.setView([16.81,96.16],12);
   }
   updateAdminLiveMap(true);

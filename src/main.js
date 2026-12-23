@@ -19,7 +19,7 @@ import { bulkCollectInfo, bulkDateISO, bulkLegs, bulkResizeLegs, bulkTier, defau
 import { activeBikerOrders, canAcceptOrder, cancelRate, genPin, isSubActive, livePushPaused, manageLivePush, orderPins, pinMode, rBiker, requestNearbyBoard, saveOrderPin, setBikerAvailChip, setBikerAvailTw, subLabel, syncOrderPins, trialUntil, verifyDeliveryPin, setPinMode, setLivePushPaused } from './biker.js';
 import { adminExpandedBatch, initAdminLiveMap, rAdmin, setAdminExpandedBatch } from './admin.js';
 import { initPixelMap, stopPixelMap } from './pixelmap.js';
-import { doMarker, initMap, moveFormPin, initPublicTrackMap, initRouteMap, initTrackMap, mapInst, puMarker, publicTrackData, publicTrackFetching, publicTrackTimer, routeLine, routeMapInst, routeOrderId, trackMapInst, trackOrderId, setTrackMapInst, setTrackBikerMarker, setTrackMapFor, setTrackOrderId, setRouteMapInst, setRouteBikerMarker, setRouteMapFor, setRouteOrderId, setPublicTrackData, setPublicTrackFetching, setPublicTrackTimer } from './map.js';
+import { doMarker, initMap, moveFormPin, openMapPicker, initPublicTrackMap, initRouteMap, initTrackMap, mapInst, puMarker, publicTrackData, publicTrackFetching, publicTrackTimer, routeLine, routeMapInst, routeOrderId, trackMapInst, trackOrderId, setTrackMapInst, setTrackBikerMarker, setTrackMapFor, setTrackOrderId, setRouteMapInst, setRouteBikerMarker, setRouteMapFor, setRouteOrderId, setPublicTrackData, setPublicTrackFetching, setPublicTrackTimer } from './map.js';
 import { initPush, resetPushBanner, removePushSubscription } from './push.js';
 import { captchaSlotHtml, initCaptchaWidgets, requireCaptchaWait, captchaOpts, CAPTCHA_MISSING_MSG } from './captcha.js';
 import { loadTownshipData, searchAddress, ADDR_ICONS, ADDR_CAT_LABEL } from './address.js';
@@ -1555,8 +1555,8 @@ export function bind(){
   }
 
   var btnPu=document.getElementById("btnPinPu"),btnDo=document.getElementById("btnPinDo"),btnGps=document.getElementById("btnMyLoc");
-  if(btnPu)btnPu.onclick=function(){setPinMode("pickup");btnPu.className="pin-btn active-pu";btnDo.className="pin-btn";};
-  if(btnDo)btnDo.onclick=function(){setPinMode("dropoff");btnDo.className="pin-btn active-do";btnPu.className="pin-btn";};
+  if(btnPu)btnPu.onclick=function(){setPinMode("pickup");btnPu.className="pin-btn active-pu";btnDo.className="pin-btn";openMapPicker("pickup");};
+  if(btnDo)btnDo.onclick=function(){setPinMode("dropoff");btnDo.className="pin-btn active-do";btnPu.className="pin-btn";openMapPicker("dropoff");};
   if(btnGps)btnGps.onclick=function(){
     if(!navigator.geolocation){showMsg("GPS အသုံးပြု၍ မရပါ",true);return;}
     navigator.geolocation.getCurrentPosition(function(pos){

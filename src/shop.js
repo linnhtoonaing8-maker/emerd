@@ -181,7 +181,7 @@ export function rShop(u){
     if(msg)h+='<div class="msg'+(isErr?" msg-err":"")+'">'+escapeHtml(msg)+'</div>';
   if(shopTab==="form"){
     h+='<div class="card"><h2 style="font-weight:700;margin-bottom:8px">မြေပုံပေါ်တွင် နေရာထောက်ပါ</h2>';
-    h+='<p style="font-size:12px;color:#6b7280;margin-bottom:8px">မြေပုံပေါ် နှိပ်၍ (သို့) Pin ကို လက်ဖြင့် ဆွဲရွှေ့ပြီး အကွာအဝေး တွက်ပါ</p>';
+    h+='<p style="font-size:12px;color:#6b7280;margin-bottom:8px">🏪 / 📍 ခလုတ် နှိပ်ရင် မြေပုံအပြည့် ဖွင့်ပြီး နေရာရွေးနိုင်တယ် · မြေပုံပေါ် နှိပ်၍ Pin ဆွဲရွှေ့လို့လည်း ရတယ်</p>';
     h+='<div class="pin-mode-bar">';
     h+='<button type="button" class="pin-btn'+(pinMode==="pickup"?" active-pu":"")+'" id="btnPinPu">🏪 ဆိုင်နေရာ (Pick-up)</button>';
     h+='<button type="button" class="pin-btn'+(pinMode==="dropoff"?" active-do":"")+'" id="btnPinDo">📍 ပို့ရမည့်နေရာ (Drop-off)</button>';
