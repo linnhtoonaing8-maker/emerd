@@ -7,7 +7,7 @@
 // b:[...] bus stops}. Free-text entry always stays available.
 import { TS_DATA } from './config.js';
 
-export var ADDR_ICONS = { street:"🛣️", market:"🛒", hospital:"🏥", school:"🏫", pagoda:"🛕", bank:"🏦", hotel:"🏨", bus:"🚌" };
+export var ADDR_ICONS = { street:"🛣️", market:"🛒", hospital:"🏥", school:"🎓", pagoda:"🛕", bank:"🏦", hotel:"🏨", bus:"🚌" };
 export var ADDR_CAT_LABEL = { street:"လမ်း", market:"ဈေး", hospital:"ဆေးရုံ", school:"ကျောင်း", pagoda:"ဘုရား/ကျောင်း", bank:"ဘဏ်", hotel:"ဟိုတယ်", bus:"YBS မှတ်တိုင်" };
 
 var cache = {};
