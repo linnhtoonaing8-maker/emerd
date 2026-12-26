@@ -342,7 +342,7 @@ function bikerGroupDetail(g){
     var bFee=bg.legs.reduce(function(a,l){return a+Number(l.deliveryFee||0);},0);
     var bPre=bg.legs.reduce(function(a,l){return a+Number(l.itemPrice||0);},0);
     var bAllAccepted=bg.legs.every(function(l){return l.status==="accepted";});
-      h+='<div class="card" style="overflow:hidden;border-left:4px solid #2563eb"><div style="background:#eff6ff;padding:12px 14px;border-bottom:1px solid #dbeafe"><div style="font-size:11px;font-weight:700;color:#1d4ed8">BULK · '+bg.tier+' ခု · ပို့နေသည် '+bDone+'/'+bg.legs.length+'</div><p class="oid" style="margin-top:2px">'+bg.code+' · '+escapeHtml(bg.legs[0].shopName)+' · ရောက်မည့်ရက်: '+(bg.deadline?fmtDate(new Date(bg.deadline+"T00:00:00").getTime()):"-")+'</p></div>';
+      h+='<div class="card" style="overflow:hidden;border-left:4px solid #2563eb"><div style="background:#eff6ff;padding:12px 14px;border-bottom:1px solid #dbeafe"><div style="font-size:11px;font-weight:700;color:#1d4ed8">BULK · '+bg.legs.length+' ခု · ပို့နေသည် '+bDone+'/'+bg.legs.length+'</div><p class="oid" style="margin-top:2px">'+bg.code+' · '+escapeHtml(bg.legs[0].shopName)+' · ရောက်မည့်ရက်: '+(bg.deadline?fmtDate(new Date(bg.deadline+"T00:00:00").getTime()):"-")+'</p></div>';
     h+='<div style="padding:10px 14px;font-size:13px;line-height:1.9;border-top:1px solid #f3f4f6">';
     bg.legs.forEach(function(l){
       h+='<p>'+(l.batchLegNo||"")+'. '+escapeHtml(l.dropoffTownship)+' · '+escapeHtml(l.customerName)+' · '+n(l.deliveryFee)+' ကျပ် · <span class="badge badge-'+l.status+'">'+sl(l.status)+'</span>'+(l.customerPhone&&(l.status==="picked_up"||l.status==="delivered"||l.status==="returned")?' · <a href="tel:'+escapeHtml(l.customerPhone)+'" style="color:var(--primary);font-weight:700">'+escapeHtml(l.customerPhone)+'</a>':'')+'</p>';
@@ -415,7 +415,7 @@ function bikerGroupRow(g){
   if(g.kind==="bulk"){
     var d2=bulkDoneCount(g.legs);
     var f2=g.legs.reduce(function(a,l){return a+Number(l.deliveryFee||0);},0);
-    return '<div class="mini-row bulkPick" data-code="'+g.code+'" style="border-left:4px solid '+(bk==="done"?"#16a34a":"#2563eb")+(bk==="done"?';background:#f0fdf4':'')+'"><div><div class="t1">📦 '+g.code+' · BULK '+g.tier+' ခု</div><div class="t2">ပို့ပြီး '+d2+'/'+g.legs.length+' · ပို့ခ '+n(f2)+' ကျပ် · '+escapeHtml(g.legs.map(function(l){return l.dropoffTownship;}).join("၊ "))+'</div></div><span class="badge badge-'+bulkGroupStatus(g)+'">'+(bk==="done"?'✅ ပို့ပြီး':sl(bulkGroupStatus(g)))+'</span></div>';
+    return '<div class="mini-row bulkPick" data-code="'+g.code+'" style="border-left:4px solid '+(bk==="done"?"#16a34a":"#2563eb")+(bk==="done"?';background:#f0fdf4':'')+'"><div><div class="t1">📦 '+g.code+' · BULK '+g.legs.length+' ခု</div><div class="t2">ပို့ပြီး '+d2+'/'+g.legs.length+' · ပို့ခ '+n(f2)+' ကျပ် · '+escapeHtml(g.legs.map(function(l){return l.dropoffTownship;}).join("၊ "))+'</div></div><span class="badge badge-'+bulkGroupStatus(g)+'">'+(bk==="done"?'✅ ပို့ပြီး':sl(bulkGroupStatus(g)))+'</span></div>';
   }
   var x=g.order;
   var dc=deadlineInfo(x);
@@ -630,7 +630,7 @@ export function rBiker(u){
         var bPre=g.legs.reduce(function(a,l){return a+Number(l.itemPrice||0);},0);
         var bKg=bulkTotalKg(g),bCar=bulkCarNeeded(g);
         var bPuText=g.legs[0].pickupTownship+((g.legs[0].pickupAddress)?" · "+g.legs[0].pickupAddress:"");
-        h+='<div class="card" style="border-left:4px solid #2563eb"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div style="display:flex;align-items:center;gap:10px;min-width:0">'+shopAvatar(g.legs[0],40)+'<div style="min-width:0"><p style="font-weight:700">'+escapeHtml(g.legs[0].shopName)+'</p><p style="font-size:12px;color:#6b7280">'+g.code+' · BULK '+g.tier+' ခု</p></div></div>';
+        h+='<div class="card" style="border-left:4px solid #2563eb"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div style="display:flex;align-items:center;gap:10px;min-width:0">'+shopAvatar(g.legs[0],40)+'<div style="min-width:0"><p style="font-weight:700">'+escapeHtml(g.legs[0].shopName)+'</p><p style="font-size:12px;color:#6b7280">'+g.code+' · BULK '+g.legs.length+' ခု</p></div></div>';
         h+='<span style="background:#dbeafe;color:#1d4ed8;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap">📦 အစုလိုက်</span></div>';
         h+='<div style="margin-top:10px;line-height:1.9;font-size:14px">';
         h+='<p>'+addrPill("ယူရန်","#dcfce7","#166534")+escapeHtml(bPuText)+'</p>';
@@ -647,7 +647,7 @@ export function rBiker(u){
         h+='<p>စုစုပေါင်း အလေးချိန်: '+(Math.round(bKg*10)/10)+' kg'+(bCar?' · <b style="color:#dc2626">🚗 ကားလိုသည်</b>':'')+'</p>';
         h+='<p style="font-size:12px;color:#1d4ed8">📅 ရောက်မည့်ရက်: '+(g.deadline?fmtDate(new Date(g.deadline+"T00:00:00").getTime()):"-")+' နောက်ဆုံးထား</p>';
         h+='<p style="font-size:11px;color:#9ca3af;margin-bottom:10px">အကုန်လုံး တစ်ခါတည်း ယူရမည် — တစ်ဝက်ပဲ ယူလို့ မရပါ · PIN မပါဘူး (ဓာတ်ပုံ သက်သေနဲ့ ပို့မည်)</p>';
-        h+='<button class="btn btn-orange bBulkAccept" data-code="'+g.code+'" style="width:100%;font-size:16px;padding:14px">အကုန်လုံး ယူမည် ('+g.tier+' ခု)</button></div>';
+        h+='<button class="btn btn-orange bBulkAccept" data-code="'+g.code+'" style="width:100%;font-size:16px;padding:14px">အကုန်လုံး ယူမည် ('+g.legs.length+' ခု)</button></div>';
       }
     });
   }

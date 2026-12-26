@@ -4,7 +4,9 @@
 
 import { TS_DATA } from './config.js';
 
-export function bulkStopFee(o,d,tier){var f=bulkFee5(o,d);if(tier===10&&o.name!==d.name)f-=500;return f;}
+// Flexible bulk (2026-12-27): tier = leg count 5-15. Exactly 5 = 5-tier price;
+// 6-15 = 10-tier price (500 less per stop, same-township unchanged).
+export function bulkStopFee(o,d,tier){var f=bulkFee5(o,d);if(tier>=6&&o.name!==d.name)f-=500;return f;}
 export function bulkTsByName(n){return TS_DATA.find(function(t){return t.name===n})||TS_DATA[0];}
 export function calcRoadKm(lat1,lon1,lat2,lon2){
   var R=6371,dLat=(lat2-lat1)*Math.PI/180,dLon=(lon2-lon1)*Math.PI/180;

@@ -592,10 +592,10 @@ export function rTermsModal(){
     '<p style="margin-bottom:8px"><b>၄။ ပို့ခ</b><br><b>Same-day:</b> ၂.၅ km အထိ ၄,၀၀၀ ကျပ်၊ နောက် km တိုင်း +၅၀၀ ကျပ် (km အပြည့် မဟုတ်လည်း အပြည့် တွက်တယ်)။ ၄ kg ကျော်ရင် kg တိုင်း +၅၀၀ ကျပ်။ ပို့ခကို တင်ချိန်မှာ တွက်ပြီး <b>သော့ခတ်ထားတယ်</b> — ပို့ဆောင်နေစဉ် ဈေး လုံးဝ မပြောင်းဘူး။ <b>Bulk:</b> မြို့နယ်အလိုက် ဈေးအသေ (ပို့ခဇယား ကြည့်ပါ)။ မြို့ထဲ အပိုကြေး မရှိဘူး။</p>'+
     '<p style="margin-bottom:8px"><b>၅။ ငွေပေးချေမှု နှင့် ကြိုရှင်း</b><br>Biker က ဆိုင်မှာ ပစ္စည်းဖိုး <b>ကြိုရှင်း</b>ပေးရမယ်။ ဖောက်သည်ဆီက ပစ္စည်းဖိုး + ပို့ခ ပြန်ကောက်မယ်။ နေ့ချင်းအော်ဒါမှာ ဆိုင်၏ ကြိုရှင်း ကန့်သတ်ပမာဏ (ဆိုင်အသစ် <b>၃၀,၀၀၀ ကျပ်</b>၊ ယုံကြည်ရတဲ့ဆိုင် <b>၁၀၀,၀၀၀ ကျပ်</b>၊ Admin က တိုးပေးပါက <b>၂၀၀,၀၀၀ ကျပ်</b> အထိ) အတွင်းသာ တင်နိုင်တယ်။ အစုလိုက် (Bulk) အော်ဒါမှာ ပမာဏ ကန့်သတ်ချက် မရှိဘူး။ ငွေကို ဆိုင်နှင့် Biker တိုက်ရိုက် ပေးကြတယ် — EmerD က ငွေ ကိုင်မထားဘူး။</p>'+
     '<p style="margin-bottom:8px"><b>၆။ ပစ္စည်း စစ်ဆေးခြင်း</b><br>Biker က ကောက်တဲ့အခါ ပစ္စည်း ဖွင့်စစ်ရမယ်။ ဆိုင်က စစ်ဆေးခွင့် မပေးရင် <b>အော်ဒါကို မယူရဘူး</b>။ ဖော်ပြထားတဲ့ အလေးချိန်/အရွယ်အစား နှင့် မကိုက်ရင် အော်ဒါ ပြန်အပ်မယ် / တိုင်လို့ ရမယ်။</p>'+
-    '<p style="margin-bottom:8px"><b>၇။ Delivery PIN</b><br>Same-day အော်ဒါတိုင်း PIN ၄ လုံး ပါတယ်။ ဆိုင်က ဖောက်သည်ကို PIN ပြောပေးရမယ်။ Biker က ဖောက်သည် ပြောတဲ့ PIN ကိုက်မှ ပို့ပြီးလို့ သတ်မှတ်မယ်။ Bulk (၅/၁၀ ခု) မှာ PIN မပါဘူး — ဓာတ်ပုံ သက်သေနဲ့ အတည်ပြုမယ်။</p>'+
+    '<p style="margin-bottom:8px"><b>၇။ Delivery PIN</b><br>Same-day အော်ဒါတိုင်း PIN ၄ လုံး ပါတယ်။ ဆိုင်က ဖောက်သည်ကို PIN ပြောပေးရမယ်။ Biker က ဖောက်သည် ပြောတဲ့ PIN ကိုက်မှ ပို့ပြီးလို့ သတ်မှတ်မယ်။ Bulk (၅–၁၅ ခု) မှာ PIN မပါဘူး — ဓာတ်ပုံ သက်သေနဲ့ အတည်ပြုမယ်။</p>'+
     '<p style="margin-bottom:8px"><b>၈။ ဓာတ်ပုံ သက်သေ</b><br>ကောက်တဲ့အခါ နှင့် ပို့တဲ့အခါ ဓာတ်ပုံ ရိုက်ရမယ်။ ဓာတ်ပုံ မရှိရင် ပို့ပြီးလို့ မသတ်မှတ်ဘူး။ <b>အငြင်းပွားမှုကို ပို့ပြီး ၁၄ ရက်အတွင်း တင်ရမယ်</b> — သက်သေဓာတ်ပုံတွေကို ပို့ပြီး ၁၄ ရက် ကျော်ရင် အလိုအလျောက် ဖျက်ပါတယ်။</p>'+
     '<p style="margin-bottom:8px"><b>၉။ ပြန်အမ်းခြင်း (Return)</b><br>ဖောက်သည် လက်မခံရင် နောက်နေ့ ပြန်ပို့မယ်။ ပြန်လာတဲ့ ပစ္စည်း: ဆိုင်က ပစ္စည်းဖိုး <b>အပြည့် ပြန်အမ်းရမယ်</b>၊ ပြန်ပို့ခကို ဆိုင်က <b>တစ်ဝက်</b> ပေးရမယ်။ အစုလိုက် (Bulk) မှာ ပြန်လာတဲ့ ပစ္စည်းအတွက် အဲဒီနေရာ၏ ပို့ခ တစ်ဝက်ကို ဆိုင်က ပေးရမယ်၊ ပစ္စည်းဖိုး အပြည့် ပြန်အမ်းရမယ်။</p>'+
-    '<p style="margin-bottom:8px"><b>၁၀။ အစုလိုက် (Bulk)</b><br>၅ ခု / ၁၀ ခု။ ဒီနေ့ ကောက်၊ မနက်ဖြန် သို့မဟုတ် တဘက်ခါ ရောက်။ Same-day မပါဘူး။ ပို့ခ မြို့နယ်အလိုက် ဈေးအသေ (ပို့ခဇယား ကြည့်ပါ)။ Biker က ပစ္စည်းဖိုး အကုန် ကြိုရှင်းမယ်။ ဆိုင်မှာ လိပ်စာ အတည်ပြုနိုင်တဲ့ အိမ်/ဆိုင် ရှိရမယ်။ ဖောက်သည် လက်မခံရင် ဆိုင်က ပစ္စည်းဖိုး အပြည့် ပြန်အမ်းရမယ်။</p>'+
+    '<p style="margin-bottom:8px"><b>၁၀။ အစုလိုက် (Bulk)</b><br>၅ ခုကနေ ၁၅ ခုအထိ ကြိုက်သလောက်။ ၆ ခုနဲ့အထက်ဆို တစ်နေရာ ပို့ခ ၅၀၀ လျော့တယ် (မြို့နယ်တူရင် မလျော့ပါ)။ ဒီနေ့ ကောက်၊ မနက်ဖြန် သို့မဟုတ် တဘက်ခါ ရောက်။ Same-day မပါဘူး။ ပို့ခ မြို့နယ်အလိုက် ဈေးအသေ (ပို့ခဇယား ကြည့်ပါ)။ Biker က ပစ္စည်းဖိုး အကုန် ကြိုရှင်းမယ်။ ဆိုင်မှာ လိပ်စာ အတည်ပြုနိုင်တဲ့ အိမ်/ဆိုင် ရှိရမယ်။ ဖောက်သည် လက်မခံရင် ဆိုင်က ပစ္စည်းဖိုး အပြည့် ပြန်အမ်းရမယ်။</p>'+
     '<p style="margin-bottom:8px;background:#fef2f2;padding:10px;border-radius:8px;border-left:4px solid #dc2626"><b>၁၁။ ကာကွယ်မှု (Protection) — အရေးကြီး</b><br>App ထဲက တင်တဲ့ အော်ဒါမှာ ပြဿနာ ဖြစ်ရင် EmerD က ကူညီမယ်: Biker/ဆိုင် ရဲ့ အတည်ပြုထားတဲ့ အချက်အလက် (နာမည်၊ ဖုန်း) ပေးမယ်၊ Admin က ကြားဝင် ညှိနှိုင်းပေးမယ်၊ မှားတဲ့ Biker/ဆိုင် ကို ရပ်ဆိုင်းမယ် / အကောင့် ပိတ်မယ်၊ ဓာတ်ပုံ + PIN သက်သေနဲ့ ဘယ်သူ မှားလဲ ဆုံးဖြတ်မယ်။<br><br><b>ငွေ အပြည့် ပြန်လျော်ပေးတာ မဟုတ်ဘူး</b> — ကူညီမှု၊ သတင်းအချက်အလက်၊ ကြားဝင်ဖြေရှင်းမှုနှင့် အရေးယူမှုသာ ဖြစ်တယ်။ App အပြင်မှာ တိုက်ရိုက် ချိတ်ပြီး ပြဿနာ ဖြစ်ရင် EmerD က ဘာမှ ကူညီပေးလို့ မရဘူး။</p>'+
     '<p style="margin-bottom:8px"><b>၁၂။ တားမြစ်ချက်များ</b><br>အချက်အလက် အတု တင်ခြင်း၊ သူများ အကောင့် သုံးခြင်း၊ ခြိမ်းခြောက်ခြင်း၊ လိမ်လည်ခြင်း မလုပ်ရဘူး။ Platform က ရတဲ့ ဆိုင်/ဖောက်သည် အချက်အလက်ကို App အပြင်မှာ အမြဲ ချိတ်ဆက်ဖို့ သုံးရင် အဲဒီအော်ဒါတွေ EmerD ကာကွယ်မှု မရဘူး (အချက် ၁၁ ကြည့်ပါ)။</p>'+
     '<p style="margin-bottom:8px"><b>၁၃။ လမ်းကြောင်း မှတ်တမ်း (Biker)</b><br>Biker က ခွင့်ပြုထားပါက အော်ဒါပို့နေတဲ့အချိန်မှာပဲ လမ်းကြောင်းတည်နေရာကို ၁၀ စက္ကန့်တစ်ခါ မှတ်ပါတယ် — မြေပုံ တိကျဖို့အတွက်ပါ။ နာမည်/ဖုန်း မပါပါ။ အော်ဒါပြီးရင် အလိုအလျောက် ရပ်ပါတယ်။ ခွင့်မပြုလည်း အော်ဒါ ပို့လို့ ရပါတယ်။</p>'+
@@ -746,11 +746,11 @@ export function rcBulkHtml(){
   var o=origins.find(function(t){return t.name===rateCardOrigin})||origins[origins.length-1];
   var h='<div class="form-group"><label>ဆိုင်ရှိရာ မြို့နယ်</label><select id="rcOrigin">'+origins.map(function(t){return '<option'+(t.name===o.name?' selected':'')+'>'+escapeHtml(t.name)+'</option>';}).join("")+'</select></div>';
   var sp=bulkFee5(o,o);
-  h+='<p style="margin-bottom:8px"><b>ကိုယ့်မြို့နယ်ထဲကိုယ်:</b> '+n(sp)+' ကျပ် <span style="color:#6b7280;font-size:12px">(၅ ခုရော ၁၀ ခုရော အတူတူ)</span></p>';
+  h+='<p style="margin-bottom:8px"><b>ကိုယ့်မြို့နယ်ထဲကိုယ်:</b> '+n(sp)+' ကျပ် <span style="color:#6b7280;font-size:12px">(အရေအတွက်မရွေး အတူတူ)</span></p>';
   var groups={5000:[],5500:[],6000:[]};
   origins.forEach(function(d){ if(d.name!==o.name)groups[bulkFee5(o,d)].push(d.name); });
   [5000,5500,6000].forEach(function(b){
-    h+='<p style="margin-bottom:8px"><b>'+n(b)+' ကျပ်</b> <span style="color:#6b7280;font-size:12px">(၁၀ ခု: '+n(b-500)+')</span><br><span style="font-size:13px">'+(groups[b].length?escapeHtml(groups[b].join("၊ ")):"— မရှိ")+'</span></p>';
+    h+='<p style="margin-bottom:8px"><b>'+n(b)+' ကျပ်</b> <span style="color:#6b7280;font-size:12px">(၆ ခုနဲ့အထက်: '+n(b-500)+')</span><br><span style="font-size:13px">'+(groups[b].length?escapeHtml(groups[b].join("၊ ")):"— မရှိ")+'</span></p>';
   });
   h+='<div style="background:#eff6ff;border-radius:8px;padding:10px 12px;font-size:13px;margin-top:8px">ဒီနေ့ကောက် → <b>မနက်ဖန် ဒါမှမဟုတ် တဘက်ခါ ရောက်</b> · နေ့ချင်း မပါဘူး<br>Biker က ပစ္စည်းဖိုး အကုန် ကြိုရှင်းပေးမည်</div>';
   return h;
@@ -761,7 +761,7 @@ export function rRateCardModal(){
     '<h2 style="font-weight:700;margin-bottom:10px">📋 ပို့ခဇယား</h2>'+
     '<div class="pin-mode-bar" style="margin-bottom:12px">'+
     '<button type="button" class="pin-btn rcTab'+(rateCardTab==="same"?" active-pu":"")+'" data-rc="same">အရေးပေါ် (ဒီနေ့ရောက်)</button>'+
-    '<button type="button" class="pin-btn rcTab'+(rateCardTab==="bulk"?" active-pu":"")+'" data-rc="bulk">အစုလိုက် (၅/၁၀ ခု)</button></div>'+
+    '<button type="button" class="pin-btn rcTab'+(rateCardTab==="bulk"?" active-pu":"")+'" data-rc="bulk">အစုလိုက် (၅–၁၅ ခု)</button></div>'+
     '<div style="font-size:13px;line-height:1.55;color:#374151;max-height:55vh;overflow-y:auto">'+
     (rateCardTab==="same"?rcSameHtml():rcBulkHtml())+
     '</div>'+
@@ -1540,12 +1540,12 @@ export function bind(){
   });
   var statDone=document.getElementById("statDone");
   if(statDone)statDone.onclick=function(){setShopOrderFilter("done");shopTab="orders";render();window.scrollTo(0,0);};
-  document.querySelectorAll(".blkTier").forEach(function(b){
-    b.onclick=function(){setBulkTier(Number(b.getAttribute("data-tier"))||5);bulkResizeLegs();render();updateBulkFeePreview();};
+  document.querySelectorAll(".blkCount").forEach(function(b){
+    b.onclick=function(){setBulkTier(bulkTier+(Number(b.getAttribute("data-d"))||0));bulkResizeLegs();render();updateBulkFeePreview();};
   });
   var blkO=document.getElementById("blkOrigin");
   if(blkO)blkO.onchange=function(){setBulkOrigin(blkO.value);updateBulkFeePreview();};
-  for(var bi2=0;bi2<10;bi2++){
+  for(var bi2=0;bi2<15;bi2++){
     (function(idx){
       var p=document.getElementById("blk_p"+idx),kg=document.getElementById("blk_kg"+idx),sz=document.getElementById("blk_sz"+idx),dt=document.getElementById("blk_dt"+idx),cn=document.getElementById("blk_cn"+idx),cp=document.getElementById("blk_cp"+idx);
       if(p)p.oninput=function(){bulkLegs[idx].price=Number(p.value)||0;updateBulkFeePreview();};
@@ -1725,7 +1725,7 @@ export function bind(){
         dropoffAddress:"",dropoffTownship:leg.dest,doLat:dTs.lat,doLng:dTs.lng,
         customerPhone:leg.cp,customerName:leg.cn,
         distanceKm:calcRoadKm(oTs.lat,oTs.lng,dTs.lat,dTs.lng),isDowntown:false,weightKg:leg.kg,size:leg.size,weightSurcharge:0,status:"pending",createdAt:new Date().toISOString(),
-        batchCode:batchCode,batchTier:bulkTier,batchLegNo:idx+1,batchDeadline:deadlineISO});
+        batchCode:batchCode,batchTier:(bulkTier===5?5:10),batchLegNo:idx+1,batchDeadline:deadlineISO});
     });
     if(totalKg>20)needCar=true;
     var os=orders();made.forEach(function(m){os.unshift(m);});saveOrders(os);

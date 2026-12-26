@@ -26,12 +26,14 @@ export function setForm(v){ form = v; }
 export var formAutoGpsDone=false,formGpsNote="";
 export function setFormAutoGpsDone(v){ formAutoGpsDone = v; }
 export function setFormGpsNote(v){ formGpsNote = v; }
-// Bulk tier (Part 11 / #4): shop bulk batches, 5 or 10 legs.
+// Bulk (Part 11 / #4): flexible batches, any count 5-15 legs (2026-12-27).
+// bulkTier = leg count. Stored batch_tier stays pricing tier (5 or 10)
+// so Part 32 server triggers keep working without new SQL.
 // Decided 2026-12-05: per-stop fee (#19), no PIN (#17), township
 // only + name/phone in the form, full address on the voucher (#18),
 // cutoff 14:00 + 2-day deadline (#12/#13), 20 kg bike cap (#16).
 export var bulkTier=5, bulkOrigin="";
-export function setBulkTier(v){ bulkTier = v; }
+export function setBulkTier(v){ bulkTier = Math.max(5,Math.min(15,Number(v)||5)); }
 export function setBulkOrigin(v){ bulkOrigin = v; }
 export function bulkEmptyLeg(){return {price:0,kg:0,size:"\u101e\u1031\u1038",dest:"",cn:"",cp:""};}
 export var bulkLegs=[bulkEmptyLeg(),bulkEmptyLeg(),bulkEmptyLeg(),bulkEmptyLeg(),bulkEmptyLeg()];
@@ -117,7 +119,7 @@ function shopGroupCard(g){
       var bPre=bg.legs.reduce(function(a,l){return a+Number(l.itemPrice||0);},0);
       var bActiveLeg=bg.legs.find(function(l){return l.status==="accepted"||l.status==="arrived_shop"||l.status==="picked_up";});
       var bPendingLegs=bg.legs.filter(function(l){return l.status==="pending";});
-            h+='<div class="card" style="overflow:hidden;border-left:4px solid #2563eb"><div style="background:#eff6ff;padding:12px 14px;border-bottom:1px solid #dbeafe"><div style="font-size:11px;font-weight:700;color:#1d4ed8">BULK · '+bg.tier+' ခု · ပို့နေသည် '+bDone+'/'+bg.legs.length+'</div><p class="oid" style="margin-top:2px">'+bg.code+' · ရောက်မည့်ရက်: '+(bg.deadline?fmtDate(new Date(bg.deadline+"T00:00:00").getTime()):"-")+'</p></div>';
+            h+='<div class="card" style="overflow:hidden;border-left:4px solid #2563eb"><div style="background:#eff6ff;padding:12px 14px;border-bottom:1px solid #dbeafe"><div style="font-size:11px;font-weight:700;color:#1d4ed8">BULK · '+bg.legs.length+' ခု · ပို့နေသည် '+bDone+'/'+bg.legs.length+'</div><p class="oid" style="margin-top:2px">'+bg.code+' · ရောက်မည့်ရက်: '+(bg.deadline?fmtDate(new Date(bg.deadline+"T00:00:00").getTime()):"-")+'</p></div>';
       h+='<div style="padding:10px 14px;font-size:13px;line-height:1.9;border-top:1px solid #f3f4f6">';
       bg.legs.forEach(function(l){
         h+='<p>'+(l.batchLegNo||"")+'. '+escapeHtml(l.dropoffTownship)+' · '+escapeHtml(l.customerName)+' · '+n(l.deliveryFee)+' ကျပ် · <span class="badge badge-'+l.status+'">'+sl(l.status)+'</span>'+(l.bikerName?' · '+escapeHtml(l.bikerName):'')+' <button class="btn-sm btn-blue bCopyTrack" data-id="'+l.id+'" style="padding:2px 8px;font-size:12px">🔗</button></p>';
@@ -163,7 +165,7 @@ function shopGroupRow(g){
     var f2=g.legs.reduce(function(a,l){return a+Number(l.deliveryFee||0);},0);
     var bk=shopGroupBucket(g);
     var bc=bk==="done"?"#16a34a":bk==="waiting"?"#d97706":bk==="returned"?"#9ca3af":"#2563eb";
-    return '<div class="mini-row bulkHeroPick" data-code="'+g.code+'" style="border-left:4px solid '+bc+(bk==="done"?';background:#f0fdf4':'')+'"><div><div class="t1">📦 '+g.code+' · BULK '+g.tier+' ခု</div><div class="t2">ပို့ပြီး '+d2+'/'+g.legs.length+' · ပို့ခ '+n(f2)+' ကျပ် · '+escapeHtml(g.legs.map(function(l){return l.dropoffTownship;}).join("၊ "))+'</div></div><span class="badge badge-'+bulkGroupStatus(g)+'">'+(d2===g.legs.length?'✅ ပို့ပြီး':sl(bulkGroupStatus(g)))+'</span></div>';
+    return '<div class="mini-row bulkHeroPick" data-code="'+g.code+'" style="border-left:4px solid '+bc+(bk==="done"?';background:#f0fdf4':'')+'"><div><div class="t1">📦 '+g.code+' · BULK '+g.legs.length+' ခု</div><div class="t2">ပို့ပြီး '+d2+'/'+g.legs.length+' · ပို့ခ '+n(f2)+' ကျပ် · '+escapeHtml(g.legs.map(function(l){return l.dropoffTownship;}).join("၊ "))+'</div></div><span class="badge badge-'+bulkGroupStatus(g)+'">'+(d2===g.legs.length?'✅ ပို့ပြီး':sl(bulkGroupStatus(g)))+'</span></div>';
   }
   var x=g.order;
   var bk2=shopGroupBucket(g);
@@ -249,7 +251,8 @@ export function rShop(u){
     h+='<div class="card"><h2 style="font-weight:700;margin-bottom:8px">📦 အစုလိုက် အော်ဒါ တင်ရန် (Bulk)</h2>';
     h+='<p style="font-size:12px;color:#6b7280;margin-bottom:10px">ဒီနေ့ ကောက် → မနက်ဖန် ဒါမှမဟုတ် တဘက်ခါ ရောက် · နေ့ချင်း မပါဘူး · Biker က ပစ္စည်းဖိုး အကုန် ကြိုရှင်းပေးမည် · 💰 ငွေ cap မရှိ · PIN မပါဘူး (ဓာတ်ပုံ သက်သေနဲ့ ပို့မည်)</p>';
     h+='<div style="border:2px solid #16a34a;background:#f0fdf4;border-radius:10px;padding:10px;margin-bottom:10px"><p style="font-weight:800;color:#15803d;font-size:14px;margin-bottom:8px">🟢 ဆိုင်ဘက် — ထွက်ခွာမယ့်နေရာ</p>';
-    h+='<div style="display:flex;gap:8px;margin-bottom:10px"><button type="button" class="blkTier" data-tier="5" style="flex:1;padding:12px;border-radius:10px;border:2px solid '+(bulkTier===5?'#16a34a':'#e5e7eb')+';background:'+(bulkTier===5?'#dcfce7':'#fff')+';font-weight:700;font-size:15px">၅ ခု</button><button type="button" class="blkTier" data-tier="10" style="flex:1;padding:12px;border-radius:10px;border:2px solid '+(bulkTier===10?'#16a34a':'#e5e7eb')+';background:'+(bulkTier===10?'#dcfce7':'#fff')+';font-weight:700;font-size:15px">၁၀ ခု</button></div>';
+    h+='<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><button type="button" class="blkCount" data-d="-1" style="width:52px;height:52px;border-radius:12px;border:2px solid #e5e7eb;background:#fff;font-size:24px;font-weight:800">−</button><div style="flex:1;text-align:center"><div style="font-size:24px;font-weight:800">'+bulkTier+' ခု</div><div style="font-size:12px;color:#6b7280">၅ ခုကနေ ၁၅ ခုအထိ ကြိုက်သလောက်</div></div><button type="button" class="blkCount" data-d="1" style="width:52px;height:52px;border-radius:12px;border:2px solid #16a34a;background:#dcfce7;font-size:24px;font-weight:800">+</button></div>';
+    h+='<p style="font-size:12px;color:'+(bulkTier===5?'#6b7280':'#15803d')+';margin-bottom:10px;text-align:center">'+(bulkTier===5?'၅ ခု = ပုံမှန်ဈေး · ၆ ခုကနေ တစ်နေရာ ၅၀၀ လျော့မယ်':'🎉 ၆ ခုနဲ့အထက် — တစ်နေရာ ၅၀၀ လျော့ဈေး ရပြီ (မြို့နယ်တူရင် မလျော့ပါ)')+'</p>';
     h+='<div class="form-group"><label>ဆိုင်ရှိရာ မြို့နယ် (ထွက်ခွာ)</label><select id="blkOrigin">'+TS_DATA.map(function(t){return '<option'+(bOrigin.name===t.name?' selected':'')+'>'+escapeHtml(t.name)+'</option>'}).join("")+'</select></div>';
     h+='<p style="font-size:12px;color:#1d4ed8;margin-bottom:0">📅 '+(bInfo.today?'ဒီနေ့':'မနက်ဖြန်')+' ကောက်မည် (၁၄:၀၀ နောက်ဆုံး) · ရောက်မည့်ရက်: '+fmtDate(bInfo.deadline.getTime())+' နောက်ဆုံးထား</p></div>';
     for(var bi=0;bi<bulkTier;bi++){
@@ -341,7 +344,7 @@ export function rShop(u){
     var shopDoneCount=os.filter(function(o){return o.status==="delivered"}).length;
     h+='<div style="display:flex;gap:8px;margin-bottom:12px"><div class="stat" style="flex:1"><p class="num">'+os.length+'</p><p class="lbl">စုစုပေါင်း</p></div><div class="stat" style="flex:1"><p class="num" style="color:#2563eb">'+shopActiveCount+'</p><p class="lbl">ပို့နေဆဲ</p></div><button type="button" class="stat" id="statDone" style="flex:1;background:#f0fdf4;border:1px solid #bbf7d0;cursor:pointer"><p class="num" style="color:#16a34a">'+shopDoneCount+'</p><p class="lbl" style="color:#15803d">✅ ပို့ပြီး</p></button></div>';
     h+='<button type="button" class="btn btn-green" id="tf" style="margin-bottom:10px;font-size:17px;padding:18px">+ နေ့ချင်း အော်ဒါတင်ရန်<div style="font-size:12px;font-weight:400;opacity:.9">အရေးပေါ် · ဒီနေ့ ရောက်</div></button>';
-    h+='<button type="button" class="btn btn-blue" id="tfb" style="margin-bottom:14px;font-size:17px;padding:18px">📦 အစုလိုက် အော်ဒါတင်ရန်<div style="font-size:12px;font-weight:400;opacity:.9">၅/၁၀ ခု · မနက်ဖြန် ရောက်</div></button>';
+    h+='<button type="button" class="btn btn-blue" id="tfb" style="margin-bottom:14px;font-size:17px;padding:18px">📦 အစုလိုက် အော်ဒါတင်ရန်<div style="font-size:12px;font-weight:400;opacity:.9">၅–၁၅ ခု ကြိုက်သလောက် · မနက်ဖြန် ရောက်</div></button>';
     var _bgAll=groups.filter(function(g){return g.kind==="bulk";});
     var _bgAct=_bgAll.filter(function(g){return bulkGroupActive(g);});
     if(_bgAll.length>0)h+='<p style="font-size:12px;color:#1d4ed8;margin:-6px 2px 10px">📦 အစုလိုက်: '+_bgAll.length+' စုံ · ပို့နေသည် '+_bgAct.length+' စုံ</p>';

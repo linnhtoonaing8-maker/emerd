@@ -98,7 +98,7 @@ export function rAdmin(u){
         var p4=g.legs.reduce(function(a,l){return a+Number(l.itemPrice||0);},0);
         var bk4=g.legs[0].bikerName||"-";
         var expanded=adminExpandedBatch===g.code;
-        h+='<div class="card" style="border-left:4px solid #2563eb"><div class="order-row"><div class="order-info"><p class="oid">📦 '+g.code+' · BULK '+g.tier+' ခု · '+escapeHtml(g.legs[0].shopName)+'</p>';
+        h+='<div class="card" style="border-left:4px solid #2563eb"><div class="order-row"><div class="order-info"><p class="oid">📦 '+g.code+' · BULK '+g.legs.length+' ခု · '+escapeHtml(g.legs[0].shopName)+'</p>';
         h+='<p>Biker: <b>'+escapeHtml(bk4)+'</b> · ပို့နေသည် '+d4+'/'+g.legs.length+' · ရောက်မည့်ရက်: '+(g.deadline?fmtDate(new Date(g.deadline+"T00:00:00").getTime()):"-")+'</p>';
         h+='<p>ပို့ခ: <b>'+n(f4)+'</b> ကျပ် · ပစ္စည်းဖိုး: <b>'+n(p4)+'</b> ကျပ်</p>';
         if(expanded){
