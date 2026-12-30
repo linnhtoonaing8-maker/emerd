@@ -157,7 +157,7 @@ export function rRouteModal(){
 
 export function routeIndicatorHtml(){
   if(!routeRecording) return "";
-  return '<div style="position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:2500;' +
+  return '<div style="position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 10px);z-index:2500;pointer-events:none;' +
     'background:#111827;color:#fff;font-size:12px;font-weight:700;border-radius:999px;padding:6px 14px;' +
     'box-shadow:0 4px 14px rgba(0,0,0,.3)"><span style="color:#f87171">●</span> လမ်းကြောင်း မှတ်နေသည်</div>';
 }

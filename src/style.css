@@ -192,3 +192,27 @@ label{display:block;font-size:13px;font-weight:500;margin-bottom:4px;color:#3741
 .picker-bottom{position:absolute;left:12px;right:12px;bottom:12px;z-index:1300;background:#fff;border-radius:16px;padding:14px;box-shadow:0 4px 16px rgba(0,0,0,.25)}
 .picker-title{font-weight:800;font-size:16px}
 .picker-sub{color:#6b7280;font-size:13px;margin:2px 0 10px}
+/* Cleaner order cards (2026-12-30, Htoo approved mockups) */
+.oc-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.oc-id{font-size:12px;color:#9ca3af;white-space:nowrap}
+.oc-route{font-size:19px;font-weight:800;margin:10px 0 2px;line-height:1.4}
+.oc-meta{font-size:13px;color:#6b7280;margin-bottom:4px}
+.oc-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #f3f4f6;font-size:15px}
+.oc-call{background:#0f766e;color:#fff;border-radius:10px;padding:9px 16px;font-weight:800;text-decoration:none;white-space:nowrap;font-size:14px}
+.oc-pin{font-size:20px;font-weight:800;letter-spacing:3px}
+.oc-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.oc-chip{background:#f3f4f6;border:1px solid #e5e7eb;padding:5px 11px;border-radius:14px;font-size:13px;font-weight:700}
+.oc-leg{display:flex;gap:10px;margin-top:10px;font-size:15px;align-items:flex-start}
+.oc-leg .tw{font-weight:800}
+.oc-leg small{display:block;color:#6b7280;font-size:12px;margin-top:1px}
+.oc-pill{flex:none;width:52px;text-align:center;font-weight:800;font-size:12px;padding:4px 0;border-radius:10px}
+.oc-actions{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;align-items:center}
+.oc-actions .grow{flex:1}
+.oc-ghost{background:#fff;border:1px solid #fecaca;color:#dc2626;border-radius:12px;padding:12px 16px;font-weight:800;cursor:pointer}
+.oc-detail summary{cursor:pointer;font-weight:800;color:#1d4ed8;padding:10px 0 2px;list-style:none}
+.hero-amt{gap:8px;margin:12px 0 4px;border-top:none}
+.hero-amt>div{background:#f9fafb;border-radius:12px;padding:10px 4px}
+.hero-amt>div.tot{background:#fff1f2}
+.hero-amt .l{font-size:11px}
+.hero-amt .v{font-size:17px}
+.hero-amt .v.big{font-size:19px}
