@@ -115,42 +115,48 @@ function shopGroupCard(g){
       var bPre=bg.legs.reduce(function(a,l){return a+Number(l.itemPrice||0);},0);
       var bActiveLeg=bg.legs.find(function(l){return l.status==="accepted"||l.status==="arrived_shop"||l.status==="picked_up";});
       var bPendingLegs=bg.legs.filter(function(l){return l.status==="pending";});
-            h+='<div class="card" style="overflow:hidden;border-left:4px solid #2563eb"><div style="background:#eff6ff;padding:12px 14px;border-bottom:1px solid #dbeafe"><div style="font-size:11px;font-weight:700;color:#1d4ed8">BULK · '+bg.tier+' ခု · ပို့နေသည် '+bDone+'/'+bg.legs.length+'</div><p class="oid" style="margin-top:2px">'+bg.code+' · ရောက်မည့်ရက်: '+(bg.deadline?fmtDate(new Date(bg.deadline+"T00:00:00").getTime()):"-")+'</p></div>';
-      h+='<div style="padding:10px 14px;font-size:13px;line-height:1.9;border-top:1px solid #f3f4f6">';
+      var bGoing=bg.legs.filter(function(l){return l.status==="accepted"||l.status==="arrived_shop"||l.status==="picked_up";}).length;
+      var bPu=bg.legs[0]?bg.legs[0].pickupTownship:"";
+      h+='<div class="card" style="border-left:4px solid #2563eb">';
+      h+='<div class="oc-top"><span class="badge" style="background:#dbeafe;color:#1e40af">📦 အစုလိုက် '+bg.legs.length+' ခု</span><span class="oc-id">'+bg.code+'</span></div>';
+      h+='<div class="oc-route">'+escapeHtml(bPu)+'က ယူပြီး '+bg.legs.length+' နေရာ ပို့ရမယ်</div>';
+      h+='<div class="oc-chips">'+bg.legs.map(function(l){return '<span class="oc-chip">'+escapeHtml(l.dropoffTownship)+'</span>';}).join("")+'</div>';
+      h+='<div class="hero-amt"><div><div class="l">ပစ္စည်းဖိုး စုစုပေါင်း</div><div class="v">'+n(bPre)+'</div></div><div><div class="l">ပို့ခ စုစုပေါင်း 🔒</div><div class="v">'+n(bFee)+'</div></div><div class="tot"><div class="l">ကောက်ရန်</div><div class="v big">'+n(bPre+bFee)+'</div></div></div>';
+      h+='<div class="oc-row"><span>✅ ပို့ပြီး</span><b>'+bDone+' / '+bg.legs.length+'</b></div>';
+      h+='<div class="oc-row"><span>🛵 ပို့နေဆဲ</span><b>'+bGoing+' ခု</b></div>';
+      if(bg.deadline)h+='<div class="oc-row"><span>📅 ရောက်မည့်ရက်</span><b>'+fmtDate(new Date(bg.deadline+"T00:00:00").getTime())+'</b></div>';
+      h+='<details class="oc-detail"><summary>အသေးစိတ် ကြည့်ရန် ▾</summary><div style="font-size:13px;line-height:2">';
       bg.legs.forEach(function(l){
         h+='<p>'+(l.batchLegNo||"")+'. '+escapeHtml(l.dropoffTownship)+' · '+escapeHtml(l.customerName)+' · '+n(l.deliveryFee)+' ကျပ် · <span class="badge badge-'+l.status+'">'+sl(l.status)+'</span>'+(l.bikerName?' · '+escapeHtml(l.bikerName):'')+' <button class="btn-sm btn-blue bCopyTrack" data-id="'+l.id+'" style="padding:2px 8px;font-size:12px">🔗</button></p>';
       });
-      h+='</div>';
-      h+='<div style="padding:10px 14px;font-size:13px;border-top:1px solid #f3f4f6"><p>ပို့ခ စုစုပေါင်း: <b>'+n(bFee)+' ကျပ်</b> · Biker ကြိုရှင်းမည်: <b>'+n(bPre)+' ကျပ်</b></p></div>';
-      h+='<div style="padding:12px 14px;border-top:1px solid #f3f4f6;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="badge badge-'+bulkGroupStatus(bg)+'">'+(bDone===bg.legs.length?'ပို့ပြီး':('ပို့နေသည် '+bDone+'/'+bg.legs.length))+'</span>';
-      if(bPendingLegs.length===bg.legs.length)h+='<button class="btn-sm btn-red bBulkCancel" data-code="'+bg.code+'" style="padding:10px 12px;font-size:13px">ပယ်ဖျက်</button>';
-      if(bActiveLeg)h+='<button class="btn-sm btn-blue bTrackLive" data-id="'+bActiveLeg.id+'" style="padding:10px 12px;font-size:13px">📍 Live ကြည့်ရန်</button>';
+      h+='</div></details>';
+      h+='<div class="oc-actions"><span class="badge badge-'+bulkGroupStatus(bg)+'">'+(bDone===bg.legs.length?'ပို့ပြီး':('ပို့နေသည် '+bDone+'/'+bg.legs.length))+'</span>';
+      if(bActiveLeg)h+='<button class="btn-sm btn-blue bTrackLive grow" data-id="'+bActiveLeg.id+'" style="padding:12px;font-size:14px">📍 Live ကြည့်ရန်</button>';
+      if(bPendingLegs.length===bg.legs.length)h+='<button class="oc-ghost bBulkCancel" data-code="'+bg.code+'">ပယ်ဖျက်</button>';
       h+='</div></div>';
   }else{
     var o=g.order;
-    var stepIdx=HERO_STEPS.indexOf(o.status);
-    h+='<div class="card" style="overflow:hidden;border-left:4px solid '+(o.status==="delivered"?'#16a34a':o.status==="pending"?'#d97706':(o.status==="returned"||o.status==="cancelled")?'#9ca3af':'#2563eb')+(o.status==="delivered"?';background:#f0fdf4':'')+'"><div style="background:#eff6ff;padding:12px 14px;border-bottom:1px solid #dbeafe"><div style="font-size:11px;font-weight:700;color:#1d4ed8">'+(stepIdx>=0?sl(o.status)+' · အဆင့် '+(stepIdx+1)+'/4':sl(o.status))+'</div><p class="oid" style="margin-top:2px">'+o.id+' · '+escapeHtml(o.customerName)+'</p></div>';
+    h+='<div class="card" style="border-left:4px solid '+(o.status==="delivered"?'#16a34a':o.status==="pending"?'#d97706':(o.status==="returned"||o.status==="cancelled")?'#9ca3af':'#2563eb')+(o.status==="delivered"?';background:#f0fdf4':'')+'">';
+    h+='<div class="oc-top"><span class="badge badge-'+o.status+'">'+(o.status==="pending"?'⏳ ':o.status==="delivered"?'✅ ':'')+sl(o.status)+'</span><span class="oc-id">'+o.id+'</span></div>';
+    h+='<div class="oc-route">'+escapeHtml(o.pickupTownship)+' → '+escapeHtml(o.dropoffTownship)+'</div>';
+    h+='<div class="oc-meta">'+o.distanceKm+' km'+(o.weightKg!=null&&Number(o.weightKg)>0?' · '+Number(o.weightKg)+' kg':'')+(o.size?' · အရွယ်အစား '+escapeHtml(o.size):'')+(o.weightSurcharge>0?' · <span style="color:#92400e">အပို +'+n(o.weightSurcharge)+' ကျပ်</span>':'')+(o.size==="ကြီး"?' · <b style="color:#dc2626">🚗 ကားလိုသည်</b>':'')+'</div>';
     h+=heroTimeline(o);
     h+=heroAmounts(o);
-    h+='<div style="padding:10px 14px;font-size:13px;line-height:1.9;border-top:1px solid #f3f4f6">';
-    h+=kgSizeLine(o);
-    h+='<p>'+escapeHtml(o.pickupTownship)+' → '+escapeHtml(o.dropoffTownship)+' (<b>'+o.distanceKm+' km</b>)</p>';
-    if(o.bikerName){var _bk=users().find(function(x){return x.id===o.bikerId;})||counterpartCache[o.bikerId];h+='<p style="color:#2563eb;font-weight:500;display:flex;align-items:center;gap:6px">'+avatarHtml(_bk?(_bk.selfiePhotoPath||_bk.selfiePhoto||""):"",o.bikerName,26)+'Biker: '+(o.bikerCodeId?'['+o.bikerCodeId+'] ':'')+escapeHtml(o.bikerName)+'</p>';}
-    if(o.customerPhone)h+='<p>📞 Customer: '+escapeHtml(o.customerName)+' · <a href="tel:'+escapeHtml(o.customerPhone)+'" style="color:var(--primary);font-weight:700;text-decoration:underline">'+escapeHtml(o.customerPhone)+'</a></p>';
-    if(orderPins[o.id])h+='<p style="color:#92400e;font-weight:700">🔑 Delivery PIN: '+escapeHtml(orderPins[o.id])+' <span style="font-weight:400;font-size:12px">(Customer ကို ပြောထားပါ)</span></p>';
-    if(o.status==="delivered"&&o.deliveredAt)h+='<p style="color:#15803d;font-weight:700">✅ ပို့ပြီး · '+fmtDate(new Date(o.deliveredAt).getTime())+' '+new Date(o.deliveredAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+' ရောက်</p>';
-    if(o.status==="returned")h+='<p style="color:#dc2626;font-size:12px">⚠️ Customer ပစ္စည်းငြင်းပယ်၍ Return Fee ('+n(Math.round(o.deliveryFee*0.5))+' ကျပ်) ပေးချေရမည်</p>';
-    h+='</div>';
+    if(o.bikerName){var _bk=users().find(function(x){return x.id===o.bikerId;})||counterpartCache[o.bikerId];h+='<div class="oc-row"><span style="display:flex;align-items:center;gap:8px">'+avatarHtml(_bk?(_bk.selfiePhotoPath||_bk.selfiePhoto||""):"",o.bikerName,28)+'🛵 '+(o.bikerCodeId?'['+o.bikerCodeId+'] ':'')+escapeHtml(o.bikerName)+'</span></div>';}
+    h+='<div class="oc-row"><span>👤 '+escapeHtml(o.customerName)+'</span>'+(o.customerPhone?'<a class="oc-call" href="tel:'+escapeHtml(o.customerPhone)+'">📞 ခေါ်ရန်</a>':'')+'</div>';
+    if(orderPins[o.id])h+='<div class="oc-row"><span>🔑 Delivery PIN <span style="font-size:12px;color:#6b7280">(Customer ကို ပြောထားပါ)</span></span><span class="oc-pin">'+escapeHtml(orderPins[o.id])+'</span></div>';
+    if(o.status==="delivered"&&o.deliveredAt)h+='<div class="oc-row" style="color:#15803d;font-weight:700"><span>✅ ပို့ပြီး</span><span>'+fmtDate(new Date(o.deliveredAt).getTime())+' '+new Date(o.deliveredAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+' ရောက်</span></div>';
+    if(o.status==="returned")h+='<p style="color:#dc2626;font-size:13px;margin-top:8px">⚠️ Customer ပစ္စည်းငြင်းပယ်၍ Return Fee ('+n(Math.round(o.deliveryFee*0.5))+' ကျပ်) ပေးချေရမည်</p>';
+    if(o.unsynced)h+='<p style="margin-top:8px"><span class="badge" style="background:#fef3c7;color:#92400e">⚠️ အွန်လိုင်းသို့ မပို့ရသေး</span></p>';
     h+=renderPhotoStrip(o);
-    h+='<div style="padding:12px 14px;border-top:1px solid #f3f4f6;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="badge badge-'+o.status+'">'+sl(o.status)+'</span>';
-    if(o.unsynced)h+='<span class="badge" style="background:#fef3c7;color:#92400e">⚠️ အွန်လိုင်းသို့ မပို့ရသေး</span>';
-    if(o.status==="pending")h+='<button class="btn-sm btn-red bsc" data-id="'+o.id+'" style="padding:10px 12px;font-size:13px">ပယ်ဖျက်</button>';
-    if(o.status==="accepted"||o.status==="arrived_shop"||o.status==="picked_up")h+='<button class="btn-sm btn-blue bTrackLive" data-id="'+o.id+'" style="padding:10px 12px;font-size:13px">📍 Live ကြည့်ရန်</button>';
-    if(o.status!=="cancelled")h+='<button class="btn-sm btn-blue bCopyTrack" data-id="'+o.id+'" style="padding:10px 12px;font-size:13px">🔗 Tracking Link ကူးယူရန်</button>';
+    h+='<div class="oc-actions">';
+    if(o.status!=="cancelled")h+='<button class="btn-sm btn-blue bCopyTrack grow" data-id="'+o.id+'" style="padding:13px;font-size:15px">🔗 Tracking Link ကူးယူရန်</button>';
+    if(o.status==="accepted"||o.status==="arrived_shop"||o.status==="picked_up")h+='<button class="btn-sm btn-blue bTrackLive" data-id="'+o.id+'" style="padding:12px;font-size:14px">📍 Live</button>';
+    if(o.status==="pending")h+='<button class="oc-ghost bsc" data-id="'+o.id+'">ပယ်ဖျက်</button>';
     // Audit 2026-12-19: shops could not file disputes (only bikers
     // had the button). RLS already allows any reporter (by_id =
     // caller), so this is UI-only.
-    if(o.status==="delivered"||o.status==="returned"||o.status==="picked_up")h+='<button class="btn-sm btn-red openDisp" data-id="'+o.id+'" style="padding:10px 12px;font-size:13px">Dispute တင်မည်</button>';
+    if(o.status==="delivered"||o.status==="returned"||o.status==="picked_up")h+='<button class="oc-ghost openDisp" data-id="'+o.id+'">Dispute တင်မည်</button>';
     h+='</div></div>';
   }
   return h;
