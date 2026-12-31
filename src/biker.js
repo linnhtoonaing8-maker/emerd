@@ -6,7 +6,7 @@
 
 import { DAY, TS_DATA } from './config.js';
 import { calcRoadKm } from './pricing.js';
-import { escapeHtml, fmtDate, n, renderPhotoStrip, sl, avatarHtml } from './utils.js';
+import { escapeHtml, fmtDate, n, renderPhotoStrip, sl, avatarHtml, payType, payBadge, collectAmt } from './utils.js';
 import { cur, getStore, notifs, orders, saveOrders, sb, setStore, subReqs, unreadCount, users, counterpartCache } from './db.js';
 import { HERO_STEPS, bulkCarNeeded, bulkDoneCount, bulkGroupStatus, bulkTotalKg, heroOrderId, shopGroups } from './shop.js';
 import { bikerTab, isErr, msg, render, showMsg } from './main.js';
@@ -278,7 +278,10 @@ export function heroTimeline(o){
   return h+'</div>';
 }
 export function heroAmounts(o){
-  return '<div class="hero-amt"><div><div class="l">ပစ္စည်းဖိုး</div><div class="v">'+n(o.itemPrice)+'</div></div><div><div class="l">ပို့ခ 🔒</div><div class="v">'+n(o.deliveryFee)+'</div></div><div class="tot"><div class="l">ကောက်ရန်</div><div class="v big">'+n(o.totalAmount)+' ကျပ်</div></div></div>';
+  var t=payType(o);
+  if(t==="prepaid_all")return '<div class="hero-amt"><div><div class="l">ပစ္စည်းဖိုး (ရပြီး)</div><div class="v">'+n(o.itemPrice)+'</div></div><div><div class="l">ပို့ခ — ဆိုင်က ကြိုပေး</div><div class="v">'+n(o.deliveryFee)+'</div></div><div class="tot"><div class="l">Customer ထပ်ပေးရန်</div><div class="v big">0 ကျပ်</div></div></div>';
+  if(t==="prepaid_item")return '<div class="hero-amt"><div><div class="l">ပစ္စည်းဖိုး (ရပြီး)</div><div class="v">'+n(o.itemPrice)+'</div></div><div><div class="l">ပို့ခ 🔒</div><div class="v">'+n(o.deliveryFee)+'</div></div><div class="tot"><div class="l">Customer ဆီက ကောက်ရန် (ပို့ခ)</div><div class="v big">'+n(o.deliveryFee)+' ကျပ်</div></div></div>';
+  return '<div class="hero-amt"><div><div class="l">ပစ္စည်းဖိုး</div><div class="v">'+n(o.itemPrice)+'</div></div><div><div class="l">ပို့ခ 🔒</div><div class="v">'+n(o.deliveryFee)+'</div></div><div class="tot"><div class="l">ကောက်ရန်</div><div class="v big">'+n(collectAmt(o))+' ကျပ်</div></div></div>';
 }
 // Weight surcharge (decided 2026-12-04): up to 4 kg free, then +500
 // per kg over 4 kg (partial kg counts as a full kg, same ceil rule
@@ -362,7 +365,7 @@ function bikerGroupDetail(g){
   var gmapPu=o.puLat?'https://www.google.com/maps/search/?api=1&query='+o.puLat+','+o.puLng:'';
   var gmapDo=o.doLat?'https://www.google.com/maps/search/?api=1&query='+o.doLat+','+o.doLng:'';
   h+='<div style="font-size:12px;font-weight:700;color:#6b7280;margin-bottom:8px">'+heroTitle+'</div>';
-  h+='<div class="card" style="overflow:hidden"><div style="background:#eff6ff;padding:12px 14px;border-bottom:1px solid #dbeafe"><div style="font-size:11px;font-weight:700;color:#1d4ed8">'+(stepIdx>=0?sl(o.status)+' · အဆင့် '+(stepIdx+1)+'/4':sl(o.status))+'</div><p class="oid" style="margin-top:2px;display:flex;align-items:center;gap:6px">'+shopAvatar(o)+o.id+' · '+(o.shopCodeId?'['+o.shopCodeId+'] ':'')+escapeHtml(o.shopName)+'</p></div>';
+  h+='<div class="card" style="overflow:hidden"><div style="background:#eff6ff;padding:12px 14px;border-bottom:1px solid #dbeafe"><div style="font-size:11px;font-weight:700;color:#1d4ed8">'+(stepIdx>=0?sl(o.status)+' · အဆင့် '+(stepIdx+1)+'/4':sl(o.status))+' '+payBadge(o)+'</div><p class="oid" style="margin-top:2px;display:flex;align-items:center;gap:6px">'+shopAvatar(o)+o.id+' · '+(o.shopCodeId?'['+o.shopCodeId+'] ':'')+escapeHtml(o.shopName)+'</p></div>';
   h+=heroTimeline(o);
   h+=heroAmounts(o);
   h+='<div style="padding:10px 14px;font-size:13px;line-height:1.9;border-top:1px solid #f3f4f6">';
@@ -376,7 +379,9 @@ function bikerGroupDetail(g){
   else if(o.status==="arrived_shop"){
     h+='<p style="color:#3730a3;font-weight:500">📍 Pick-up: '+escapeHtml(o.pickupTownship)+' · '+escapeHtml(o.pickupAddress)+'</p>';
     if(o.shopPhone)h+='<p>📞 ဆိုင်ဖုန်း: <a href="tel:'+escapeHtml(o.shopPhone)+'" style="color:var(--primary);font-weight:700">'+escapeHtml(o.shopPhone)+'</a></p>';
-    h+='<p style="background:#ecfdf5;padding:8px;border-radius:8px;font-size:12px;margin-top:6px">💰 ဆိုင်ရှင်နှင့် တိုက်ရိုက် ငွေရှင်းပြီး ပစ္စည်းယူပါ</p>';
+    if(payType(o)==="prepaid_all")h+='<p style="background:#ecfdf5;padding:8px;border-radius:8px;font-size:12px;margin-top:6px">💰 ဆိုင်က ပို့ခ '+n(o.deliveryFee)+' ကျပ် ကြိုပေးမယ် — ကြိုရှင်း မလိုပါ၊ Customer ဆီက ငွေ ကောက်စရာ မရှိပါ</p>';
+    else if(payType(o)==="prepaid_item")h+='<p style="background:#fff7ed;padding:8px;border-radius:8px;font-size:12px;margin-top:6px">💰 ကြိုရှင်း မလိုပါ — Customer ဆီက ပို့ခ '+n(o.deliveryFee)+' ကျပ် ပဲ ကောက်ပါ</p>';
+    else h+='<p style="background:#ecfdf5;padding:8px;border-radius:8px;font-size:12px;margin-top:6px">💰 ဆိုင်ရှင်နှင့် တိုက်ရိုက် ငွေရှင်းပြီး ပစ္စည်းယူပါ</p>';
     if(gmapPu)h+='<p><a href="'+gmapPu+'" target="_blank" style="color:#2563eb;font-size:12px;text-decoration:underline">🗺️ Google Maps ဖြင့် ဆိုင်နေရာကြည့်ရန်</a></p>';
   }
   else if(o.status==="picked_up"||o.status==="delivered"||o.status==="returned"){
@@ -613,7 +618,7 @@ export function rBiker(u){
         var puRest=[o.puWard,o.puStreet].filter(Boolean).join(" · ");
         var doRest=[o.doWard,o.doStreet].filter(Boolean).join(" · ");
         h+='<div class="card"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div style="display:flex;align-items:center;gap:10px;min-width:0">'+shopAvatar(o,40)+'<div style="min-width:0"><p style="font-weight:700">'+escapeHtml(o.shopName)+'</p><p style="font-size:12px;color:#6b7280">'+(o.shopCodeId?o.shopCodeId:'')+(su?' · '+(su.tier==="trusted"?"⭐ Trusted":"New"):'')+'</p></div></div>';
-        h+='<span style="background:#dcfce7;color:#15803d;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap">⚡ နေ့ချင်း</span></div>';
+        h+='<span style="background:#dcfce7;color:#15803d;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap">⚡ နေ့ချင်း</span>'+payBadge(o)+'</div>';
         h+='<div class="oc-leg"><span class="oc-pill" style="background:#dcfce7;color:#166534">ယူရန်</span><div><span class="tw">'+escapeHtml(o.pickupTownship)+'</span>'+(puRest?'<small>'+escapeHtml(puRest)+'</small>':'')+'</div></div>';
         h+='<div class="oc-leg"><span class="oc-pill" style="background:#ffedd5;color:#9a3412">ပို့ရန်</span><div><span class="tw">'+escapeHtml(o.dropoffTownship)+'</span><small>'+(doRest?escapeHtml(doRest)+' · ':'')+o.distanceKm+' km</small></div></div>';
         var nearKm=(bikerAvailChip==="nearby"&&nearbyPos)?pickupDistKm(o,nearbyPos):null;
@@ -622,7 +627,15 @@ export function rBiker(u){
           h+='<p style="font-size:12px;font-weight:700;color:#1d4ed8;margin-top:8px">'+(nearKm!=null?'📍 ယူရမယ့်နေရာ ~'+nearKm+' km':'')+(isRet?returnBadgeHtml():'')+'</p>';
         }
         h+='<p class="oc-meta" style="margin-top:10px">⚖️ '+Number(o.weightKg||0)+' kg'+(o.size?' · 📦 '+escapeHtml(o.size):'')+(o.size==="ကြီး"?' · <b style="color:#dc2626">🚗 ကားလိုသည်</b>':'')+(o.weightSurcharge>0?' · <span style="color:#92400e">အပို +'+n(o.weightSurcharge)+' ကျပ်</span>':'')+' · ⏰ လက်ခံပြီး ၅ နာရီအတွင်း ပို့ရမယ်</p>';
-        h+=moneyBoxes(o.deliveryFee,o.itemPrice,"ပို့ခ ရမည် 🔒");
+        if(payType(o)==="prepaid_all"){
+          h+=moneyBoxes(o.deliveryFee,0,"ပို့ခ ရမည် (ဆိုင်က ကြိုပေး)");
+          h+='<p style="font-size:12px;font-weight:700;color:#166534;margin-bottom:6px">Customer ဆီက ငွေ ကောက်စရာ မရှိပါ</p>';
+        }else if(payType(o)==="prepaid_item"){
+          h+='<div style="display:flex;gap:8px;text-align:center;margin:10px 0"><div style="flex:1;background:#fff7ed;border-radius:10px;padding:8px 0"><div style="font-size:11px;color:#9a3412">ကြိုရှင်း</div><b style="color:#9a3412;font-size:16px">0</b></div><div style="flex:1;background:#fff7ed;border-radius:10px;padding:8px 0"><div style="font-size:11px;color:#9a3412">Customer ဆီက ကောက်ရန် (ပို့ခ)</div><b style="color:#c2410c;font-size:16px">'+n(o.deliveryFee)+'</b></div><div style="flex:1;background:#f0fdf4;border-radius:10px;padding:8px 0"><div style="font-size:11px;color:#15803d">ပို့ခ ရမည်</div><b style="color:#15803d;font-size:16px">'+n(o.deliveryFee)+'</b></div></div>';
+          h+='<p style="font-size:12px;font-weight:700;color:#9a3412;margin-bottom:6px">ပစ္စည်းဖိုး ကောက်စရာ မရှိပါ — ပို့ခ '+n(o.deliveryFee)+' ကျပ် ပဲ ကောက်ပါ</p>';
+        }else{
+          h+=moneyBoxes(o.deliveryFee,o.itemPrice,"ပို့ခ ရမည် 🔒");
+        }
         h+='<p style="font-size:11px;color:#9ca3af;margin-bottom:10px">လိပ်စာအတိအကျကို လက်ခံပြီးမှ တွေ့ရမည်</p>';
         h+='<button class="btn btn-orange ba" data-id="'+o.id+'" style="width:100%;font-size:16px;padding:14px">လက်ခံမည်</button></div>';
       }else{
