@@ -244,6 +244,33 @@ export async function resolveProofPhotos(){
 
 
 
+
+// Part 42 GPS arrival check: "ဆိုင်ရောက်ပြီး" verifies the biker is
+// within 200 m of the shop pin. Farther: first tap is blocked with
+// the distance shown; a second tap within 60 s confirms anyway
+// (GPS can be wrong / pin can be off — never hard-block a delivery).
+// GPS unavailable/denied: same two-tap confirm. No shop pin: allow.
+var __gpsConfirm={};
+export function gpsArrivalCheck(order){
+  return new Promise(function(resolve){
+    if(!order||order.puLat==null||order.puLng==null){resolve(true);return;}
+    var key=order.batchCode||order.id;
+    function secondTap(msg){
+      var now=Date.now();
+      if(__gpsConfirm[key]&&now-__gpsConfirm[key]<60000){delete __gpsConfirm[key];resolve(true);return;}
+      __gpsConfirm[key]=now; showMsg(msg,true); resolve(false);
+    }
+    if(!navigator.geolocation){secondTap("GPS မရပါ — တကယ်ဆိုင်ရောက်ပြီဆိုရင် ခလုတ်ကို နောက်တစ်ခါ နှိပ်ပါ");return;}
+    navigator.geolocation.getCurrentPosition(function(pos){
+      var R=6371000,dLa=(pos.coords.latitude-order.puLat)*Math.PI/180,dLo=(pos.coords.longitude-order.puLng)*Math.PI/180;
+      var a=Math.sin(dLa/2)*Math.sin(dLa/2)+Math.cos(order.puLat*Math.PI/180)*Math.cos(pos.coords.latitude*Math.PI/180)*Math.sin(dLo/2)*Math.sin(dLo/2);
+      var dist=Math.round(2*R*Math.asin(Math.sqrt(a)));
+      if(dist<=200){delete __gpsConfirm[key];resolve(true);}
+      else secondTap("ဆိုင်နဲ့ "+(dist>=1000?(Math.round(dist/100)/10)+" km":dist+" m")+" ဝေးနေသေးတယ် — ဆိုင်နားရောက်မှ နှိပ်ပါ။ တကယ်ရောက်ပြီဆိုရင် နောက်တစ်ခါ နှိပ်ပါ");
+    },function(){secondTap("GPS မရပါ — တကယ်ဆိုင်ရောက်ပြီဆိုရင် ခလုတ်ကို နောက်တစ်ခါ နှိပ်ပါ");},
+    {timeout:8000,maximumAge:30000});
+  });
+}
 export async function applyOrderStatus(oid,ns,photoDataUrl,extra){
   var u=cur(),os=orders(),o=os.find(function(x){return x.id===oid});
   if(!o)return false;
@@ -343,6 +370,7 @@ export async function applyOrderStatus(oid,ns,photoDataUrl,extra){
   // until Htoo runs it the RPC rejects and addNotif only logs —
   // the status flow is never blocked.
   if(ns==="arrived_shop")addNotif("shop","Biker ဆိုင်ရောက်ပြီ",o.id+" အတွက် Biker ဆိုင်ရောက်ပါပြီ",o.id);
+  if(ns==="arrived_shop"){try{await syncOrderCustomers();render();}catch(e){}}
   if(ns==="delivered")addNotif("shop","ပို့ပြီးပါပြီ",o.id+" ကို ပို့ပြီးပါပြီ",o.id);
   showMsg("အခြေအနေ: "+sl(ns)+" (ဓာတ်ပုံသက်သေ မှတ်တမ်းတင်ပြီး)"+(photoWarn?" — ဓာတ်ပုံကို အွန်လိုင်းသို့ မတင်နိုင်ပါ၊ ဖုန်းထဲမှာပဲ သိမ်းထားသည်":""));
   return true;
@@ -2050,6 +2078,7 @@ export function bind(){
       b.disabled=true;
       var os=orders(),legs=os.filter(function(x){return x.batchCode===code&&x.status==="accepted";});
       if(legs.length===0)return;
+      if(!(await gpsArrivalCheck(legs[0]))){b.disabled=false;return;}
       legs.forEach(function(l){l.status="arrived_shop";});saveOrders(os);render();
       var __failed=[];
       if(sb){
@@ -2064,6 +2093,7 @@ export function bind(){
         return;
       }
       addNotif("shop","Biker ဆိုင်ရောက်ပြီ",code+" အတွက် Biker ဆိုင်ရောက်ပါပြီ",legs[0].id);
+      try{await syncOrderCustomers();render();}catch(e){}
       showMsg("ဆိုင်ရောက်ပြီး — "+legs.length+" ခု");
     };
   });
@@ -2081,9 +2111,14 @@ export function bind(){
   if(cbd)cbd.onclick=function(e){if(e.target===cbd){confirmCb=null;confirmMsg="";render();}};
 
   document.querySelectorAll(".bs").forEach(function(b){
-    b.onclick=withCooldown(function(){
+    b.onclick=withCooldown(async function(){
+      var oid=b.getAttribute("data-id"),ns=b.getAttribute("data-s");
+      if(ns==="arrived_shop"){
+        var oo=orders().find(function(x){return x.id===oid});
+        if(!(await gpsArrivalCheck(oo)))return;
+      }
       b.disabled=true;b.textContent="လုပ်ဆောင်နေသည်…";
-      applyOrderStatus(b.getAttribute("data-id"),b.getAttribute("data-s"),null);
+      applyOrderStatus(oid,ns,null);
     });
   });
   document.querySelectorAll(".heroPick").forEach(function(el){

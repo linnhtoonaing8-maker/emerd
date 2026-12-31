@@ -185,15 +185,24 @@ export async function sbSaveOrder(o){
     // A missing table (Part 25 not run yet) is tolerated; any other
     // failure fails the save so the order is retried, not half-saved.
     var me = cur();
-    if(me && me.id===o.shopId && (o.customerName||o.customerPhone||o.pickupAddress||o.dropoffAddress||o.shopPhone)){
-      var priv = await sb.from("order_customers").upsert({
+    if(me && me.id===o.shopId && (o.customerName||o.customerPhone||o.pickupAddress||o.dropoffAddress||o.shopPhone||o.puLat!=null||o.doLat!=null)){
+      var privRow = {
         order_id:o.id, customer_name:o.customerName||null,
         customer_phone:o.customerPhone||null,
         pickup_address:o.pickupAddress||null,
         dropoff_address:o.dropoffAddress||null,
         shop_phone:o.shopPhone||null,
-        shop_owner_name:o.shopOwnerName||null
-      });
+        shop_owner_name:o.shopOwnerName||null,
+        // Part 42: exact pins live in the private table too.
+        pu_lat:(o.puLat!=null?o.puLat:null), pu_lng:(o.puLng!=null?o.puLng:null),
+        do_lat:(o.doLat!=null?o.doLat:null), do_lng:(o.doLng!=null?o.doLng:null)
+      };
+      var priv = await sb.from("order_customers").upsert(privRow);
+      if(priv && priv.error && /pu_lat|do_lat|PGRST204|column/i.test((priv.error.code||"")+" "+(priv.error.message||""))){
+        // Part 42 SQL not run yet: retry without pin columns.
+        delete privRow.pu_lat; delete privRow.pu_lng; delete privRow.do_lat; delete privRow.do_lng;
+        priv = await sb.from("order_customers").upsert(privRow);
+      }
       if(priv && priv.error && !/PGRST205|42P01|Could not find the table|does not exist/i.test((priv.error.code||"")+" "+(priv.error.message||""))) return false;
     }
     return true;
@@ -337,6 +346,27 @@ export function mergeOrderRow(lo, so){
   delete m.unsynced;
   return m;
 }
+
+// Part 42 staged disclosure (Htoo 2026-12-31): a biker device must
+// not hold exact pins / phones / house addresses before their stage,
+// even if a server row still carries them (pre-Part-42) or local
+// cache kept them. Shop/admin copies are untouched.
+//  not assigned to me : no shop phone/address/pin, no customer data
+//  accepted           : shop phone/address/pin yes, customer no
+//  arrived_shop+      : everything
+export function stripStagedForBiker(o){
+  var me = cur();
+  if(!me || me.role!=="biker" || !o) return o;
+  if(o.bikerId!==me.id){
+    o.shopPhone=""; o.shopOwnerName=""; o.pickupAddress="";
+    o.customerName=""; o.customerPhone=""; o.dropoffAddress="";
+    o.puLat=null; o.puLng=null; o.doLat=null; o.doLng=null;
+  }else if(o.status==="accepted"||o.status==="pending"){
+    o.customerName=""; o.customerPhone=""; o.dropoffAddress="";
+    o.doLat=null; o.doLng=null;
+  }
+  return o;
+}
 export async function syncOrdersFromSupabase(){
   if(!sb)return;
   try{
@@ -347,7 +377,7 @@ export async function syncOrdersFromSupabase(){
       // Merge Supabase orders with local-only fields (photos, lat/lng)
       var merged = mapped.map(function(so){
         var lo = local.find(function(x){return x.id===so.id});
-        return lo ? mergeOrderRow(lo, so) : so;
+        return stripStagedForBiker(lo ? mergeOrderRow(lo, so) : so);
       });
       local.forEach(function(lo){
         if(!merged.some(function(m){return m.id===lo.id})) merged.push(lo);
@@ -405,7 +435,11 @@ export async function syncCounterpartProfiles(){
 export async function syncOrderCustomers(){
   if(!sb)return;
   try{
-    var r = await sb.from("order_customers").select("*");
+    // Part 42: staged RPC masks fields by order stage server-side.
+    // Before the SQL runs it errors and we fall back to the table
+    // (party-only RLS, same as today) + client strip below.
+    var r = await sb.rpc("order_private_staged");
+    if(r.error || !Array.isArray(r.data)) r = await sb.from("order_customers").select("*");
     if(r.error || !Array.isArray(r.data) || !r.data.length) return;
     var byId = {};
     r.data.forEach(function(p){ byId[p.order_id]=p; });
@@ -419,6 +453,11 @@ export async function syncOrderCustomers(){
       if(p.dropoff_address) o.dropoffAddress=p.dropoff_address;
       if(p.shop_phone) o.shopPhone=p.shop_phone;
       if(p.shop_owner_name) o.shopOwnerName=p.shop_owner_name;
+      if(p.pu_lat!=null) o.puLat=Number(p.pu_lat);
+      if(p.pu_lng!=null) o.puLng=Number(p.pu_lng);
+      if(p.do_lat!=null) o.doLat=Number(p.do_lat);
+      if(p.do_lng!=null) o.doLng=Number(p.do_lng);
+      stripStagedForBiker(o);
       changed=true;
     });
     if(changed) saveOrders(os);
@@ -714,8 +753,8 @@ export function initRealtime(){
           var incoming = mapOrderRow(payload.new);
           var os2 = orders();
           var idx = os2.findIndex(function(x){return x.id===incoming.id});
-          if(idx>=0) os2[idx] = mergeOrderRow(os2[idx], incoming);
-          else os2.unshift(incoming);
+          if(idx>=0) os2[idx] = stripStagedForBiker(mergeOrderRow(os2[idx], incoming));
+          else os2.unshift(stripStagedForBiker(incoming));
           saveOrders(os2);
         }
         if(trackOrderId){
