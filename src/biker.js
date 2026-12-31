@@ -348,7 +348,8 @@ function bikerGroupDetail(g){
       h+='<div class="card" style="border-left:4px solid #2563eb"><div class="oc-top"><span class="badge" style="background:#dbeafe;color:#1e40af">📦 အစုလိုက် '+bg.legs.length+' ခု</span><span class="oc-id">'+bg.code+'</span></div><div class="oc-route">'+escapeHtml(bg.legs[0].shopName)+'</div><div class="oc-chips">'+bg.legs.map(function(l){return '<span class="oc-chip">'+escapeHtml(l.dropoffTownship)+'</span>';}).join("")+'</div>';
     h+='<div style="padding:10px 14px;font-size:13px;line-height:1.9;border-top:1px solid #f3f4f6">';
     bg.legs.forEach(function(l){
-      h+='<p>'+(l.batchLegNo||"")+'. '+escapeHtml(l.dropoffTownship)+' · '+escapeHtml(l.customerName)+' · '+n(l.deliveryFee)+' ကျပ် · <span class="badge badge-'+l.status+'">'+sl(l.status)+'</span>'+(l.customerPhone&&(l.status==="picked_up"||l.status==="delivered"||l.status==="returned")?' · <a href="tel:'+escapeHtml(l.customerPhone)+'" style="color:var(--primary);font-weight:700">'+escapeHtml(l.customerPhone)+'</a>':'')+'</p>';
+      var legUnlocked=(l.status==="arrived_shop"||l.status==="picked_up"||l.status==="delivered"||l.status==="returned");
+      h+='<p>'+(l.batchLegNo||"")+'. '+escapeHtml(l.dropoffTownship)+(legUnlocked&&l.customerName?' · '+escapeHtml(l.customerName):'')+' · '+n(l.deliveryFee)+' ကျပ် · <span class="badge badge-'+l.status+'">'+sl(l.status)+'</span>'+(l.customerPhone&&legUnlocked?' · <a href="tel:'+escapeHtml(l.customerPhone)+'" style="color:var(--primary);font-weight:700">'+escapeHtml(l.customerPhone)+'</a>':'')+'</p>';
       if(l.status==="arrived_shop")h+='<p><button class="btn-sm btn-purple bproof" data-id="'+l.id+'" data-s="picked_up" data-title="📸 ပစ္စည်းယူပြီး ဓာတ်ပုံတင်ရန်" style="padding:8px 10px;font-size:12px">📷 ဓာတ်ပုံဖြင့် ပစ္စည်းယူမည်</button> <button class="btn-sm btn-gray bbc" data-id="'+l.id+'" style="padding:8px 10px;font-size:12px">ပစ္စည်းမရှိ၍ ပယ်ဖျက်</button></p>';
       if(l.status==="picked_up")h+='<p><button class="btn-sm btn-green bproof" data-id="'+l.id+'" data-s="delivered" data-title="📸 ပို့ပြီးကြောင်း ဓာတ်ပုံတင်ရန်" style="padding:8px 10px;font-size:12px">📷 ဓာတ်ပုံဖြင့် ပို့ပြီးအတည်ပြုမည်</button> <button class="btn-sm btn-red bbr" data-id="'+l.id+'" style="padding:8px 10px;font-size:12px">Customer မယူ၍ ဆိုင်ပြန်အမ်း</button></p>';
     });
@@ -372,9 +373,13 @@ function bikerGroupDetail(g){
   h+=deadlineLine(o);
   h+=kgSizeLine(o);
   if(o.status==="accepted"){
-    h+='<p style="color:#6366f1">📍 '+escapeHtml(o.pickupTownship)+' (ဆိုင်ရောက်ကြောင်း နှိပ်မှ လိပ်စာအတိအကျ ပေါ်မည်)</p>';
-    if(o.shopPhone)h+='<p>📞 ဆိုင်ဖုန်း: <a href="tel:'+escapeHtml(o.shopPhone)+'" style="color:var(--primary);font-weight:700;text-decoration:underline">'+escapeHtml(o.shopPhone)+'</a> <span style="font-size:11px;color:#6b7280">(ရောက်ကြောင်း အတည်ပြုရန် ခေါ်ပါ)</span></p>';
+    // Part 42 (Htoo): after accept, exact shop address + shop phone
+    // show so the biker can call "လာနေပြီ" and ask the exact place.
+    h+='<p style="color:#3730a3;font-weight:500">📍 Pick-up: '+escapeHtml(o.pickupTownship)+(o.pickupAddress?' · '+escapeHtml(o.pickupAddress):'')+'</p>';
+    if(o.shopPhone)h+='<p>📞 ဆိုင်ဖုန်း: <a href="tel:'+escapeHtml(o.shopPhone)+'" style="color:var(--primary);font-weight:700;text-decoration:underline">'+escapeHtml(o.shopPhone)+'</a> <span style="font-size:11px;color:#6b7280">(လာနေပြီလို့ ဆက်ပြောပါ)</span></p>';
     if(o.shopOwnerName)h+='<p style="font-size:12px;color:#4b5563">ဆိုင်ရှင်: '+escapeHtml(o.shopOwnerName)+'</p>';
+    if(gmapPu)h+='<p><a href="'+gmapPu+'" target="_blank" style="color:#2563eb;font-size:12px;text-decoration:underline">🗺️ Google Maps ဖြင့် ဆိုင်နေရာကြည့်ရန်</a></p>';
+    h+='<p style="font-size:12px;color:#6b7280">Customer နာမည်/ဖုန်းက ဆိုင်ရောက်မှ ပေါ်မည်</p>';
   }
   else if(o.status==="arrived_shop"){
     h+='<p style="color:#3730a3;font-weight:500">📍 Pick-up: '+escapeHtml(o.pickupTownship)+' · '+escapeHtml(o.pickupAddress)+'</p>';
@@ -383,6 +388,9 @@ function bikerGroupDetail(g){
     else if(payType(o)==="prepaid_item")h+='<p style="background:#fff7ed;padding:8px;border-radius:8px;font-size:12px;margin-top:6px">💰 ကြိုရှင်း မလိုပါ — Customer ဆီက ပို့ခ '+n(o.deliveryFee)+' ကျပ် ပဲ ကောက်ပါ</p>';
     else h+='<p style="background:#ecfdf5;padding:8px;border-radius:8px;font-size:12px;margin-top:6px">💰 ဆိုင်ရှင်နှင့် တိုက်ရိုက် ငွေရှင်းပြီး ပစ္စည်းယူပါ</p>';
     if(gmapPu)h+='<p><a href="'+gmapPu+'" target="_blank" style="color:#2563eb;font-size:12px;text-decoration:underline">🗺️ Google Maps ဖြင့် ဆိုင်နေရာကြည့်ရန်</a></p>';
+    // Part 42: customer name/phone/exact address unlock at arrived.
+    if(o.customerName||o.customerPhone)h+='<p style="color:#2563eb;font-weight:600">📞 Customer: '+escapeHtml(o.customerName)+(o.customerPhone?' · <a href="tel:'+escapeHtml(o.customerPhone)+'" style="color:var(--primary);font-weight:700;text-decoration:underline">'+escapeHtml(o.customerPhone)+'</a>':'')+'</p>';
+    if(o.dropoffAddress)h+='<p style="color:#6b21a8;font-weight:500">📍 Drop-off: '+escapeHtml(o.dropoffTownship)+' · '+escapeHtml(o.dropoffAddress)+'</p>';
   }
   else if(o.status==="picked_up"||o.status==="delivered"||o.status==="returned"){
     h+='<p style="color:#6b21a8;font-weight:500">📍 Drop-off: '+escapeHtml(o.dropoffTownship)+' · '+escapeHtml(o.dropoffAddress)+'</p>';
