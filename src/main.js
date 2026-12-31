@@ -1618,7 +1618,7 @@ export function bind(){
   if(fk)fk.oninput=function(){form.distanceKm=Number(fk.value)||0;updateFeePreview()};
   var fkg=document.getElementById("fkg");if(fkg)fkg.oninput=function(){form.weightKg=Number(fkg.value)||0;updateFeePreview()};
   var fsz=document.getElementById("fsz");if(fsz)fsz.onchange=function(){form.size=fsz.value;};
-  var fpay=document.getElementById("fpay");if(fpay)fpay.onchange=function(){form.payType=fpay.value;updateFeePreview();};
+  document.querySelectorAll(".pay-opt").forEach(function(b){b.onclick=function(){form.payType=b.getAttribute("data-pay")||"normal";document.querySelectorAll(".pay-opt").forEach(function(x){x.classList.toggle("sel",x===b);});updateFeePreview();};});
   // #7: keep typed ward/street in the form copy so a re-render (e.g. GPS
   // tap) does not wipe them — same pattern as fp/fkg above.
   var fpuw=document.getElementById("fpuw");if(fpuw)fpuw.oninput=function(){form.puWard=fpuw.value;};
@@ -1675,7 +1675,7 @@ export function bind(){
     if(price<=0||km<=0){showMsg("ပစ္စည်းတန်ဖိုးနှင့် အကွာအဝေး မှန်ကန်စွာ ဖြည့်ပါ",true);return}
     // #10: one check against the effective cap (tier default, or the
     // admin-raised cap_limit). Hard block, as before.
-    var payT=(document.getElementById("fpay")||{}).value||form.payType||"normal";
+    var payT=form.payType||"normal";
     if(payT!=="prepaid_all"&&payT!=="prepaid_item")payT="normal";
     // Cap checks the biker prepay amount only: prepaid types prepay 0.
     var cap=effectiveCap(u);
