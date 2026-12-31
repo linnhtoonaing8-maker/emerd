@@ -203,6 +203,19 @@ export async function sbSaveOrder(o){
         delete privRow.pu_lat; delete privRow.pu_lng; delete privRow.do_lat; delete privRow.do_lng;
         priv = await sb.from("order_customers").upsert(privRow);
       }
+      if(priv && priv.error){
+        // Part 42 dropped the SELECT policy, and Postgres upsert
+        // (ON CONFLICT DO UPDATE) needs SELECT access — so the
+        // private row silently never landed and the biker saw an
+        // empty Customer line at picked_up (2026-12-31). Plain
+        // insert needs only the INSERT policy; on duplicate key
+        // fall back to a plain update (UPDATE policy only).
+        priv = await sb.from("order_customers").insert(privRow);
+        if(priv && priv.error && /23505|duplicate|already exists/i.test((priv.error.code||"")+" "+(priv.error.message||""))){
+          var updRow = Object.assign({}, privRow); delete updRow.order_id;
+          priv = await sb.from("order_customers").update(updRow).eq("order_id", o.id);
+        }
+      }
       if(priv && priv.error && !/PGRST205|42P01|Could not find the table|does not exist/i.test((priv.error.code||"")+" "+(priv.error.message||""))) return false;
     }
     return true;

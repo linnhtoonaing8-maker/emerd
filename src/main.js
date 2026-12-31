@@ -371,7 +371,7 @@ export async function applyOrderStatus(oid,ns,photoDataUrl,extra){
   // until Htoo runs it the RPC rejects and addNotif only logs —
   // the status flow is never blocked.
   if(ns==="arrived_shop")addNotif("shop","Biker ဆိုင်ရောက်ပြီ",o.id+" အတွက် Biker ဆိုင်ရောက်ပါပြီ",o.id);
-  if(ns==="arrived_shop"){try{await syncOrderCustomers();render();}catch(e){}}
+  if(ns==="arrived_shop"||ns==="picked_up"){try{await syncOrderCustomers();render();}catch(e){}}
   if(ns==="delivered")addNotif("shop","ပို့ပြီးပါပြီ",o.id+" ကို ပို့ပြီးပါပြီ",o.id);
   showMsg("အခြေအနေ: "+sl(ns)+" (ဓာတ်ပုံသက်သေ မှတ်တမ်းတင်ပြီး)"+(photoWarn?" — ဓာတ်ပုံကို အွန်လိုင်းသို့ မတင်နိုင်ပါ၊ ဖုန်းထဲမှာပဲ သိမ်းထားသည်":""));
   return true;
