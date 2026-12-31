@@ -212,11 +212,11 @@ export function rShop(u){
     h+='<div class="row"><div class="form-group"><label>အလေးချိန် (kg) *</label><input id="fkg" type="number" step="0.1" min="0" value="'+(form.weightKg||"")+'" placeholder="ဥပမာ 2.5"></div>';
     h+='<div class="form-group"><label>အရွယ်အစား</label><select id="fsz"><option'+(form.size==="သေး"?' selected':'')+'>သေး</option><option'+(form.size==="အလတ်"?' selected':'')+'>အလတ်</option><option'+(form.size==="ကြီး"?' selected':'')+'>ကြီး</option></select></div></div>';
     h+='<p style="font-size:11px;color:#6b7280;margin-top:-8px;margin-bottom:10px">4 kg အထိ ပုံမှန်ဈေး · ကျော်ရင် 1 kg ကို 500 ကျပ် ထပ်ပေါင်းမယ် · ကြီး (တီဗီ/ပရိဘောဂ) ဆို ကား Biker ပဲ မြင်ရမယ်</p>';
-    h+='<div class="form-group"><label>ငွေပေးချေမှု အမျိုးအစား</label><select id="fpay">'
-      +'<option value="normal"'+(form.payType==="normal"?' selected':'')+'>ပုံမှန် — Biker ကြိုရှင်း၊ Customer အကုန်ပေး</option>'
-      +'<option value="prepaid_all"'+(form.payType==="prepaid_all"?' selected':'')+'>✅ ငွေရပြီးသား — ဆိုင်က ပို့ခ ကြိုပေး၊ Customer 0</option>'
-      +'<option value="prepaid_item"'+(form.payType==="prepaid_item"?' selected':'')+'>ပစ္စည်းဖိုး ရပြီး — Customer က ပို့ခပဲ ပေး</option>'
-      +'</select></div>';
+    h+='<div class="form-group"><label>ငွေပေးချေမှု</label>'
+      +[['normal','Biker ငွေအကုန်ကြိုရှင်း'],['prepaid_item','ကြိုရှင်းမရှိ · Delivery ခပဲကောက်'],['prepaid_all','ကြိုရှင်းမရှိ · Shop မှ ပို့ခ ကြိုပေး']].map(function(o){
+        return '<button type="button" class="pay-opt'+(form.payType===o[0]?' sel':'')+'" data-pay="'+o[0]+'"><span class="pay-radio"></span><span>'+o[1]+'</span></button>';
+      }).join("")
+      +'</div>';
     // #10: clear prepay + cap display (blue section, before the fee box).
     var shopCap=effectiveCap(u), shopCo=u.completedOrders||0, capLine;
     if(u.tier==="new"){
