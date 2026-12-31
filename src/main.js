@@ -572,16 +572,20 @@ export function render(){
     var ae=document.activeElement;
     if(ae&&ae.id&&__snap[ae.id]){__focusId=ae.id;try{__selStart=ae.selectionStart;__selEnd=ae.selectionEnd;}catch(e){}}
   }catch(e){}
-  document.body.className = u ? ("theme-" + u.role) : "";
+  // ?track= link wins over session boot: a shop/biker/admin opening a
+  // customer tracking link sees the public tracking page, not their home.
+  // "← EmerD ပင်မသို့" strips the query and returns to the app.
+  var pubTrack=!!publicTrackId();
+  document.body.className = (!pubTrack&&u) ? ("theme-" + u.role) : "";
   var html="";
-  if(mfaGate)html=rMfaGate();
-  else if(!u&&publicTrackId())html=rPublicTrack();
+  if(pubTrack)html=rPublicTrack();
+  else if(mfaGate)html=rMfaGate();
   else if(!u)html=(authMode==="register"?rRegister():rLogin());
   else if(u.role==="shop")html=rShop(u);
   else if(u.role==="biker")html=rBiker(u);
   else if(u.role==="admin")html=rAdmin(u);
-  if(!u&&publicTrackId()&&publicTrackData===null&&!publicTrackFetching){setPublicTrackFetching(true);fetchPublicTrack();}
-  app.innerHTML=(showTerms?rTermsModal():"")+(showRateCard?rRateCardModal():"")+rConfirmModal()+(u&&!mfaGate?rNotifPanel(u.role):"")+html+(mfaGate?"":rModals()+rMfaModal());
+  if(pubTrack&&publicTrackData===null&&!publicTrackFetching){setPublicTrackFetching(true);fetchPublicTrack();}
+  app.innerHTML=pubTrack?html:((showTerms?rTermsModal():"")+(showRateCard?rRateCardModal():"")+rConfirmModal()+(u&&!mfaGate?rNotifPanel(u.role):"")+html+(mfaGate?"":rModals()+rMfaModal()));
   try{
     Object.keys(__snap).forEach(function(id){
       var el=document.getElementById(id);
@@ -597,12 +601,12 @@ export function render(){
   bind();
   resolveKycPhotos();
   resolveProofPhotos();
-  if(u&&u.role==="shop"&&shopTab==="form"&&!proofModal&&!viewPhotoUrl&&!detailUserId)initMap();
-  if(trackOrderId)initTrackMap();
-  if(!u&&publicTrackId()&&publicTrackData&&!publicTrackData.error&&!publicTrackData.notfound)initPublicTrackMap();
-  if(routeOrderId)initRouteMap();
-  if(u&&u.role==="admin"&&adminTab==="livemap")initAdminLiveMap();
-  if(u&&!mfaGate&&u.role==="admin"&&adminTab==="pixel")initPixelMap(); else stopPixelMap();
+  if(!pubTrack&&u&&u.role==="shop"&&shopTab==="form"&&!proofModal&&!viewPhotoUrl&&!detailUserId)initMap();
+  if(!pubTrack&&trackOrderId)initTrackMap();
+  if(pubTrack&&publicTrackData&&!publicTrackData.error&&!publicTrackData.notfound)initPublicTrackMap();
+  if(!pubTrack&&routeOrderId)initRouteMap();
+  if(!pubTrack&&u&&u.role==="admin"&&adminTab==="livemap")initAdminLiveMap();
+  if(!pubTrack&&u&&!mfaGate&&u.role==="admin"&&adminTab==="pixel")initPixelMap(); else stopPixelMap();
   manageLivePush();
 }
 
