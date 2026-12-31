@@ -4,7 +4,7 @@
 // runs when called.
 
 import L from 'leaflet';
-import { escapeHtml, fmtDate, matchSearch, n, renderPhotoStrip, sl, effectiveCap } from './utils.js';
+import { escapeHtml, fmtDate, matchSearch, n, renderPhotoStrip, sl, effectiveCap, payType, payBadge, prepayAmt, collectAmt } from './utils.js';
 import { blacklist, disputes, orders, subReqs, users } from './db.js';
 import { bulkDoneCount, bulkGroupStatus, shopGroups } from './shop.js';
 import { cancelRate, isSubActive, liveAgeText, orderPins, subLabel } from './biker.js';
@@ -88,7 +88,8 @@ export function rAdmin(u){
         var o=g.order;
         h+='<div class="card"><div class="order-row"><div class="order-info"><p class="oid">'+o.id+' · '+(o.shopCodeId?'['+o.shopCodeId+'] ':'')+escapeHtml(o.shopName)+'</p>';
         h+='<p>Biker: <b>'+(o.bikerName?(o.bikerCodeId?'['+o.bikerCodeId+'] ':'')+escapeHtml(o.bikerName):"-")+'</b> · '+escapeHtml(o.pickupTownship)+' → '+escapeHtml(o.dropoffTownship)+' ('+o.distanceKm+' km)</p>';
-        h+='<p>စုစုပေါင်း: <b>'+n(o.totalAmount)+'</b> ကျပ်</p>';
+        h+='<p>'+payBadge(o)+' ပစ္စည်းဖိုး: <b>'+n(o.itemPrice)+'</b> · ပို့ခ: <b>'+n(o.deliveryFee)+'</b> ကျပ်</p>';
+        h+='<p style="font-size:12px;color:#4b5563">Biker ကြိုရှင်း: '+n(prepayAmt(o))+' · Customer ကောက်ရန်: '+n(collectAmt(o))+(payType(o)==="prepaid_all"?' · ဆိုင်က ပို့ခ ကြိုပေး':'')+' ကျပ်</p>';
         if(orderPins[o.id])h+='<p style="color:#92400e;font-weight:700">🔑 Delivery PIN: '+escapeHtml(orderPins[o.id])+'</p>';
         h+=renderPhotoStrip(o);
         h+='</div><span class="badge badge-'+o.status+'">'+sl(o.status)+'</span></div></div>';

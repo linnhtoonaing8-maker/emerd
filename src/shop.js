@@ -5,7 +5,7 @@
 
 import { TS_DATA } from './config.js';
 import { bulkTsByName, fee, nearestTownship, weightFee } from './pricing.js';
-import { escapeHtml, fmtDate, n, renderPhotoStrip, sl, effectiveCap, avatarHtml } from './utils.js';
+import { escapeHtml, fmtDate, n, renderPhotoStrip, sl, effectiveCap, avatarHtml, payType, payBadge, collectAmt } from './utils.js';
 import { orders, users, notifs, counterpartCache } from './db.js';
 import { heroAmounts, heroTimeline, kgSizeLine, orderPins, pinMode } from './biker.js';
 import { msg, isErr, shopTab } from './main.js';
@@ -17,7 +17,7 @@ export var defaultForm={
   customerName:"",customerPhone:"",
   // #7 (2026-12-08): optional ward/street — shown on the biker board
   // card (township + ward + street) so the biker can judge near/far.
-  puWard:"",puStreet:"",doWard:"",doStreet:""
+  puWard:"",puStreet:"",doWard:"",doStreet:"",payType:"normal"
 };
 export var form=JSON.parse(JSON.stringify(defaultForm));
 export function setForm(v){ form = v; }
@@ -137,11 +137,13 @@ function shopGroupCard(g){
   }else{
     var o=g.order;
     h+='<div class="card" style="border-left:4px solid '+(o.status==="delivered"?'#16a34a':o.status==="pending"?'#d97706':(o.status==="returned"||o.status==="cancelled")?'#9ca3af':'#2563eb')+(o.status==="delivered"?';background:#f0fdf4':'')+'">';
-    h+='<div class="oc-top"><span class="badge badge-'+o.status+'">'+(o.status==="pending"?'⏳ ':o.status==="delivered"?'✅ ':'')+sl(o.status)+'</span><span class="oc-id">'+o.id+'</span></div>';
+    h+='<div class="oc-top"><span class="badge badge-'+o.status+'">'+(o.status==="pending"?'⏳ ':o.status==="delivered"?'✅ ':'')+sl(o.status)+'</span>'+payBadge(o)+'<span class="oc-id">'+o.id+'</span></div>';
     h+='<div class="oc-route">'+escapeHtml(o.pickupTownship)+' → '+escapeHtml(o.dropoffTownship)+'</div>';
     h+='<div class="oc-meta">'+o.distanceKm+' km'+(o.weightKg!=null&&Number(o.weightKg)>0?' · '+Number(o.weightKg)+' kg':'')+(o.size?' · အရွယ်အစား '+escapeHtml(o.size):'')+(o.weightSurcharge>0?' · <span style="color:#92400e">အပို +'+n(o.weightSurcharge)+' ကျပ်</span>':'')+(o.size==="ကြီး"?' · <b style="color:#dc2626">🚗 ကားလိုသည်</b>':'')+'</div>';
     h+=heroTimeline(o);
     h+=heroAmounts(o);
+    if(payType(o)==="prepaid_all"&&(o.status==="pending"||o.status==="accepted"||o.status==="arrived_shop"))h+='<p style="background:#f0fdf4;color:#166534;font-weight:700;font-size:13px;padding:8px;border-radius:8px;margin-top:8px">Biker ပစ္စည်းလာယူချိန် ပို့ခ '+n(o.deliveryFee)+' ကျပ် ပေးပါ</p>';
+    if(payType(o)==="prepaid_item")h+='<p style="background:#fff7ed;color:#9a3412;font-weight:700;font-size:13px;padding:8px;border-radius:8px;margin-top:8px">Customer က ပို့ခ '+n(o.deliveryFee)+' ကျပ် ပဲ ပေးရမယ် — ပစ္စည်းဖိုး ရပြီးသား</p>';
     if(o.bikerName){var _bk=users().find(function(x){return x.id===o.bikerId;})||counterpartCache[o.bikerId];h+='<div class="oc-row"><span style="display:flex;align-items:center;gap:8px">'+avatarHtml(_bk?(_bk.selfiePhotoPath||_bk.selfiePhoto||""):"",o.bikerName,28)+'🛵 '+(o.bikerCodeId?'['+o.bikerCodeId+'] ':'')+escapeHtml(o.bikerName)+'</span></div>';}
     h+='<div class="oc-row"><span>👤 '+escapeHtml(o.customerName)+'</span>'+(o.customerPhone?'<a class="oc-call" href="tel:'+escapeHtml(o.customerPhone)+'">📞 ခေါ်ရန်</a>':'')+'</div>';
     if(orderPins[o.id])h+='<div class="oc-row"><span>🔑 Delivery PIN <span style="font-size:12px;color:#6b7280">(Customer ကို ပြောထားပါ)</span></span><span class="oc-pin">'+escapeHtml(orderPins[o.id])+'</span></div>';
@@ -173,7 +175,7 @@ function shopGroupRow(g){
   var bk2=shopGroupBucket(g);
   var bc2=bk2==="done"?"#16a34a":bk2==="waiting"?"#d97706":bk2==="returned"?"#9ca3af":"#2563eb";
   var when=(x.status==="delivered"&&x.deliveredAt)?' · '+fmtDate(new Date(x.deliveredAt).getTime())+' '+new Date(x.deliveredAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+' ရောက်':'';
-  return '<div class="mini-row shopHeroPick" data-id="'+x.id+'" style="border-left:4px solid '+bc2+(bk2==="done"?';background:#f0fdf4':'')+'"><div><div class="t1">'+x.id+' · '+escapeHtml(x.customerName)+'</div><div class="t2">'+escapeHtml(x.pickupTownship)+' → '+escapeHtml(x.dropoffTownship)+' · '+n(x.totalAmount)+' ကျပ်'+when+'</div></div><span class="badge badge-'+x.status+'">'+(x.status==="delivered"?'✅ ပို့ပြီး':sl(x.status))+'</span></div>';
+  return '<div class="mini-row shopHeroPick" data-id="'+x.id+'" style="border-left:4px solid '+bc2+(bk2==="done"?';background:#f0fdf4':'')+'"><div><div class="t1">'+x.id+' · '+escapeHtml(x.customerName)+'</div><div class="t2">'+escapeHtml(x.pickupTownship)+' → '+escapeHtml(x.dropoffTownship)+' · ကောက်ရန် '+n(collectAmt(x))+' ကျပ်'+when+'</div></div><span class="badge badge-'+x.status+'">'+(x.status==="delivered"?'✅ ပို့ပြီး':sl(x.status))+'</span></div>';
 }
 export function rShop(u){
   var os=orders().filter(function(o){return o.shopId===u.id});
@@ -210,6 +212,11 @@ export function rShop(u){
     h+='<div class="row"><div class="form-group"><label>အလေးချိန် (kg) *</label><input id="fkg" type="number" step="0.1" min="0" value="'+(form.weightKg||"")+'" placeholder="ဥပမာ 2.5"></div>';
     h+='<div class="form-group"><label>အရွယ်အစား</label><select id="fsz"><option'+(form.size==="သေး"?' selected':'')+'>သေး</option><option'+(form.size==="အလတ်"?' selected':'')+'>အလတ်</option><option'+(form.size==="ကြီး"?' selected':'')+'>ကြီး</option></select></div></div>';
     h+='<p style="font-size:11px;color:#6b7280;margin-top:-8px;margin-bottom:10px">4 kg အထိ ပုံမှန်ဈေး · ကျော်ရင် 1 kg ကို 500 ကျပ် ထပ်ပေါင်းမယ် · ကြီး (တီဗီ/ပရိဘောဂ) ဆို ကား Biker ပဲ မြင်ရမယ်</p>';
+    h+='<div class="form-group"><label>ငွေပေးချေမှု အမျိုးအစား</label><select id="fpay">'
+      +'<option value="normal"'+(form.payType==="normal"?' selected':'')+'>ပုံမှန် — Biker ကြိုရှင်း၊ Customer အကုန်ပေး</option>'
+      +'<option value="prepaid_all"'+(form.payType==="prepaid_all"?' selected':'')+'>✅ ငွေရပြီးသား — ဆိုင်က ပို့ခ ကြိုပေး၊ Customer 0</option>'
+      +'<option value="prepaid_item"'+(form.payType==="prepaid_item"?' selected':'')+'>ပစ္စည်းဖိုး ရပြီး — Customer က ပို့ခပဲ ပေး</option>'
+      +'</select></div>';
     // #10: clear prepay + cap display (blue section, before the fee box).
     var shopCap=effectiveCap(u), shopCo=u.completedOrders||0, capLine;
     if(u.tier==="new"){
@@ -220,14 +227,14 @@ export function rShop(u){
       else if((shopCap<150000&&shopCo>=5)||(shopCap>=150000&&shopCo>=10)){ capLine+=' — 5 ကြောင်း ပြည့်ပြီးပြီ၊ Admin က cap တိုးပေးနိုင်ပါတယ်'; }
     }
     h+='<div style="border:2px solid #2563eb;background:#eff6ff;border-radius:10px;padding:10px;margin-bottom:10px">';
-    h+='<div style="font-size:14px;font-weight:800;color:#1e40af">💰 Biker ကြိုရှင်းရမယ်: <span id="lblPrepay">'+n(form.itemPrice)+' ကျပ်</span></div>';
-    h+='<div style="font-size:12px;color:#374151;margin-top:2px">Biker က ဆိုင်မှာ ကြိုရှင်းပြီး ဝယ်သူဆီက ပြန်ကောက်မယ်</div>';
-    h+='<div style="font-size:12px;color:#374151;margin-top:4px">'+capLine+'</div>';
+    h+='<div style="font-size:14px;font-weight:800;color:#1e40af"><span id="lblPrepayTitle">💰 Biker ကြိုရှင်းရမယ်</span>: <span id="lblPrepay">'+n(form.itemPrice)+' ကျပ်</span></div>';
+    h+='<div id="lblPrepayNote" style="font-size:12px;color:#374151;margin-top:2px">Biker က ဆိုင်မှာ ကြိုရှင်းပြီး ဝယ်သူဆီက ပြန်ကောက်မယ်</div>';
+    h+='<div id="lblCapLine" style="font-size:12px;color:#374151;margin-top:4px">'+capLine+'</div>';
     h+='</div>';
-    h+='<div class="fee-box"><div class="line"><span>ပစ္စည်းတန်ဖိုး (Biker ကြိုရှင်းမည်)</span><span id="lblItem">'+n(form.itemPrice)+' ကျပ်</span></div>';
+    h+='<div class="fee-box"><div class="line"><span id="lblItemLabel">ပစ္စည်းတန်ဖိုး (Biker ကြိုရှင်းမည်)</span><span id="lblItem">'+n(form.itemPrice)+' ကျပ်</span></div>';
     h+='<div class="line"><span>ပို့ခ (<span id="lblKm">'+form.distanceKm+'</span> km)</span><span id="lblFee">'+n(fd)+' ကျပ်</span></div>';
     h+='<div class="line" id="lblWRow" style="'+(fw>0?'':'display:none')+'"><span>အလေးချိန် ထပ်ပေါင်း (<span id="lblKg">'+(form.weightKg||0)+'</span> kg)</span><span id="lblWFee">'+n(fw)+' ကျပ်</span></div>';
-    h+='<div class="total"><span>Customer ထံမှ ကောက်ခံမည့်ငွေ</span><span id="lblTotal">'+n(Number(form.itemPrice)+f)+' ကျပ်</span></div></div>';
+    h+='<div class="total"><span id="lblTotalLabel">Customer ထံမှ ကောက်ခံမည့်ငွေ</span><span id="lblTotal">'+n(Number(form.itemPrice)+f)+' ကျပ်</span></div></div>';
     h+='</div>';
     h+='<div style="border:1px solid #fed7aa;border-left:3px solid #ea580c;border-radius:10px;padding:10px;background:#fff7ed;margin-bottom:10px">';
     h+='<div style="font-weight:700;font-size:13px;color:#9a3412;margin-bottom:8px">ဝယ်သူဘက် — ပို့ရမယ့်နေရာ</div>';

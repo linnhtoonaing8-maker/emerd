@@ -68,6 +68,7 @@ export async function sbSaveUser(u){
   try{
     var res = await sb.from("users").upsert(row);
     if(res && res.error){
+      if(o.payType==="prepaid_all"||o.payType==="prepaid_item") return false;
       var legacy = {
         id: u.id, code_id: u.codeId, name: u.name, phone: u.phone,
         email: u.email, role: u.role,
@@ -155,7 +156,12 @@ export async function sbSaveOrder(o){
     biker_lat:(o.bikerLat!=null?o.bikerLat:null), biker_lng:(o.bikerLng!=null?o.bikerLng:null),
     biker_loc_at:o.bikerLocAt||null,
     weight_kg:(o.weightKg!=null?o.weightKg:0), size:(o.size||null), weight_surcharge:(o.weightSurcharge||0),
-    batch_code:(o.batchCode||null), batch_tier:(o.batchTier||null), batch_leg_no:(o.batchLegNo||null), batch_deadline:(o.batchDeadline||null)
+    batch_code:(o.batchCode||null), batch_tier:(o.batchTier||null), batch_leg_no:(o.batchLegNo||null), batch_deadline:(o.batchDeadline||null),
+    // Prepaid types (Part 41): column may not exist yet. Normal orders
+    // fall back to the legacy row below; prepaid orders must NEVER
+    // silently post as normal, so their save fails instead (caller
+    // tells the shop to retry later).
+    pay_type:(o.payType==="prepaid_all"||o.payType==="prepaid_item")?o.payType:"normal"
   };
   try{
     var res = await sb.from("orders").upsert(row);
@@ -288,7 +294,8 @@ export function mapOrderRow(o){
     bikerLat:(o.biker_lat==null?null:Number(o.biker_lat)), bikerLng:(o.biker_lng==null?null:Number(o.biker_lng)),
     bikerLocAt:o.biker_loc_at||"",
     weightKg:Number(o.weight_kg)||0, size:o.size||"", weightSurcharge:Number(o.weight_surcharge)||0,
-    batchCode:safeId(o.batch_code), batchTier:Number(o.batch_tier)||0, batchLegNo:Number(o.batch_leg_no)||0, batchDeadline:o.batch_deadline||""
+    batchCode:safeId(o.batch_code), batchTier:Number(o.batch_tier)||0, batchLegNo:Number(o.batch_leg_no)||0, batchDeadline:o.batch_deadline||"",
+    payType:(o.pay_type==="prepaid_all"||o.pay_type==="prepaid_item")?o.pay_type:"normal"
   };
 }
 // FIXED (M5): merge a remote order row over the local copy, but keep the
@@ -316,6 +323,7 @@ export function mergeOrderRow(lo, so){
   if(!m.puStreet&&lo.puStreet)m.puStreet=lo.puStreet;
   if(!m.doWard&&lo.doWard)m.doWard=lo.doWard;
   if(!m.doStreet&&lo.doStreet)m.doStreet=lo.doStreet;
+  if(m.payType==="normal"&&lo.payType&&lo.payType!=="normal")m.payType=lo.payType;
   if(!m.acceptedAt&&lo.acceptedAt)m.acceptedAt=lo.acceptedAt;
   if(!m.pickedUpAt&&lo.pickedUpAt)m.pickedUpAt=lo.pickedUpAt;
   if(!m.deliveredAt&&lo.deliveredAt)m.deliveredAt=lo.deliveredAt;

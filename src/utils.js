@@ -26,6 +26,27 @@ export function effectiveCap(u){
   return 30000;
 }
 
+// Prepaid order types (2026-12-31, Htoo approved, TEST first):
+// normal = biker prepays item, customer pays item+fee.
+// prepaid_all = item+fee already paid to shop; biker prepay 0,
+//   customer collect 0, shop pays biker the fee at pickup.
+// prepaid_item = item paid, fee unpaid; biker prepay 0,
+//   customer collect = delivery fee only.
+// total_amount stays item+fee (order value); collect/prepay derive here.
+export function payType(o){var t=o&&(o.payType||o.pay_type);return (t==="prepaid_all"||t==="prepaid_item")?t:"normal";}
+export function prepayAmt(o){return payType(o)==="normal"?Number(o.itemPrice||o.item_price)||0:0;}
+export function collectAmt(o){
+  var t=payType(o),fee=Number(o.deliveryFee!=null?o.deliveryFee:o.delivery_fee)||0;
+  if(t==="prepaid_all")return 0;
+  if(t==="prepaid_item")return fee;
+  return (Number(o.itemPrice!=null?o.itemPrice:o.item_price)||0)+fee;
+}
+export function payBadge(o){
+  var t=payType(o);
+  if(t==="prepaid_all")return '<span class="badge" style="background:#ccfbf1;color:#115e59">✅ ငွေရပြီးသား</span>';
+  if(t==="prepaid_item")return '<span class="badge" style="background:#fef3c7;color:#92400e">ပစ္စည်းဖိုး ရပြီး · ပို့ခ ကောက်ရန်</span>';
+  return "";
+}
 export function fmtDate(ts){if(!ts)return"-";var d=new Date(ts);return d.toLocaleDateString("en-GB")}
 // Wallet removed: the available-balance helper is deleted — shop side is direct cash only.
 

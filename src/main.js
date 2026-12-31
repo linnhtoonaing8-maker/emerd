@@ -12,7 +12,7 @@
 import './style.css';
 import { DAY, KYC_EXTRA_PHOTOS, PAGE_SIZE, TS_DATA, USER_COLS } from './config.js';
 import { bulkFee5, bulkOrigins, bulkStopFee, bulkTsByName, calcRoadKm, fee, nearestTownship, weightFee } from './pricing.js';
-import { sl, escapeHtml, n, fmtDate, compressImage, compressImageBlob, effectiveCap, safePhotoUrl } from './utils.js';
+import { sl, escapeHtml, n, fmtDate, compressImage, compressImageBlob, effectiveCap, safePhotoUrl, payType, collectAmt } from './utils.js';
 import { addNotif, adoptRow, blacklist, cur, disputes, findProfileByEmail, hasAuthSession, initRealtime, initRetryWatch, isBlacklisted, notifs, orders, recoveryMode, retryUnsyncedOrders, saveBlacklist, saveDisputes, saveNotifs, saveOrders, saveSubReqs, saveUsers, sb, sbSaveDispute, sbResolveDispute, sbSaveOrder, sbSaveSubReq, sbResolveSubReq, sbSaveUser, sbUpdateUserFields, markNotifsRead, seed, setCur, setHasAuthSession, setRecoveryMode, setShowChangePass, showChangePass, subReqs, syncBlacklistFromSupabase, syncDisputesFromSupabase, syncNotifsFromSupabase, syncOrderCustomers, syncOrdersFromSupabase, syncSubReqsFromSupabase, syncUsersFromSupabase, unreadCount, users, delStore, counterpartCache } from './db.js';
 import { authErrText, authRedirectUrl, clearStoredPassword, forgotEmail, forgotPhone, otpCooldownSec, otpCooldownTimer, otpSending, rChangePassModal, rForgotModal, rLogin, rRecoveryModal, rRegister, reg, restoreAuthSession, showForgotPass, setShowForgotPass, setOtpSending, setOtpCooldownSec, setOtpCooldownTimer, setForgotOtpSent, setForgotPhone, setForgotEmail, setForgotOtpInput, setForgotNewPass, setForgotOtpStatus, setForgotOtpSentTo, setReg } from './auth.js';
 import { bulkCollectInfo, bulkDateISO, bulkLegs, bulkResizeLegs, bulkTier, defaultForm, form, rShop, setFormAutoGpsDone, setFormGpsNote, setBulkTier, setBulkOrigin, setForm, setBulkLegs, setHeroOrderId, setShopHeroOrderId, setShopOrderFilter } from './shop.js';
@@ -588,7 +588,7 @@ export function rTermsModal(){
     '<p style="margin-bottom:8px"><b>၂။ အကောင့်ဖွင့်ခြင်း နှင့် KYC</b><br>အကောင့်ဖွင့်တဲ့အခါ ဖုန်း + Gmail OTP နဲ့ အတည်ပြုရမယ်။ မှတ်ပုံတင် (NRC) အရှေ့ဘက် ဓာတ်ပုံ နှင့် မျက်နှာ Selfie တင်ရမယ်။ Selfie ပုံကို တစ်ဖက်လူ (ဆိုင်/Biker) က profile ပုံအဖြစ် မြင်ရမယ်။ Admin က အတည်ပြုပြီးမှ အလုပ်လုပ်လို့ ရမယ်။ အချက်အလက် အမှား/အတု တင်ရင် အကောင့် ပိတ်နိုင်တယ်။</p>'+
     '<p style="margin-bottom:8px"><b>၃။ Biker Subscription</b><br>Biker အကောင့်အသစ်တိုင်း <b>၁၄ ရက် အခမဲ့</b> စမ်းသုံးနိုင်တယ်။ ပြီးရင် တစ်ပတ် <b>၅,၀၀၀ ကျပ်</b> (၇ ရက်) ဒါမှမဟုတ် တစ်လ <b>၁၅,၀၀၀ ကျပ်</b> (၃၀ ရက်) ပေးရမယ်။ သက်တမ်းကုန်ရင် အော်ဒါ အသစ် လက်ခံလို့ မရဘူး (လက်ခံပြီးသား အော်ဒါတွေတော့ ဆက်ပို့လို့ ရတယ်)။ ဆိုင်ဘက်က လက်ရှိ အခမဲ့ သုံးနိုင်တယ်။</p>'+
     '<p style="margin-bottom:8px"><b>၄။ ပို့ခ</b><br><b>Same-day:</b> ၂.၅ km အထိ ၄,၀၀၀ ကျပ်၊ နောက် km တိုင်း +၅၀၀ ကျပ် (km အပြည့် မဟုတ်လည်း အပြည့် တွက်တယ်)။ ၄ kg ကျော်ရင် kg တိုင်း +၅၀၀ ကျပ်။ ပို့ခကို တင်ချိန်မှာ တွက်ပြီး <b>သော့ခတ်ထားတယ်</b> — ပို့ဆောင်နေစဉ် ဈေး လုံးဝ မပြောင်းဘူး။ <b>Bulk:</b> မြို့နယ်အလိုက် ဈေးအသေ (ပို့ခဇယား ကြည့်ပါ)။ မြို့ထဲ အပိုကြေး မရှိဘူး။</p>'+
-    '<p style="margin-bottom:8px"><b>၅။ ငွေပေးချေမှု နှင့် ကြိုရှင်း</b><br>Biker က ဆိုင်မှာ ပစ္စည်းဖိုး <b>ကြိုရှင်း</b>ပေးရမယ်။ ဖောက်သည်ဆီက ပစ္စည်းဖိုး + ပို့ခ ပြန်ကောက်မယ်။ နေ့ချင်းအော်ဒါမှာ ဆိုင်၏ ကြိုရှင်း ကန့်သတ်ပမာဏ (ဆိုင်အသစ် <b>၃၀,၀၀၀ ကျပ်</b>၊ ယုံကြည်ရတဲ့ဆိုင် <b>၁၀၀,၀၀၀ ကျပ်</b>၊ Admin က တိုးပေးပါက <b>၂၀၀,၀၀၀ ကျပ်</b> အထိ) အတွင်းသာ တင်နိုင်တယ်။ အစုလိုက် (Bulk) အော်ဒါမှာ ပမာဏ ကန့်သတ်ချက် မရှိဘူး။ ငွေကို ဆိုင်နှင့် Biker တိုက်ရိုက် ပေးကြတယ် — EmerD က ငွေ ကိုင်မထားဘူး။</p>'+
+    '<p style="margin-bottom:8px"><b>၅။ ငွေပေးချေမှု နှင့် ကြိုရှင်း</b><br>Biker က ဆိုင်မှာ ပစ္စည်းဖိုး <b>ကြိုရှင်း</b>ပေးရမယ်။ ဖောက်သည်ဆီက ပစ္စည်းဖိုး + ပို့ခ ပြန်ကောက်မယ်။ နေ့ချင်းအော်ဒါမှာ ဆိုင်၏ ကြိုရှင်း ကန့်သတ်ပမာဏ (ဆိုင်အသစ် <b>၃၀,၀၀၀ ကျပ်</b>၊ ယုံကြည်ရတဲ့ဆိုင် <b>၁၀၀,၀၀၀ ကျပ်</b>၊ Admin က တိုးပေးပါက <b>၂၀၀,၀၀၀ ကျပ်</b> အထိ) အတွင်းသာ တင်နိုင်တယ်။ အစုလိုက် (Bulk) အော်ဒါမှာ ပမာဏ ကန့်သတ်ချက် မရှိဘူး။ ငွေကို ဆိုင်နှင့် Biker တိုက်ရိုက် ပေးကြတယ် — EmerD က ငွေ ကိုင်မထားဘူး။ <b>ငွေရပြီးသား</b> အော်ဒါမှာ Biker ကြိုရှင်း မလိုဘူး၊ Customer ထပ်ပေးစရာ မရှိဘူး၊ ဆိုင်က ပို့ခကို Biker ပစ္စည်းလာယူချိန် ကြိုပေးရမယ်။ <b>ပစ္စည်းဖိုး ရပြီး</b> အော်ဒါမှာ Customer က ပို့ခပဲ ပေးရမယ်။</p>'+
     '<p style="margin-bottom:8px"><b>၆။ ပစ္စည်း စစ်ဆေးခြင်း</b><br>Biker က ကောက်တဲ့အခါ ပစ္စည်း ဖွင့်စစ်ရမယ်။ ဆိုင်က စစ်ဆေးခွင့် မပေးရင် <b>အော်ဒါကို မယူရဘူး</b>။ ဖော်ပြထားတဲ့ အလေးချိန်/အရွယ်အစား နှင့် မကိုက်ရင် အော်ဒါ ပြန်အပ်မယ် / တိုင်လို့ ရမယ်။</p>'+
     '<p style="margin-bottom:8px"><b>၇။ Delivery PIN</b><br>Same-day အော်ဒါတိုင်း PIN ၄ လုံး ပါတယ်။ ဆိုင်က ဖောက်သည်ကို PIN ပြောပေးရမယ်။ Biker က ဖောက်သည် ပြောတဲ့ PIN ကိုက်မှ ပို့ပြီးလို့ သတ်မှတ်မယ်။ Bulk (၅/၁၀ ခု) မှာ PIN မပါဘူး — ဓာတ်ပုံ သက်သေနဲ့ အတည်ပြုမယ်။</p>'+
     '<p style="margin-bottom:8px"><b>၈။ ဓာတ်ပုံ သက်သေ</b><br>ကောက်တဲ့အခါ နှင့် ပို့တဲ့အခါ ဓာတ်ပုံ ရိုက်ရမယ်။ ဓာတ်ပုံ မရှိရင် ပို့ပြီးလို့ မသတ်မှတ်ဘူး။ <b>အငြင်းပွားမှုကို ပို့ပြီး ၁၄ ရက်အတွင်း တင်ရမယ်</b> — သက်သေဓာတ်ပုံတွေကို ပို့ပြီး ၁၄ ရက် ကျော်ရင် အလိုအလျောက် ဖျက်ပါတယ်။</p>'+
@@ -641,7 +641,7 @@ export function renderTrackResult(o){
   var curIdx=steps.indexOf(o.status);
   var h='<div class="card"><p class="oid" style="font-weight:700;font-size:16px">'+o.id+'</p>';
   h+='<p style="margin:4px 0">'+escapeHtml(o.shopName)+'</p>';
-  h+='<p style="font-size:13px">ပစ္စည်း: '+n(o.itemPrice)+' · ပို့ခ: '+n(o.deliveryFee)+' · စုစုပေါင်း: <b>'+n(o.totalAmount)+'</b> ကျပ်</p>';
+  h+='<p style="font-size:13px">ပစ္စည်း: '+n(o.itemPrice)+' · ပို့ခ: '+n(o.deliveryFee)+' · ကောက်ရန်: <b>'+n(collectAmt(o))+'</b> ကျပ်</p>';
   h+='<div style="margin:12px 0">';
   steps.forEach(function(s,i){
     var done=i<=curIdx;
@@ -702,7 +702,13 @@ export function rPublicTrack(){
     h+='</div><div style="height:8px;background:#f3f4f6;border-radius:6px;margin-top:8px;overflow:hidden"><div style="width:'+pct+'%;height:100%;background:#16a34a"></div></div>';
     h+='<div class="map-wrap" style="margin-top:12px"><div id="pubTrackMapBox" style="height:280px"></div></div>';
     if(o.status!=="delivered"&&o.status!=="cancelled"&&o.status!=="returned"){
-      h+='<div style="background:#fef3c7;border:1px solid #fcd34d;border-radius:10px;padding:10px 12px;margin-top:12px"><div style="font-size:14px;color:#92400e"><b>ပေးရမယ့် ငွေ: '+n(Number(o.total_amount)||0)+' ကျပ်</b></div><div style="font-size:12px;color:#92400e;margin-top:3px">ပစ္စည်းဖိုး '+n(Number(o.item_price)||0)+' + ပို့ခ '+n(Number(o.delivery_fee)||0)+' — ငွေသား ပြင်ထားပေးပါ</div></div>';
+      if(o.pay_type==="prepaid_all"){
+        h+='<div style="background:#dcfce7;border:1px solid #86efac;border-radius:10px;padding:10px 12px;margin-top:12px"><div style="font-size:14px;color:#166534"><b>✅ ငွေရပြီးသား — ထပ်ပေးစရာ မရှိပါ</b></div></div>';
+      }else if(o.pay_type==="prepaid_item"){
+        h+='<div style="background:#fef3c7;border:1px solid #fcd34d;border-radius:10px;padding:10px 12px;margin-top:12px"><div style="font-size:14px;color:#92400e"><b>ပေးရမယ့် ငွေ: '+n(Number(o.delivery_fee)||0)+' ကျပ် (ပို့ခပဲ)</b></div><div style="font-size:12px;color:#92400e;margin-top:3px">ပစ္စည်းဖိုး ပေးပြီးသား — ပို့ခပဲ ငွေသား ပြင်ထားပေးပါ</div></div>';
+      }else{
+        h+='<div style="background:#fef3c7;border:1px solid #fcd34d;border-radius:10px;padding:10px 12px;margin-top:12px"><div style="font-size:14px;color:#92400e"><b>ပေးရမယ့် ငွေ: '+n(Number(o.total_amount)||0)+' ကျပ်</b></div><div style="font-size:12px;color:#92400e;margin-top:3px">ပစ္စည်းဖိုး '+n(Number(o.item_price)||0)+' + ပို့ခ '+n(Number(o.delivery_fee)||0)+' — ငွေသား ပြင်ထားပေးပါ</div></div>';
+      }
     }
     if(o.biker_name){
       h+='<div style="display:flex;gap:8px;margin-top:12px"><span style="flex:1;text-align:center;padding:10px 0;border-radius:9px;border:1px solid #e5e7eb;font-size:13px">Biker: '+escapeHtml(o.biker_name)+'</span>';
@@ -899,14 +905,39 @@ export function updateFeePreview(){
   var p=Number(fp.value)||0,k=Number(fk.value)||0,kg=fkg?Number(fkg.value)||0:0;
   var fd=fee(k),fw=weightFee(kg),f=fd+fw;
   document.getElementById("lblItem").textContent=n(p)+" ကျပ်";
-  // #10: prepay amount follows the typed item price.
-  var lp=document.getElementById("lblPrepay");if(lp)lp.textContent=n(p)+" ကျပ်";
+  // Prepaid types (2026-12-31): labels follow the chosen pay type.
+  var pt=form.payType||"normal";
+  var lp=document.getElementById("lblPrepay");
+  var lpt=document.getElementById("lblPrepayTitle"),lpn=document.getElementById("lblPrepayNote"),lcap=document.getElementById("lblCapLine");
+  var lil=document.getElementById("lblItemLabel"),ltl=document.getElementById("lblTotalLabel");
+  if(pt==="prepaid_all"){
+    if(lpt)lpt.textContent="💰 ဆိုင်က Biker ကို ပို့ခ ကြိုပေးရမယ်";
+    if(lp)lp.textContent=n(f)+" ကျပ်";
+    if(lpn)lpn.textContent="ပစ္စည်းဖိုး + ပို့ခ Customer ပေးပြီးသား — Biker ကြိုရှင်း မလိုပါ";
+    if(lcap)lcap.style.display="none";
+    if(lil)lil.textContent="ပစ္စည်းတန်ဖိုး (ရပြီး)";
+    if(ltl)ltl.textContent="Customer ထပ်ပေးရန်";
+  }else if(pt==="prepaid_item"){
+    if(lpt)lpt.textContent="💰 Biker ကြိုရှင်းရမယ်";
+    if(lp)lp.textContent="0 ကျပ်";
+    if(lpn)lpn.textContent="ပစ္စည်းဖိုး ရပြီးသား — Customer က ပို့ခပဲ ပေးမယ်";
+    if(lcap)lcap.style.display="none";
+    if(lil)lil.textContent="ပစ္စည်းတန်ဖိုး (ရပြီး)";
+    if(ltl)ltl.textContent="Customer ထံမှ ကောက်ခံမည့်ငွေ (ပို့ခပဲ)";
+  }else{
+    if(lpt)lpt.textContent="💰 Biker ကြိုရှင်းရမယ်";
+    if(lp)lp.textContent=n(p)+" ကျပ်";
+    if(lpn)lpn.textContent="Biker က ဆိုင်မှာ ကြိုရှင်းပြီး ဝယ်သူဆီက ပြန်ကောက်မယ်";
+    if(lcap)lcap.style.display="";
+    if(lil)lil.textContent="ပစ္စည်းတန်ဖိုး (Biker ကြိုရှင်းမည်)";
+    if(ltl)ltl.textContent="Customer ထံမှ ကောက်ခံမည့်ငွေ";
+  }
   var lkm=document.getElementById("lblKm");if(lkm)lkm.textContent=k;
   document.getElementById("lblFee").textContent=n(fd)+" ကျပ်";
   var lwr=document.getElementById("lblWRow");if(lwr)lwr.style.display=fw>0?"":"none";
   var lkg=document.getElementById("lblKg");if(lkg)lkg.textContent=kg;
   var lwf=document.getElementById("lblWFee");if(lwf)lwf.textContent=n(fw)+" ကျပ်";
-  document.getElementById("lblTotal").textContent=n(p+f)+" ကျပ်";
+  document.getElementById("lblTotal").textContent=n(pt==="prepaid_all"?0:pt==="prepaid_item"?f:p+f)+" ကျပ်";
 }
 // Bulk form live fee preview: per-stop table fee per leg, summed.
 export function updateBulkFeePreview(){
@@ -1584,6 +1615,7 @@ export function bind(){
   if(fk)fk.oninput=function(){form.distanceKm=Number(fk.value)||0;updateFeePreview()};
   var fkg=document.getElementById("fkg");if(fkg)fkg.oninput=function(){form.weightKg=Number(fkg.value)||0;updateFeePreview()};
   var fsz=document.getElementById("fsz");if(fsz)fsz.onchange=function(){form.size=fsz.value;};
+  var fpay=document.getElementById("fpay");if(fpay)fpay.onchange=function(){form.payType=fpay.value;updateFeePreview();};
   // #7: keep typed ward/street in the form copy so a re-render (e.g. GPS
   // tap) does not wipe them — same pattern as fp/fkg above.
   var fpuw=document.getElementById("fpuw");if(fpuw)fpuw.oninput=function(){form.puWard=fpuw.value;};
@@ -1640,8 +1672,11 @@ export function bind(){
     if(price<=0||km<=0){showMsg("ပစ္စည်းတန်ဖိုးနှင့် အကွာအဝေး မှန်ကန်စွာ ဖြည့်ပါ",true);return}
     // #10: one check against the effective cap (tier default, or the
     // admin-raised cap_limit). Hard block, as before.
+    var payT=(document.getElementById("fpay")||{}).value||form.payType||"normal";
+    if(payT!=="prepaid_all"&&payT!=="prepaid_item")payT="normal";
+    // Cap checks the biker prepay amount only: prepaid types prepay 0.
     var cap=effectiveCap(u);
-    if(price>cap){showMsg((u.tier==="trusted"?"Trusted ဆိုင်များသည် ":"ဆိုင်အသစ်များသည် ")+n(cap)+" ကျပ်အောက်သာ တင်နိုင်ပါသည်",true);return}
+    if(payT==="normal"&&price>cap){showMsg((u.tier==="trusted"?"Trusted ဆိုင်များသည် ":"ဆိုင်အသစ်များသည် ")+n(cap)+" ကျပ်အောက်သာ တင်နိုင်ပါသည်",true);return}
     if(!pu||!dfo||!cp){showMsg("လိပ်စာနှင့် Customer ဖုန်း အပြည့်အစုံ ဖြည့်ပါ",true);return}
     var fkgEl=document.getElementById("fkg");var kg=fkgEl?Number(fkgEl.value)||0:0;
     var fszEl=document.getElementById("fsz");var sz=fszEl?fszEl.value||"သေး":"သေး";
@@ -1652,7 +1687,7 @@ export function bind(){
       puWard:puw,puStreet:pus,doWard:dow,doStreet:dos,
       dropoffAddress:dfo,dropoffTownship:dt2,doLat:form.doLat,doLng:form.doLng,
       customerPhone:cp,customerName:cn||"Customer",
-      distanceKm:km,isDowntown:dt,weightKg:kg,size:sz,weightSurcharge:weightFee(kg),status:"pending",createdAt:new Date().toISOString()};
+      distanceKm:km,isDowntown:dt,weightKg:kg,size:sz,weightSurcharge:weightFee(kg),status:"pending",payType:payT,createdAt:new Date().toISOString()};
     var os=orders();os.unshift(o);saveOrders(os);
     // FIXED (M7): await the Supabase insert instead of swallowing its
     // error. If it fails, the order stays local-only and is marked
@@ -1665,7 +1700,7 @@ export function bind(){
         o.unsynced=true;saveOrders(os);
         setForm(JSON.parse(JSON.stringify(defaultForm)));
         shopTab="home";
-        showMsg("အော်ဒါ "+o.id+" ကို ဖုန်းထဲမှာ သိမ်းပြီးပါပြီ — ဒါပေမဲ့ ဆာဗာသို့ မပို့နိုင်သေးပါ။ Biker တွေ မမြင်ရသေးပါ။ အင်တာနက် စစ်ပြီး စာမျက်နှာ ပြန်ဖွင့်ပါ။",true);
+        showMsg(payT!=="normal"?"ငွေရပြီးသား အော်ဒါ စနစ် မဖွင့်ရသေးပါ — အော်ဒါ မတင်ရသေးပါ။ ခဏနေမှ ပြန်တင်ပါ။":"အော်ဒါ "+o.id+" ကို ဖုန်းထဲမှာ သိမ်းပြီးပါပြီ — ဒါပေမဲ့ ဆာဗာသို့ မပို့နိုင်သေးပါ။ Biker တွေ မမြင်ရသေးပါ။ အင်တာနက် စစ်ပြီး စာမျက်နှာ ပြန်ဖွင့်ပါ။",true);
         return;
       }
     }
