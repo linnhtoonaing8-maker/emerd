@@ -13,7 +13,7 @@ import './style.css';
 import { DAY, KYC_EXTRA_PHOTOS, PAGE_SIZE, TS_DATA, USER_COLS } from './config.js';
 import { bulkFee5, bulkOrigins, bulkStopFee, bulkTsByName, calcRoadKm, fee, nearestTownship, weightFee } from './pricing.js';
 import { sl, escapeHtml, n, fmtDate, compressImage, compressImageBlob, effectiveCap, safePhotoUrl, payType, collectAmt } from './utils.js';
-import { addNotif, adoptRow, blacklist, cur, disputes, findProfileByEmail, hasAuthSession, initRealtime, initRetryWatch, isBlacklisted, notifs, orders, recoveryMode, retryUnsyncedOrders, saveBlacklist, saveDisputes, saveNotifs, saveOrders, saveSubReqs, saveUsers, sb, sbSaveDispute, sbResolveDispute, sbSaveOrder, sbSaveSubReq, sbResolveSubReq, sbSaveUser, sbUpdateUserFields, markNotifsRead, seed, setCur, setHasAuthSession, setRecoveryMode, setShowChangePass, showChangePass, subReqs, syncBlacklistFromSupabase, syncDisputesFromSupabase, syncNotifsFromSupabase, syncOrderCustomers, syncOrdersFromSupabase, syncSubReqsFromSupabase, syncUsersFromSupabase, unreadCount, users, delStore, counterpartCache } from './db.js';
+import { addNotif, adoptRow, blacklist, cur, disputes, findProfileByEmail, hasAuthSession, initRealtime, initRetryWatch, isBlacklisted, notifs, orders, recoveryMode, retryUnsyncedOrders, saveBlacklist, saveDisputes, saveNotifs, saveOrders, saveSubReqs, saveUsers, sb, sbSaveDispute, sbResolveDispute, sbSaveOrder, sbCreateBulkBatch, sbSaveSubReq, sbResolveSubReq, sbSaveUser, sbUpdateUserFields, markNotifsRead, seed, setCur, setHasAuthSession, setRecoveryMode, setShowChangePass, showChangePass, subReqs, syncBlacklistFromSupabase, syncDisputesFromSupabase, syncNotifsFromSupabase, syncOrderCustomers, syncOrdersFromSupabase, syncSubReqsFromSupabase, syncUsersFromSupabase, unreadCount, users, delStore, counterpartCache } from './db.js';
 import { authErrText, authRedirectUrl, clearStoredPassword, forgotEmail, forgotPhone, otpCooldownSec, otpCooldownTimer, otpSending, rChangePassModal, rForgotModal, rLogin, rRecoveryModal, rRegister, reg, restoreAuthSession, showForgotPass, setShowForgotPass, setOtpSending, setOtpCooldownSec, setOtpCooldownTimer, setForgotOtpSent, setForgotPhone, setForgotEmail, setForgotOtpInput, setForgotNewPass, setForgotOtpStatus, setForgotOtpSentTo, setReg } from './auth.js';
 import { bulkCollectInfo, bulkDateISO, bulkLegs, bulkResizeLegs, bulkTier, defaultForm, form, rShop, setFormAutoGpsDone, setFormGpsNote, setBulkTier, setBulkOrigin, setForm, setBulkLegs, setHeroOrderId, setShopHeroOrderId, setShopOrderFilter } from './shop.js';
 import { activeBikerOrders, canAcceptOrder, cancelRate, genPin, isSubActive, livePushPaused, manageLivePush, orderPins, pinMode, rBiker, requestNearbyBoard, saveOrderPin, setBikerAvailChip, setBikerAvailTw, subLabel, syncOrderPins, trialUntil, verifyDeliveryPin, setPinMode, setLivePushPaused } from './biker.js';
@@ -1614,6 +1614,10 @@ export function bind(){
       if(dt)dt.onchange=function(){bulkLegs[idx].dest=dt.value;updateBulkFeePreview();};
       if(cn)cn.oninput=function(){bulkLegs[idx].cn=cn.value;};
       if(cp)cp.oninput=function(){bulkLegs[idx].cp=cp.value;};
+      var wd=document.getElementById("blk_ward"+idx),st=document.getElementById("blk_street"+idx),hs=document.getElementById("blk_house"+idx);
+      if(wd)wd.oninput=function(){bulkLegs[idx].ward=wd.value;};
+      if(st)st.oninput=function(){bulkLegs[idx].street=st.value;};
+      if(hs)hs.oninput=function(){bulkLegs[idx].house=hs.value;};
     })(bi2);
   }
 
@@ -1757,6 +1761,9 @@ export function bind(){
     if(window.__cobAt && Date.now()-window.__cobAt<4000) return; window.__cobAt=Date.now();
     var u=cur();
     if(u.isSuspended){showMsg("သင့်အကောင့်ကို ရပ်ဆိုင်းထားပါသည်",true);return;}
+    // Part 44 gate: bulk needs verified shop OR 5+ completed
+    // orders (SHP-001 pending KYC but trusted/completed passes).
+    if(!u.isVerified && (u.completedOrders||0)<5){showMsg("အစုလိုက် တင်ရန် ဆိုင် အတည်ပြုပြီး ဖြစ်ရမည် (ဒါမှမဟုတ် အော်ဒါ ၅ ကြောင်း ပြီးရမည်) — Admin ကို ဆက်သွယ်ပါ",true);return;}
     var originEl=document.getElementById("blkOrigin");
     var originName=originEl?originEl.value:"";
     var oTs=bulkTsByName(originName);
@@ -1770,12 +1777,19 @@ export function bind(){
       var dest=(document.getElementById("blk_dt"+i)||{}).value||"";
       var cn=((document.getElementById("blk_cn"+i)||{}).value||"").trim();
       var cp=((document.getElementById("blk_cp"+i)||{}).value||"").trim();
-      if(price<=0||kg<=0||!dest||!cn||!cp){showMsg("ပစ္စည်း "+(i+1)+" အတွက် တန်ဖိုး၊ အလေးချိန်၊ မြို့နယ်၊ Customer နာမည်/ဖုန်း အကုန် ဖြည့်ပါ",true);return;}
-      // #10: bulk orders have NO money cap (neither per-item nor total) —
-      // the per-item cap checks that were here are deleted on purpose.
-      legs.push({price:price,kg:kg,size:sz,dest:dest,cn:cn,cp:cp});
+      var ward=((document.getElementById("blk_ward"+i)||{}).value||"").trim();
+      var street=((document.getElementById("blk_street"+i)||{}).value||"").trim();
+      var house=((document.getElementById("blk_house"+i)||{}).value||"").trim();
+      if(price<=0||kg<=0||!dest||!cn||!cp||!ward||!street){showMsg("ပစ္စည်း "+(i+1)+" အတွက် တန်ဖိုး၊ အလေးချိန်၊ မြို့နယ်၊ ရပ်ကွက်၊ လမ်း၊ Customer နာမည်/ဖုန်း အကုန် ဖြည့်ပါ",true);return;}
+      legs.push({price:price,kg:kg,size:sz,dest:dest,cn:cn,cp:cp,ward:ward,street:street,house:house});
     }
-    var batchCode="BLK-"+Date.now().toString().slice(-6)+randSuffix().toUpperCase();
+    // Part 44 cap: batch item total (biker prepay) limited.
+    var bulkCap=(u.tier==="trusted")?500000:200000;
+    var bulkTotalPrice=legs.reduce(function(a,l){return a+l.price;},0);
+    if(bulkTotalPrice>bulkCap){showMsg("အစုလိုက် ပစ္စည်းဖိုး စုစုပေါင်း "+n(bulkTotalPrice)+" ကျပ် — သင့်ဆိုင် ကန့်သတ်ချက် "+n(bulkCap)+" ကျပ် ထက် ကျော်နေပါတယ်။ ပစ္စည်းဖိုး လျှော့ပါ ဒါမှမဟုတ် ခွဲတင်ပါ",true);return;}
+    // Idempotent batch key: retry of the same form reuses it.
+    var batchCode=window.__bulkBatchCode||("BLK-"+Date.now().toString().slice(-6)+randSuffix().toUpperCase());
+    window.__bulkBatchCode=batchCode;
     var totalFee=0,totalPrepay=0,totalKg=0,needCar=false;
     var made=[];
     legs.forEach(function(leg,idx){
@@ -1786,7 +1800,7 @@ export function bind(){
       made.push({id:"ORD"+Date.now().toString().slice(-6)+randSuffix().toUpperCase()+idx,shopId:u.id,shopCodeId:u.codeId||"",shopName:u.shopName,shopPhone:u.phone||"",shopOwnerName:u.name||"",
         itemPrice:leg.price,deliveryFee:stopFee,totalAmount:leg.price+stopFee,
         pickupAddress:u.address||"",pickupTownship:oTs.name,puLat:oTs.lat,puLng:oTs.lng,
-        dropoffAddress:"",dropoffTownship:leg.dest,doLat:dTs.lat,doLng:dTs.lng,
+        dropoffAddress:[leg.house,leg.street,leg.ward,leg.dest].filter(Boolean).join("၊ "),dropoffTownship:leg.dest,doLat:dTs.lat,doLng:dTs.lng,
         customerPhone:leg.cp,customerName:leg.cn,
         distanceKm:calcRoadKm(oTs.lat,oTs.lng,dTs.lat,dTs.lng),isDowntown:false,weightKg:leg.kg,size:leg.size,weightSurcharge:0,status:"pending",createdAt:new Date().toISOString(),
         batchCode:batchCode,batchTier:bulkTier,batchLegNo:idx+1,batchDeadline:deadlineISO});
@@ -1795,18 +1809,27 @@ export function bind(){
     var os=orders();made.forEach(function(m){os.unshift(m);});saveOrders(os);
     var savedCount=0;
     if(sb){
-      for(var si=0;si<made.length;si++){
-        try{ if(await sbSaveOrder(made[si]))savedCount++; }catch(e){}
+      // Part 44: atomic RPC first. Only when the SQL has not
+      // run yet (missing) fall back to leg-by-leg; a real
+      // server rejection (cap/gate) stops here, no bypass.
+      var bulkRes=await sbCreateBulkBatch(batchCode,made);
+      if(bulkRes.ok){ savedCount=made.length; }
+      else if(!bulkRes.missing){
+        showMsg("အစုလိုက် တင်မရပါ — "+bulkRes.error,true);render();return;
+      } else {
+        for(var si=0;si<made.length;si++){
+          try{ if(await sbSaveOrder(made[si]))savedCount++; }catch(e){}
+        }
       }
       if(savedCount<made.length){
         made.forEach(function(m){m.unsynced=true;});saveOrders(os);
-        setBulkLegs([]);bulkResizeLegs();
+        setBulkLegs([]);bulkResizeLegs();window.__bulkBatchCode=null;
         shopTab="home";
         showMsg("အစုလိုက် "+batchCode+" ကို ဖုန်းထဲမှာ သိမ်းပြီးပါပြီ — ဒါပေမဲ့ ဆာဗာသို့ ("+savedCount+"/"+made.length+" ခု) သာ ပို့နိုင်ခဲ့သည်။ Biker တွေ အကုန် မမြင်ရသေးပါ။ အင်တာနက် စစ်ပြီး စာမျက်နှာ ပြန်ဖွင့်ပါ။",true);
         render();return;
       }
     }
-    setBulkLegs([]);bulkResizeLegs();
+    setBulkLegs([]);bulkResizeLegs();window.__bulkBatchCode=null;
     shopTab="home";
     showMsg("အစုလိုက် အော်ဒါ "+batchCode+" တင်ပြီးပါပြီ! ("+bulkTier+" ခု · ပို့ခ "+n(totalFee)+" ကျပ် · Biker ကြိုရှင်းမည် "+n(totalPrepay)+" ကျပ်)"+(needCar?" · 🚗 ကားလိုသည်":"")+" — PIN မပါဘူး, ဓာတ်ပုံ သက်သေနဲ့ ပို့မည်");
     addNotif("biker","အစုလိုက် အော်ဒါအသစ်",u.shopName+" · "+batchCode+" ("+bulkTier+" ခု)",made[0].id);

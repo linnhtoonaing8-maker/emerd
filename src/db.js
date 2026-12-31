@@ -131,6 +131,43 @@ export async function sbOrders(){
 // pattern as sbSaveUser: if the new columns do not exist yet (SQL not
 // run), retry with the old column set. Returns true only if the row
 // actually reached Supabase.
+// Part 44: atomic bulk creation. One RPC inserts every leg +
+// private row in a single transaction; p_batch_key makes retry
+// idempotent (same key = same batch, no duplicates). Returns
+// {ok:true,count} / {ok:false,missing:true} when Part 44 SQL
+// has not run yet (caller falls back to leg-by-leg) /
+// {ok:false,error} for real rejections (cap/gate) — caller
+// must NOT fall back then, that would bypass the server check.
+export async function sbCreateBulkBatch(batchCode, made){
+  if(!sb) return {ok:false,missing:true};
+  var legs = made.map(function(o){ return {
+    id:o.id, shop_id:o.shopId, shop_code_id:o.shopCodeId||null,
+    shop_name:o.shopName, status:"pending",
+    item_price:o.itemPrice, delivery_fee:o.deliveryFee,
+    total_amount:o.totalAmount, pickup_township:o.pickupTownship,
+    dropoff_township:o.dropoffTownship, distance_km:o.distanceKm||null,
+    pu_lat:(o.puLat!=null?o.puLat:null), pu_lng:(o.puLng!=null?o.puLng:null),
+    do_lat:(o.doLat!=null?o.doLat:null), do_lng:(o.doLng!=null?o.doLng:null),
+    weight_kg:o.weightKg||0, size:o.size||null, weight_surcharge:0,
+    batch_code:o.batchCode, batch_tier:o.batchTier,
+    batch_leg_no:o.batchLegNo, batch_deadline:o.batchDeadline,
+    customer_name:o.customerName||null, customer_phone:o.customerPhone||null,
+    pickup_address:o.pickupAddress||null,
+    dropoff_address:o.dropoffAddress||null,
+    shop_phone:o.shopPhone||null, shop_owner_name:o.shopOwnerName||null
+  };});
+  try{
+    var res = await sb.rpc("create_bulk_batch", {p_batch_key:batchCode, p_legs:legs});
+    if(res && res.error){
+      var m = (res.error.code||"")+" "+(res.error.message||"");
+      if(/PGRST202|42883|Could not find the function|create_bulk_batch.*does not exist/i.test(m))
+        return {ok:false,missing:true};
+      return {ok:false,error:res.error.message||"bulk create failed"};
+    }
+    return {ok:true,count:Number(res.data)||made.length};
+  }catch(e){ return {ok:false,error:String(e&&e.message||e)}; }
+}
+
 export async function sbSaveOrder(o){
   if(!sb) return false;
   var row = {

@@ -348,6 +348,7 @@ function bikerGroupDetail(g){
     bg.legs.forEach(function(l){
       var legUnlocked=(l.status==="arrived_shop"||l.status==="picked_up"||l.status==="delivered"||l.status==="returned");
       h+='<p>'+(l.batchLegNo||"")+'. '+escapeHtml(l.dropoffTownship)+(legUnlocked&&l.customerName?' · '+escapeHtml(l.customerName):'')+' · '+n(l.deliveryFee)+' ကျပ် · <span class="badge badge-'+l.status+'">'+sl(l.status)+'</span>'+(l.customerPhone&&legUnlocked?' · <a href="tel:'+escapeHtml(l.customerPhone)+'" style="color:var(--primary);font-weight:700">'+escapeHtml(l.customerPhone)+'</a>':'')+'</p>';
+      if(legUnlocked&&l.dropoffAddress)h+='<p style="color:#6b21a8">📍 '+escapeHtml(l.dropoffAddress)+'</p>';
       if(l.status==="arrived_shop")h+='<p><button class="btn-sm btn-purple bproof" data-id="'+l.id+'" data-s="picked_up" data-title="📸 ပစ္စည်းယူပြီး ဓာတ်ပုံတင်ရန်" style="padding:8px 10px;font-size:12px">📷 ဓာတ်ပုံဖြင့် ပစ္စည်းယူမည်</button> <button class="btn-sm btn-gray bbc" data-id="'+l.id+'" style="padding:8px 10px;font-size:12px">ပစ္စည်းမရှိ၍ ပယ်ဖျက်</button></p>';
       if(l.status==="picked_up")h+='<p><button class="btn-sm btn-green bproof" data-id="'+l.id+'" data-s="delivered" data-title="📸 ပို့ပြီးကြောင်း ဓာတ်ပုံတင်ရန်" style="padding:8px 10px;font-size:12px">📷 ဓာတ်ပုံဖြင့် ပို့ပြီးအတည်ပြုမည်</button> <button class="btn-sm btn-red bbr" data-id="'+l.id+'" style="padding:8px 10px;font-size:12px">Customer မယူ၍ ဆိုင်ပြန်အမ်း</button></p>';
     });

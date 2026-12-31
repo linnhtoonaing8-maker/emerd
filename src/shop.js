@@ -32,7 +32,7 @@ export function setFormGpsNote(v){ formGpsNote = v; }
 export var bulkTier=5, bulkOrigin="";
 export function setBulkTier(v){ bulkTier = v; }
 export function setBulkOrigin(v){ bulkOrigin = v; }
-export function bulkEmptyLeg(){return {price:0,kg:0,size:"\u101e\u1031\u1038",dest:"",cn:"",cp:""};}
+export function bulkEmptyLeg(){return {price:0,kg:0,size:"\u101e\u1031\u1038",dest:"",cn:"",cp:"",ward:"",street:"",house:""};}
 export var bulkLegs=[bulkEmptyLeg(),bulkEmptyLeg(),bulkEmptyLeg(),bulkEmptyLeg(),bulkEmptyLeg()];
 export function setBulkLegs(v){ bulkLegs = v; }
 export function bulkResizeLegs(){while(bulkLegs.length<bulkTier)bulkLegs.push(bulkEmptyLeg());while(bulkLegs.length>bulkTier)bulkLegs.pop();}
@@ -258,7 +258,7 @@ export function rShop(u){
     var bOrigin=bulkTsByName(bulkOrigin||(u.lat!=null?nearestTownship(u.lat,u.lng).name:form.pickupTownship));
     var bInfo=bulkCollectInfo();
     h+='<div class="card"><h2 style="font-weight:700;margin-bottom:8px">📦 အစုလိုက် အော်ဒါ တင်ရန် (Bulk)</h2>';
-    h+='<p style="font-size:12px;color:#6b7280;margin-bottom:10px">ဒီနေ့ ကောက် → မနက်ဖန် ဒါမှမဟုတ် တဘက်ခါ ရောက် · နေ့ချင်း မပါဘူး · Biker က ပစ္စည်းဖိုး အကုန် ကြိုရှင်းပေးမည် · 💰 ငွေ cap မရှိ · PIN မပါဘူး (ဓာတ်ပုံ သက်သေနဲ့ ပို့မည်)</p>';
+    h+='<p style="font-size:12px;color:#6b7280;margin-bottom:10px">ဒီနေ့ ကောက် → မနက်ဖန် ဒါမှမဟုတ် တဘက်ခါ ရောက် · နေ့ချင်း မပါဘူး · Biker က ပစ္စည်းဖိုး အကုန် ကြိုရှင်းပေးမည် · 💰 ပစ္စည်းဖိုး စုစုပေါင်း ကန့်သတ်ချက်ရှိ (ဆိုင်အသစ် ၂ သိန်း · Trusted ၅ သိန်း) · PIN မပါဘူး (ဓာတ်ပုံ သက်သေနဲ့ ပို့မည်)</p>';
     h+='<div style="border:2px solid #16a34a;background:#f0fdf4;border-radius:10px;padding:10px;margin-bottom:10px"><p style="font-weight:800;color:#15803d;font-size:14px;margin-bottom:8px">🟢 ဆိုင်ဘက် — ထွက်ခွာမယ့်နေရာ</p>';
     h+='<div style="display:flex;gap:8px;margin-bottom:10px"><button type="button" class="blkTier" data-tier="5" style="flex:1;padding:12px;border-radius:10px;border:2px solid '+(bulkTier===5?'#16a34a':'#e5e7eb')+';background:'+(bulkTier===5?'#dcfce7':'#fff')+';font-weight:700;font-size:15px">၅ ခု</button><button type="button" class="blkTier" data-tier="10" style="flex:1;padding:12px;border-radius:10px;border:2px solid '+(bulkTier===10?'#16a34a':'#e5e7eb')+';background:'+(bulkTier===10?'#dcfce7':'#fff')+';font-weight:700;font-size:15px">၁၀ ခု</button></div>';
     h+='<div class="form-group"><label>ဆိုင်ရှိရာ မြို့နယ် (ထွက်ခွာ)</label><select id="blkOrigin">'+TS_DATA.map(function(t){return '<option'+(bOrigin.name===t.name?' selected':'')+'>'+escapeHtml(t.name)+'</option>'}).join("")+'</select></div>';
@@ -273,6 +273,9 @@ export function rShop(u){
       h+='</div>';
       h+='<div style="border:2px solid #ea580c;background:#fff7ed;border-radius:8px;padding:8px"><p style="font-weight:700;color:#c2410c;font-size:12px;margin-bottom:6px">🟠 ဝယ်သူဘက် — ပို့ရမယ့်နေရာ</p>';
       h+='<div class="row"><div class="form-group"><label>ပို့ရမည့် မြို့နယ် *</label><select id="blk_dt'+bi+'"><option value="">— ရွေးပါ —</option>'+TS_DATA.map(function(t){return '<option'+(lg.dest===t.name?' selected':'')+'>'+escapeHtml(t.name)+'</option>'}).join("")+'</select></div></div>';
+      h+='<div class="row"><div class="form-group"><label>ရပ်ကွက် *</label><input id="blk_ward'+bi+'" type="text" value="'+escapeHtml(lg.ward||"")+'" placeholder="ဥပမာ ၁၈ ရပ်ကွက်"></div>';
+      h+='<div class="form-group"><label>လမ်း *</label><input id="blk_street'+bi+'" type="text" value="'+escapeHtml(lg.street||"")+'" placeholder="ဥပမာ ဘူတာရုံလမ်း"></div></div>';
+      h+='<div class="row"><div class="form-group"><label>အိမ်နံပါတ် / အမှတ်အသား</label><input id="blk_house'+bi+'" type="text" value="'+escapeHtml(lg.house||"")+'" placeholder="ဥပမာ အမှတ် ၁၂၊ ဈေးရှေ့"></div></div>';
       h+='<div class="row"><div class="form-group"><label>Customer နာမည် *</label><input id="blk_cn'+bi+'" type="text" value="'+escapeHtml(lg.cn)+'" placeholder="အမည်"></div>';
       h+='<div class="form-group"><label>Customer ဖုန်း *</label><input id="blk_cp'+bi+'" type="text" value="'+escapeHtml(lg.cp)+'" placeholder="09xxxxxxxxx"></div></div>';
       h+='</div>';
@@ -284,7 +287,7 @@ export function rShop(u){
     h+='<div class="line"><span>စုစုပေါင်း အလေးချိန်</span><span id="blkWeightTotal">0 kg</span></div>';
     h+='<div class="line" id="blkCarRow" style="display:none"><span style="color:#dc2626;font-weight:700">🚗 ကားလိုသည်</span><span id="blkCarWhy" style="color:#dc2626;font-size:12px"></span></div>';
     h+='<div class="total"><span>Customer များ ထံမှ ကောက်ခံမည့်ငွေ စုစုပေါင်း</span><span id="blkGrandTotal">0 ကျပ်</span></div></div></div>';
-    h+='<p style="font-size:11px;color:#6b7280;margin-bottom:10px">လိပ်စာ အတိအကျ ဖြည့်စရာ မလိုပါ — ပစ္စည်းပေါ်က ဘောင်ချာမှာ လိပ်စာ အပြည့်အစုံ ပါတယ်။ Biker က ဆိုင်ရောက်မှ ဘောင်ချာဖတ်ပြီး ပို့မည်။ မြို့နယ် မကိုက်ရင် အဲဒီ တစ်လက် ပဲ ပယ်မည်။</p>';
+    h+='<p style="font-size:11px;color:#6b7280;margin-bottom:10px">ရပ်ကွက်/လမ်း ဖြည့်ပါ — Biker က လက်မခံခင် မြို့နယ်ပဲ မြင်ရပြီး ဆိုင်ရောက်မှ လိပ်စာအတိအကျ မြင်ရမည်။ ဘောင်ချာပေါ်မှာလည်း လိပ်စာ အပြည့်အစုံ ရေးထားပါ။</p>';
     h+='<button class="btn btn-blue" id="cob">အစုလိုက် အော်ဒါ တင်မည် ('+bulkTier+' ခု)</button></div>';
   }
     return h+'</div>';
