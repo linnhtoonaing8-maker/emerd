@@ -700,7 +700,7 @@ export function fetchPublicTrack(){
   sb.rpc("track_order",{p_order_id:id}).then(function(res){
     if(res.error)setPublicTrackData({error:res.error.message||"rpc"});
     else if(!res.data)setPublicTrackData({notfound:true});
-    else setPublicTrackData(res.data);
+    else { var d=res.data; delete d.biker_phone; delete d.pu_lat; delete d.pu_lng; delete d.do_lat; delete d.do_lng; delete d.biker_lat; delete d.biker_lng; delete d.biker_loc_at; setPublicTrackData(d); }
     setPublicTrackFetching(false);
     if(!publicTrackTimer)setPublicTrackTimer(setInterval(function(){ if(publicTrackId())fetchPublicTrack(); },20000));
     render();
@@ -717,6 +717,8 @@ export function rPublicTrack(){
     h+='<p style="color:#6b7280;margin-top:12px">ရှာနေသည်…</p>';
   } else if(publicTrackData.error){
     h+='<div class="card" style="background:#fef2f2;color:#991b1b;margin-top:12px">Tracking စနစ် မဖွင့်ရသေးပါ — ဆိုင်ကို မေးကြည့်ပါ</div>';
+  } else if(publicTrackData.expired){
+    h+='<div class="card" style="background:#fef3c7;color:#92400e;margin-top:12px">ဒီ tracking link သက်တမ်းကုန်ပါပြီ — မေးစရာ ရှိရင် ဆိုင်ကို ဆက်သွယ်ပါ</div>';
   } else if(publicTrackData.notfound){
     h+='<div class="card" style="background:#fef2f2;color:#991b1b;margin-top:12px">အော်ဒါ မတွေ့ပါ — Link စစ်ကြည့်ပါ</div>';
   } else {
@@ -731,7 +733,7 @@ export function rPublicTrack(){
     h+='<div style="display:flex;justify-content:space-between;font-size:12px;color:#6b7280;margin-top:12px">';
     steps.forEach(function(s,i){ h+='<span style="'+(i<=curIdx?"color:#16a34a;font-weight:700":"")+'">'+labels[s]+(i<=curIdx?" ✓":"")+'</span>'; });
     h+='</div><div style="height:8px;background:#f3f4f6;border-radius:6px;margin-top:8px;overflow:hidden"><div style="width:'+pct+'%;height:100%;background:#16a34a"></div></div>';
-    h+='<div class="map-wrap" style="margin-top:12px"><div id="pubTrackMapBox" style="height:280px"></div></div>';
+    h+='<div style="font-size:15px;font-weight:700;text-align:center;margin-top:14px">🏪 '+escapeHtml(o.pickup_township||"")+' → 📍 '+escapeHtml(o.dropoff_township||"")+'</div>';
     if(o.status!=="delivered"&&o.status!=="cancelled"&&o.status!=="returned"){
       if(o.pay_type==="prepaid_all"){
         h+='<div style="background:#dcfce7;border:1px solid #86efac;border-radius:10px;padding:10px 12px;margin-top:12px"><div style="font-size:14px;color:#166534"><b>✅ ငွေရပြီးသား — ထပ်ပေးစရာ မရှိပါ</b></div></div>';
@@ -742,9 +744,7 @@ export function rPublicTrack(){
       }
     }
     if(o.biker_name){
-      h+='<div style="display:flex;gap:8px;margin-top:12px"><span style="flex:1;text-align:center;padding:10px 0;border-radius:9px;border:1px solid #e5e7eb;font-size:13px">Biker: '+escapeHtml(o.biker_name)+'</span>';
-      if(o.biker_phone)h+='<a href="tel:'+escapeHtml(o.biker_phone)+'" style="flex:1;text-align:center;padding:10px 0;border-radius:9px;background:#16a34a;color:#fff;font-size:13px;font-weight:700;text-decoration:none">Biker ကို ဖုန်းဆက်ရန်</a>';
-      h+='</div>';
+      h+='<div style="text-align:center;padding:10px 0;border-radius:9px;border:1px solid #e5e7eb;font-size:13px;margin-top:12px">🛵 Biker: '+escapeHtml(o.biker_name)+(o.biker_vehicle?' · '+escapeHtml(o.biker_vehicle):'')+'</div>';
     }
     if(active)h+='<div style="font-size:13px;background:#f3f4f6;border-radius:9px;padding:10px 12px;margin-top:12px">Biker ရောက်ရင် <b>ဆိုင်က ပြောတဲ့ PIN ၄ လုံး</b> ပြောပေးပါ</div>';
     h+='<p style="font-size:12px;color:#6b7280;margin-top:12px;text-align:center">မေးစရာ ရှိရင် '+escapeHtml(o.shop_name||"ဆိုင်")+' ဆိုင်ကို ဆက်သွယ်ပါ</p>';
