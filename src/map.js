@@ -144,11 +144,14 @@ function attachPoiBusLayer(map){
   refresh();
   return layer;
 }
-export function openMapPicker(side){
+export function openMapPicker(side,at){
   closeMapPicker();
   pickerSide=side; pickerName=side==="pickup"?(form.puStreet||""):(form.doStreet||"");
   var tsName=side==="pickup"?form.pickupTownship:form.dropoffTownship;
   var lat=side==="pickup"?form.puLat:form.doLat, lng=side==="pickup"?form.puLng:form.doLng;
+  // Tapping the in-form map opens centred on the tapped point, so the
+  // tap still means "this place" — confirm then sets the pin there.
+  if(at&&validMyanmarCoords(at.lat,at.lng)){lat=at.lat;lng=at.lng;}
   if(!validMyanmarCoords(lat,lng)){lat=16.81;lng=96.16;}
   var ov=document.createElement("div");
   ov.id="mapPicker"; ov.className="map-picker";
@@ -156,7 +159,7 @@ export function openMapPicker(side){
     '<div id="pickerMapBox"></div>'
     +'<div class="picker-centre-pin">'+(side==="pickup"?"🏪":"📍")+'</div>'
     +'<div class="picker-top">'
-    +'<button type="button" class="picker-back" id="pickerBack">←</button>'
+    +'<button type="button" class="picker-back" id="pickerBack" aria-label="ပြန်ချုံ့ရန်">✕</button>'
     +'<div class="addr-wrap" style="flex:1"><input id="pickerSearch" type="text" autocomplete="off" placeholder="🔍 လမ်း / ဈေး / ဆေးရုံ / YBS မှတ်တိုင် ရှာရန်" value="'+escapeHtml(pickerName)+'"><div class="addr-sug" id="pickerSug"></div></div>'
     +'</div>'
     +'<button type="button" class="picker-gps" id="pickerGps">📍 ကျွန်ုပ်နေရာ</button>'
@@ -330,15 +333,22 @@ export function initMap(){
   puMarker.on("dragend",function(){syncFromPins("pickup")});
   doMarker.on("dragend",function(){syncFromPins("dropoff")});
 
+  // Tap the in-form map -> full-screen picker (2026-12-31, Htoo:
+  // small map is hard to see; tap to open full, confirm/back shrinks).
+  // Opens for the active pin mode (default dropoff), centred on the
+  // tapped point. A drag-pan must not open it: ignore clicks that
+  // travelled >12px from pointerdown. Zoom +/- and attribution are
+  // Leaflet controls with click propagation disabled, so they never
+  // reach this handler.
+  var downX=null,downY=null;
+  box.addEventListener("pointerdown",function(ev){downX=ev.clientX;downY=ev.clientY;});
   mapInst.on("click",function(e){
-    if(pinMode==="pickup"){
-      puMarker.setLatLng(e.latlng);
-      syncFromPins("pickup");
-    }else{
-      doMarker.setLatLng(e.latlng);
-      syncFromPins("dropoff");
-    }
+    var oe=e.originalEvent;
+    if(oe&&downX!=null&&Math.hypot(oe.clientX-downX,oe.clientY-downY)>12)return;
+    openMapPicker(pinMode==="pickup"?"pickup":"dropoff",e.latlng);
   });
+  puMarker.on("click",function(){openMapPicker("pickup");});
+  doMarker.on("click",function(){openMapPicker("dropoff");});
 
   // Auto-GPS (shop): when the order form opens, read the shop's current
   // GPS once. If it is near the saved shop location, snap the pickup pin
